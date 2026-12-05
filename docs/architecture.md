@@ -355,7 +355,7 @@ repository is only where its source lives.
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
 | `eutopia-security` | sandbox, permission, credentials, approval, access |
 | `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
-| `eutopia-extension` | ptc, workflow, mcp, lsp, schedule, command, telemetry, norma |
+| `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry, norma |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |

@@ -97,17 +97,11 @@ is not in this release.
 
 **Components.**
 
-| Layer | Components |
-|:--|:--|
-| Kernel | `eutopia-cordis` |
-| Assembly | loader, plugin manager |
-| Loop | agent, agent-loop, system-prompt |
-| Model | llm abstraction with retry, one provider |
-| Session | session, persistence, projection |
-| Compaction | compaction, token-meter |
-| Tools | tools, terminal tool |
-| Process | subprocess, sandbox, permission, credentials |
-| Misc | timer |
+`eutopia-cordis`, `eutopia-loader`, `eutopia-plugin-manager`, `eutopia-agent`,
+`eutopia-agent-loop`, `eutopia-system-prompt`, `eutopia-llm`, `eutopia-session`,
+`eutopia-session-persistence`, `eutopia-session-projection`, `eutopia-compaction`,
+`eutopia-token-meter`, `eutopia-tools`, `eutopia-tool-terminal`, `eutopia-subprocess`,
+`eutopia-sandbox`, `eutopia-permission`, `eutopia-credentials`, `eutopia-cli`.
 
 **Build order within this release.** The release chooses the set; dependencies order it.
 Four batches, each buildable once the batch before it exists:
@@ -115,7 +109,7 @@ Four batches, each buildable once the batch before it exists:
 | Batch | Components | Count |
 |:--|:--|--:|
 | 1 | `eutopia-cordis` | 1 |
-| 2 | agent, credentials, llm, loader, permission, session, subprocess, timer, tools | 9 |
+| 2 | agent, credentials, llm, loader, permission, session, subprocess, tools | 8 |
 | 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 |
 | 4 | cli, compaction, tool-terminal | 3 |
 
