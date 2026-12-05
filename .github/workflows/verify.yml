@@ -1,9 +1,18 @@
 name: verify
 
+# Two platforms run this file, and they take different routes into the same environment:
+#
+#   GitHub  — ubuntu-latest starts the executor image; the job runs inside it.
+#   Forgejo — the runner already runs the executor image, and `runs-on` selects its label.
+#
+# Nothing here calls apt, pip or npm. A missing tool is added to `guix.scm`, which is the
+# same file a contributor uses, and everything runs through `make`.
+
 on:
   push:
     branches: [master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,56 +22,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pairing:
-    name: bilingual pairing
-    runs-on: ubuntu-latest
+  check:
+    name: check
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            container: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
+          - runner: reproducible-guixsd
+            container: ""
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Every document has both languages in sync
-        run: python3 scripts/verify-pairing.py
 
-  links:
-    name: local links
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Every relative markdown link resolves
-        run: |
-          status=0
-          while IFS= read -r f; do
-            dir=$(dirname "$f")
-            grep -oE '\]\(([A-Za-z0-9_./-]+\.md)\)' "$f" 2>/dev/null \
-              | sed 's/](//; s/)$//' \
-              | while IFS= read -r link; do
-                  [ -f "$dir/$link" ] || { echo "BROKEN $f -> $link"; exit 1; }
-                done || status=1
-          done < <(find docs README.md PLAN.md -name '*.md')
-          exit $status
-
-  contract:
-    name: documents hold their stated rules
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Counts, scopes, links and named components
-        run: python3 scripts/verify-contract.py
-
-  privacy:
-    name: no private topology
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Committed content names no internal host or credential path
-        run: |
-          if grep -rInE '(astra-lab\.org|nb\.internal|10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.|\.kdbx|KeePass)' \
-               docs/ README.md PLAN.md AGENTS.md 2>/dev/null; then
-            echo "private topology found in committed content"
-            exit 1
-          fi
-          echo "clean"
+      - name: Pairing, contract, links and privacy
+        run: guix shell -D -f guix.scm -- make check
