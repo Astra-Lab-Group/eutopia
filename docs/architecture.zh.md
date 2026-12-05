@@ -21,21 +21,44 @@ Eutopia 是一个智能体 harness：它接收任务，驱动一个语言模型�
 
 ## 分层
 
+Eutopia 分四层。每一层是一个分发单元：一层可以增加组件，而上层不变。
+
+| 层 | 包含 | 对应 |
+|:--|:--|:--|
+| L1 内核 | `eutopia-cordis` | 其他每一层据以装配的组合语义 |
+| L2 Harness | 协议、智能体、工具、会话、模型、执行 | 一个能跑一个任务的 harness |
+| L3 扩展 | 改进、联邦、记忆、审批、策略 | 在运行中的 harness 之上增加的能力 |
+| L4 外壳 | 命令行、ACP 应用、SDK 应用、Web、桌面 | 用户启动的那个进程 |
+
+**依赖方向向下，永不反向**：L4 用 L3，L3 用 L2，L2 用 L1。L2 的组件从不引用 L3 的组件；
+若它需要，就声明一个依赖，由实例文档决定那个依赖是否存在。
+
 ```mermaid
 flowchart TD
-    subgraph client["客户端"]
+    subgraph l4["L4 外壳"]
         CLI["命令行"]
-        ACP["ACP 客户端"]
+        ACPAPP["ACP 应用"]
+        SDKAPP["SDK 应用"]
         WEB["Web / 桌面"]
     end
 
-    subgraph harness["harness 进程"]
-        PROTO["协议层"]
-        AGENT["智能体层"]
-        TOOLS["工具层"]
-        SESSION["会话层"]
-        MODEL["模型层"]
-        EXEC["执行层"]
+    subgraph l3["L3 扩展"]
+        IMP["改进：rsi、norma"]
+        FED["联邦：a2a、constellation"]
+        POL["策略：approval、access"]
+    end
+
+    subgraph l2["L2 Harness"]
+        PROTO["协议"]
+        AGENT["智能体"]
+        TOOLS["工具"]
+        SESSION["会话"]
+        MODEL["模型"]
+        EXEC["执行"]
+    end
+
+    subgraph l1["L1 内核"]
+        CORDIS["eutopia-cordis"]
     end
 
     subgraph out["进程之外"]
@@ -44,8 +67,13 @@ flowchart TD
     end
 
     CLI --> PROTO
-    ACP --> PROTO
+    ACPAPP --> PROTO
+    SDKAPP --> PROTO
     WEB --> PROTO
+    IMP --> AGENT
+    IMP --> SESSION
+    FED --> PROTO
+    POL --> EXEC
     PROTO --> AGENT
     AGENT --> TOOLS
     AGENT --> SESSION
@@ -54,20 +82,6 @@ flowchart TD
     EXEC --> OS
     AGENT -.->|"仅上送观测"| JUDGE
 ```
-
-六层，依赖方向自上而下，不允许反向：
-
-| 层 | 职责 | 不知道什么 |
-|:--|:--|:--|
-| 协议层 | 把外部请求翻译成智能体层能懂的东西 | 智能体如何思考 |
-| 智能体层 | 一个任务从提示到结果的推进 | 工具如何实现 |
-| 工具层 | 一组具名能力，供智能体调用 | 会话如何持久化 |
-| 会话层 | 任务与消息的持久化与恢复 | 模型是什么 |
-| 模型层 | 与语言模型提供者对话 | 工具是什么 |
-| 执行层 | 启动并约束宿主进程 | 为什么被调用 |
-
-**禁止反向依赖**：模型层不引用工具层，工具层不引用智能体层。一个组件若需要另一层的
-能力，通过一个声明依赖取得，而不是直接引用。
 
 ## 边界
 
@@ -180,12 +194,47 @@ flowchart TD
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-rsi` | 观察、阈值、请求、台账 |
+| `eutopia-rsi` | 观察、阈值、请求、台账，以及判官可执行文件 |
 | `eutopia-norma` | 工作原则的分层交付 |
-| `eutopia-judge` | 判定的独立进程 |
 
-**改进层不修改任何组件。** 它产生一份候选与一份证据，交给判官；改动本身由开发者在
-工作副本中完成。
+**`eutopia-rsi` 交付两个可执行文件**：智能体侧组件与判官。它们同属一个仓库，因为它们
+共享台账的数据形状；它们不共享地址空间，因为判官必须从提出改动的那个进程不可达。
+判官的边界见[判官](judge.zh.md)。
+
+**改进层不修改任何组件。** 它产生一份候选与一份证据，交给判官；改动通过一个提交和一个
+channel pin 到达运行中的系统，从不由改进层写入它不拥有的工作树。
+
+### 联邦
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-a2a` | 实例之间的消息传输 |
+| `eutopia-constellation` | 实例及其角色的登记表 |
+
+一个实例通过 A2A 向另一个上报改进请求。哪个实例在上游由登记表决定，不编译进代码。
+
+### 策略
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-approval` | 在有后果的操作之前询问人 |
+| `eutopia-access` | 决定哪个对端可以调用哪个方法 |
+
+**访问策略是一个组件，不是叠加在另一个 harness 规则之上的补丁。** 参考实现用插件调整了
+已有的权限系统；Eutopia 定义它需要的策略，并只实现一次。
+
+## L4 —— 外壳
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-cli` | 一个任务、一次运行、一份输出 |
+| `eutopia-acp-app` | stdio 上的 ACP，供外部客户端接入 |
+| `eutopia-sdk-app` | 供嵌入应用使用的 JSON-RPC 接口 |
+| `eutopia-web` | 服务端渲染加实时通道 |
+| `eutopia-desktop` | 承载 Web 客户端的窗口 |
+
+**外壳不含 harness 逻辑。** 它翻译、转发与呈现；一个需要 harness 内部状态的功能，说明
+协议缺一项能力。
 
 ## 组件身份
 
@@ -252,10 +301,3 @@ sequenceDiagram
 
 每一步都先进会话记录，再进入下一步。记录不是事后的日志，而是推进的依据：从记录
 投影出的状态就是智能体看到的上下文。
-
-## 本文不决定什么
-
-- 每个组件内部的契约：在各组件自己的仓库。
-- 每个版本的组件集合：在[计划](../PLAN.zh.md)。
-- 判官的评分算法与阈值：在 RSI 契约。
-- 界面的实现：界面是一个客户端，与命令行和 ACP 客户端同级。

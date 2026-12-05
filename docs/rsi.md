@@ -138,9 +138,65 @@ The ledger must be readable, or it is an archive nobody consults.
 | The score trajectory of one target | "How good was this component at that version" |
 | Filter by verdict | Only what was rolled back |
 
-## What this document does not decide
+## Who improves
 
-- How the judge computes the four objectives: in the [Judge contract](judge.md).
-- The content of a validation set: each project declares its own; this document fixes
-  only that it is hashed at proposal time.
-- The observation segment format: belongs to the session component.
+An instance improves only while its role permits it.
+
+| Role | Observes | Files requests | Improves |
+|:--|:--|:--|:--|
+| Executor | Yes, cheaply | Yes | No |
+| Orchestrator | Yes | Yes | Yes |
+| Guardian | Yes | Yes | No |
+
+**An executor does not improve, for three reasons.**
+
+Running a validation set is expensive: every case starts an agent and calls a model. An
+executor's value is that it is cheap enough to deploy in numbers; loading it with
+verification work removes that property.
+
+Deciding whether a pattern is worth fixing needs a view an executor does not have. An
+executor sees its own failures; the orchestrator sees several executors failing the same
+way, which is what distinguishes a bad tool from a task that was never reasonable.
+
+The ledger has one writer. Executors are distributed, and a ledger every executor may
+append to needs concurrency control and conflict resolution in the kernel. Concentrating
+improvement in the orchestrator keeps the ledger append-only in fact, not only in intent.
+
+**A role is a field in the policy file, not a property of the installation.** There is no
+separate directory whose permissions decide whether an instance may improve. An instance
+has one working tree; its role says whether it writes to it.
+
+## Where an improvement goes
+
+An improvement takes effect in the instance that made it, and reaches other deployments
+through a release, not through the improvement layer.
+
+```mermaid
+flowchart LR
+    A["executor<br/>observes"] -->|"request"| B["orchestrator<br/>decides"]
+    B -->|"candidate"| C["judge<br/>verdict"]
+    C -->|"adopted"| D["ledger"]
+    C -->|"adopted"| E["commit in the<br/>component's repository"]
+    E --> F["channel pin moves"]
+    F -->|"guix pull"| G["every deployment"]
+```
+
+**The ledger records why; the channel records which version.** They answer different
+questions and neither replaces the other: the ledger says a change was adopted against
+this evidence, and the channel says which commit every deployment now runs.
+
+**The improvement layer does not publish.** A candidate that passes judgement becomes a
+commit, and promoting that commit is a release step: a fork or a private repository, a
+package definition in a channel that depends on the published one, and a pin that moves.
+All three are the deployment's own act, performed by whoever operates it.
+
+**Sharing improvements across one operator's deployments therefore needs no mechanism
+beyond the two already present**: a Git repository the operator can write, and a channel
+that depends on the published channel and overrides only the components it changed. Guix
+loads a channel's modules after those of the channels it depends on, so an override
+channel's definition of a package is the one that applies.
+
+This arrangement closes the loop without giving the agent publishing rights. An agent that
+could move a channel pin would be an agent that decides what every deployment runs, which
+is the power the judge boundary exists to withhold.
+

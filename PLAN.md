@@ -52,13 +52,32 @@ Writing neither is an error; there is no default.
 may contain `eutopia-cordis 0.4.1` — components iterate independently, and a
 release is one known-compatible set of them.
 
+## Layers and repository count
+
+Four layers, each a distribution unit:
+
+| Layer | Contents | Repositories |
+|:--|:--|--:|
+| L1 Kernel | composition semantics | 1 |
+| L2 Harness | assembly, protocol, agent, tools, session, model, execution | 20 |
+| L3 Extension | improvement, federation, approval | 6 |
+| L4 Shell | command line, ACP app, SDK app, web, desktop | 6 |
+
+**33 component repositories plus this one.** A layer's count grows as its capability does;
+the layer boundary does not move. The exact list is the component tables in
+[Architecture](architecture.md), which is the single place a component is named.
+
+**What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
+repository: it has no independent lifecycle and no consumer that would install it alone.
+A shell's startup code is part of the shell, not a separate component.
+
 ## Acceptance
 
 Each release has two gates, both required:
 
 1. **It runs**: every component the release declares loads, and the release
    completes the tasks it declares typical.
-2. **The invariants hold**: the five invariants of `eutopia-cordis` pass in that
+2. **The invariants hold**: the six invariants of `eutopia-cordis` pass in that
    release's integration tests.
 
 A release ships because those two hold, not because its components are written.
