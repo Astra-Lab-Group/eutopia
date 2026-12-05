@@ -295,7 +295,30 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 计数 | 值 |
 |:--|--:|
 | 组件 | 54 |
-| 仓库 | 46 |
+| 仓库 | 43 |
+
+**每一个仓库，以及它承载的组件。** 没有与其他组件并列列出的组件，各自是一个仓库。
+
+| 仓库 | 组件 |
+|:--|:--|
+| `eutopia-cordis` | cordis |
+| `eutopia-loader` | loader、plugin-manager、hmr、config-editor |
+| `eutopia-agent` | agent、agent-loop、system-prompt、agent-instructions |
+| `eutopia-llm` | llm |
+| `eutopia-session` | session、session-persistence、session-projection、session-query |
+| `eutopia-compaction` | compaction、token-meter |
+| `eutopia-tools` | tools |
+| `eutopia-storage` | storage、spill |
+
+其余三十五个仓库各承载一个组件：`eutopia-tool-terminal`、`eutopia-tool-fs`、
+`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-tool-todo`、`eutopia-tool-ask-user`、
+`eutopia-skill`、`eutopia-subprocess`、`eutopia-sandbox`、`eutopia-permission`、
+`eutopia-credentials`、`eutopia-subagent`、`eutopia-goal`、`eutopia-jobs`、
+`eutopia-attachment`、`eutopia-workspace`、`eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、
+`eutopia-lsp`、`eutopia-schedule`、`eutopia-command`、`eutopia-telemetry`、`eutopia-rsi`、
+`eutopia-norma`、`eutopia-protocol-host`、`eutopia-protocol-acp`、`eutopia-protocol-a2a`、
+`eutopia-constellation`、`eutopia-approval`、`eutopia-access`、`eutopia-cli`、
+`eutopia-acp-app`、`eutopia-web`、`eutopia-desktop`。
 
 **只在某一个组件内部才有意义的选择，是该组件 `config` 的一个字段，不是组件。** 一个工具的
 两种构建变体、一个组件所施加的策略、一个组件所读取的字段、一个已存在组件的工具面：只有当

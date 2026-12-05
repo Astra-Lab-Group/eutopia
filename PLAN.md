@@ -61,10 +61,10 @@ that derives one from the other.
 | Layer | Contents | Components | Repositories |
 |:--|:--|--:|--:|
 | L1 Kernel | composition semantics | 1 | 1 |
-| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 44 | 36 |
+| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 44 | 33 |
 | L3 Extension | improvement, federation, policy | 5 | 5 |
 | L4 Shell | command line, ACP app, web, desktop | 4 | 4 |
-| **Total** | | **54** | **46** |
+| **Total** | | **54** | **43** |
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
