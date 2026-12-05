@@ -55,8 +55,8 @@
 | L1 内核 | 组合语义 | 1 | 1 |
 | L2 Harness | 装配、协议、智能体、模型、会话、工具、执行、委托、存储、能力 | 40 | 29 |
 | L3 扩展 | 改进、联邦、策略 | 5 | 5 |
-| L4 外壳 | 命令行、ACP 应用、SDK 应用、Web、桌面 | 5 | 5 |
-| **合计** | | **51** | **40** |
+| L4 外壳 | 命令行、ACP 应用、Web、桌面 | 4 | 4 |
+| **合计** | | **50** | **39** |
 
 **一层的数量随它的能力增长，层的边界不动。** 确切的清单是
 [体系结构](docs/architecture.zh.md)中的组件表，那里是一个组件被命名的唯一位置；仓库的划分
@@ -146,8 +146,7 @@
 **组件。** `eutopia-tool-fs`、`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-skill`、
 `eutopia-tool-todo`、`eutopia-approval`、`eutopia-tool-ask-user`、
 `eutopia-working-directory`；协议层：`eutopia-protocol-host`、`eutopia-protocol-acp`、
-`eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-sdk-app`、`eutopia-access`、
-`eutopia-constellation`。
+`eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-access`、`eutopia-constellation`。
 
 **验收。**
 
@@ -184,10 +183,11 @@
 
 **组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
 `eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`、`eutopia-session-query`、
-`eutopia-result-pruner`、`eutopia-reminder`、`eutopia-tool-pwsh`。
+`eutopia-result-pruner`、`eutopia-reminder`。
 
 **额外的模型 provider 是 `eutopia-llm` 内的模块**，不是组件：provider 没有独立的生命周期。
-Windows shell 支持同样是 `eutopia-tool-pwsh` 的一种模式，不是组件。
+**终端工具启动哪个 shell 是一个设置**，也不是组件；一个不提供 POSIX shell 的宿主是这个版本
+不面向的平台，不是工具集里的缺口。
 
 **验收。** 参照实现的 base 配置中每一个 entry 都有一个 `eutopia-*` 的对应物，
 或在「不迁移项」中登记了理由。

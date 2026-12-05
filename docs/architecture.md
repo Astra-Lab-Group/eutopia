@@ -211,13 +211,12 @@ which makes compaction, recovery and rewind the same operation.
 |:--|:--|
 | `eutopia-tools` | Tool registry and call protocol |
 | `eutopia-tool-executor` | Runs a tool's implementation and shapes its result |
-| `eutopia-tool-terminal` | Runs terminal commands |
+| `eutopia-tool-terminal` | Runs terminal commands; which shell it starts is a setting |
 | `eutopia-tool-fs` | Reads and writes files |
 | `eutopia-tool-search` | Searches file contents |
 | `eutopia-tool-web` | Fetches and searches the web |
 | `eutopia-skill` | Loads skills and injects them on demand |
 | `eutopia-tool-todo` | Tracks a todo list across a task |
-| `eutopia-tool-pwsh` | Runs PowerShell commands on hosts that provide it |
 | `eutopia-working-directory` | Decides which directory a task works in |
 
 **A tool orchestrates a capability; it does not implement one.** A terminal tool
@@ -336,7 +335,6 @@ defines the policy it needs and implements it once.
 |:--|:--|
 | `eutopia-cli` | One task, one run, one output |
 | `eutopia-acp-app` | The process an ACP client starts; it hosts `eutopia-protocol-acp` |
-| `eutopia-sdk-app` | The process an embedding application starts; it hosts `eutopia-protocol-acp` over a socket |
 | `eutopia-web` | Server-side rendering plus a real-time channel |
 | `eutopia-desktop` | A window carrying the web client |
 
@@ -349,9 +347,9 @@ Three counts, and they measure three things:
 
 | Count | What it measures | Value |
 |:--|:--|--:|
-| Rows in the component tables | Things an instance document can name | 67 |
-| Components | Rows that are a unit of composition rather than a part of one | 51 |
-| Repositories | Components that change, release and retire together | 40 |
+| Rows in the component tables | Things an instance document can name | 65 |
+| Components | Rows that are a unit of composition rather than a part of one | 50 |
+| Repositories | Components that change, release and retire together | 39 |
 
 **A row is not always a component.** Two rows that cannot exist apart are one component
 with two settings: an implementation of a subagent, a policy a component applies, a field a
