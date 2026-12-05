@@ -4,17 +4,17 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Eutopia
-  en: 508c8a46e5adf23c
-  zh: 6a19a2cd4af70b3f
+  en: dfedcc6842025ebb
+  zh: 0d4c26ab14c40651
 /2/2:  # Eutopia › What this project claims
-  en: 1c9d13ad0e34f23c
-  zh: 807c7d038daa93a8
+  en: f25aff41e099c987
+  zh: 2ea2066c5bc42b45
 /3/3:  # Eutopia › Documentation
-  en: 2eb5171548135513
-  zh: 65723b096649e576
+  en: ac4dd15aa3f10e15
+  zh: 2c80c43646c3a5cc
 /4/4:  # Eutopia › Working on it
-  en: b95b289a9a92c62e
-  zh: da4caad7db21a900
+  en: cea4115fc51578dc
+  zh: c53d35f9b348deaa
 /5/5:  # Eutopia › Licence
   en: 6464aa6eabfaad20
   zh: dcf5f9b96b26c656

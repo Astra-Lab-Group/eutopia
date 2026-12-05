@@ -4,29 +4,44 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Plan
-  en: 767461b11bc004c1
-  zh: bc12deaa65ce0adf
-/2/2:  # Plan › Rules
-  en: 47ab565edf0fd3e2
-  zh: 447251fdc79474c5
-/3/3:  # Plan › M0 — The documents
-  en: c2b5317d567ec794
-  zh: 3b1f82dcdf3716bc
-/4/4:  # Plan › M1 — The kernel
-  en: 42b3745b3f7eaa01
-  zh: 24f778771593f3ab
-/5/5:  # Plan › M2 — The judge boundary
-  en: 500e546757a1cc7c
-  zh: ec5275c3511d7eca
-/6/6:  # Plan › M3 — The protocol door
-  en: 44f340979d9c71e1
-  zh: 31b9905428c9683b
-/7/7:  # Plan › M4 — Tools and isolation
-  en: 84fa2fe2302cba7a
-  zh: c75e56eb8198c2a3
-/8/8:  # Plan › Deferred, with the condition that reopens each
-  en: d0ce7467b39ca987
-  zh: 38f82acf803f1701
-/9/9:  # Plan › Open questions
-  en: 82f36744007dcb8d
-  zh: 24c4271bb5f0f2dd
+  en: cbbf342988d80fec
+  zh: 72546ade1eb60b9c
+/2/2:  # Plan › Scope
+  en: ebce60ca9231f04a
+  zh: 167d38b6f3ee38cb
+/3/3:  # Plan › Version convention
+  en: 61d38bbcd3386335
+  zh: ad7ab4441b267872
+/4/4:  # Plan › Release and component
+  en: cc9c1dcc9dcb1870
+  zh: eb2508f3924df78a
+/5/5:  # Plan › Acceptance
+  en: 561222227a302b1a
+  zh: d1c37b84b9f5e836
+/6/6:  # Plan › 0.1.0 — smallest running system
+  en: 6f9d3b0d69bb2b60
+  zh: 6f8aa2fc973ae195
+/7/7:  # Plan › 0.2.0 — the basis of self-improvement
+  en: daf837bad713d6e8
+  zh: dbf9be9a66e10f9a
+/8/8:  # Plan › 0.3.0 — complete tools and the protocol door
+  en: c5b2d5a1155906d0
+  zh: c42b36b26033aa9c
+/9/9:  # Plan › 0.4.0 — delegation and long tasks
+  en: 8554bb804ae81eaa
+  zh: 861a948d80a9237c
+/10/10:  # Plan › 0.5.0 — aligned with the reference implementation
+  en: af710951777c3b02
+  zh: d4d0dffec187fc3e
+/11/11:  # Plan › 0.6.0 — web interface
+  en: 0f934e9105814c36
+  zh: b0c4653360ef9f7f
+/12/12:  # Plan › 0.7.0 — desktop interface
+  en: 7a1cf5f58d924fba
+  zh: c1416862a4dbe65d
+/13/13:  # Plan › Not migrated
+  en: f9fb3632ca28ee0c
+  zh: 4ed76a26a3d0c86f
+/14/14:  # Plan › Open questions
+  en: e795538c3bf5c0ca
+  zh: 1532eb635a6592f3

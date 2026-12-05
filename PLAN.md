@@ -2,89 +2,232 @@
 
 English | [中文](PLAN.zh.md)
 
-Implementation order, and the condition under which each milestone **stops**.
-A milestone without a brake condition is a roadmap that can never declare
-failure.
+The release lifecycle: what each release contains, what it proves, and the
+condition under which it stops.
 
-## Rules
+This document is live. A published version number is never changed, so what is
+recorded here is what a release **declares**, not what it eventually achieved.
 
-1. **Design before code.** A milestone that would add source begins only after
-   its design document is reviewed.
-2. **Every milestone names its brake.** If the brake condition is met, the
-   milestone is closed as failed, not extended.
-3. **One change, one reviewed commit.** A change that touches both behaviour
-   and the check that judges it is split into two.
+## Scope
 
-## M0 — The documents
+This document fixes the release-to-component mapping: which components each
+release contains and what its acceptance condition is. It states no component's
+implementation — that is each component's own documentation.
 
-**Deliverable.** This repository: `README`, `PLAN`, `docs/architecture`,
-`docs/distribution`, `docs/developing`, `docs/thesis`, `docs/naming`,
-`docs/terminology`, each with a Chinese pair and a pairing record; the pairing
-check runs and can fail.
+## Version convention
 
-**Brake.** If the thesis cannot be reviewed and agreed as written — that is, if
-a claim needs a mechanism the design does not have — stop and rewrite the
-thesis. Do not start M1 on an unreviewed thesis.
+Versions follow semantic versioning, each segment independent: `0.1.11` is legal
+and the patch number does not carry into the minor.
 
-## M1 — The kernel
+| Segment | Meaning |
+|:--|:--|
+| Minor | The component set grows. Each added capability increments it |
+| Patch | Fixes and improvements within one set. No new component, no change to an existing component's contract |
 
-**Deliverable.** Component context, declared dependencies, revertible effects
-with a disposer stack, dispatch, and a loader that reads a policy file. No
-tools, no model calls, no protocols. A test that mounts a component, registers
-an effect, unmounts it, and proves the effect's inverse ran.
+**Constraint**: a minor version's component list must differ from the previous
+minor. If the list is unchanged and the minor was incremented, the change was a
+fix and belongs in the patch number.
 
-**Brake.** If the effect model requires a construct that Guile's
-`dynamic-wind` and an explicit disposer stack cannot express without a
-thread-per-component or a second scheduler, stop and report. That result
-invalidates claim 1 and 3 of the thesis, and is worth more than the kernel.
+**There is no `1.0.0`.** Semantic versioning's `1.0.0` promises interface
+stability, and this project makes no such promise in the foreseeable term. The
+release line stays at `0.x`, for the same reason each component stays at `0.x`.
 
-## M2 — The judge boundary
+## Release and component
 
-**Deliverable.** The judge is a separate process with its own pinned source and
-its own credential scope. A test that attempts every path from the improving
-process to the judge — load path, environment, writable copy, credential — and
-proves each one is absent.
+A release declares which components it assembles and at what version:
 
-**Brake.** If any single path cannot be closed, the project stops here. Claim 4
-is the reason the project exists; a version of it that cannot be closed is a
-different project and should be described as one.
+```scheme
+(eutopia
+  (release (version "0.3.0"))
+  (components
+    (component (name eutopia-cordis) (version "0.4.1"))
+    (component (name eutopia-rsi)    (version "0.1.0"))
+    ...))
+```
 
-## M3 — The protocol door
+A version resolves to a tag; a commit may be written instead during development.
+Writing neither is an error; there is no default.
 
-**Deliverable.** An ACP server over stdio: a client can open a session, send a
-prompt, receive a streamed reply, and close. Nothing else.
+**A component's version and a release's version are two things.** `Eutopia 0.3.0`
+may contain `eutopia-cordis 0.4.1` — components iterate independently, and a
+release is one known-compatible set of them.
+
+## Acceptance
+
+Each release has two gates, both required:
+
+1. **It runs**: every component the release declares loads, and the release
+   completes the tasks it declares typical.
+2. **The invariants hold**: the five invariants of `eutopia-cordis` pass in that
+   release's integration tests.
+
+A release ships because those two hold, not because its components are written.
+
+## 0.1.0 — smallest running system
+
+**What it proves.** The kernel can drive a real agent task: accept a task, call a
+model, run terminal commands, compact context, produce a result.
+
+**Entry point.** Command line. One task, one run, one output. The protocol layer
+is not in this release.
+
+**Components.**
+
+| Layer | Components |
+|:--|:--|
+| Kernel | `eutopia-cordis` |
+| Assembly | loader, plugin manager |
+| Loop | agent, agent-loop, default model, system-prompt |
+| Model | llm abstraction, one provider, retry |
+| Session | session, persistence, projection |
+| Compaction | compaction, token-meter |
+| Tools | tools, native executor, terminal tool |
+| Process | subprocess, sandbox, sandbox policy |
+| Permission | permission presets, authorization, credentials |
+| Misc | timer |
+
+**Scale.** The corresponding part of the reference implementation is about 41,000
+lines. The Scheme implementation's size is calibrated after the first components
+land; that number is not a commitment.
+
+**Acceptance.**
+
+- One command completes a task that needs several tool calls
+- A session persists and resumes after a restart
+- Context compacts when it exceeds the window, and the task continues afterwards
+- The sandbox refuses a write outside the working directory
+
+**Brake.** If the terminal tool cannot be confined at the process boundary and
+would need an in-language filter to be safe, this release does not ship — that
+would mean the isolation principle was abandoned in the first release.
+
+## 0.2.0 — the basis of self-improvement
+
+**What it proves.** The agent can observe its own failures, decide by threshold
+whether an improvement is warranted, judge a change against a pre-registered
+validation set, and record the verdict.
+
+**Components.** `eutopia-rsi`, `eutopia-norma`.
+
+**Acceptance.**
+
+- A failure is recorded as an observation with an idempotency key
+- A signature crossing the threshold produces a request, and does not repeat
+  within the cooldown
+- The validation set is pinned by hash at proposal time, and a later edit is
+  detected
+- The four objectives (pass rate, tokens, latency, violations) are judged
+  together, and a failure lists every breach
+- The ledger reads back and answers "how good was this component at that version"
+
+**Brake.** If the judge process can be reached from the improving process by any
+path — load path, environment variable, writable copy, credential — the project
+stops here. This is the reason the project exists and not a requirement that can
+be deferred.
+
+## 0.3.0 — complete tools and the protocol door
+
+**What it proves.** An external client can attach; the tool set covers everyday
+engineering work.
+
+**Components.** File tool, search tool, web tool, skill system, todo, user
+approval and questions, working directory; the protocol layer (type protocol,
+loader, gateway, remote access).
+
+**Acceptance.**
+
+- An ACP client opens a session, sends a prompt, receives a streamed reply,
+  closes
+- Skills load from the filesystem and are injected on demand
+- Web fetch and search work
+- The protocol layer requires no capability the kernel lacks
 
 **Brake.** If the ACP surface requires a capability the kernel does not have,
-record the missing capability and stop; do not add a compatibility shim to the
+record the missing capability and stop. Do not add a compatibility shim to the
 harness to satisfy the protocol.
 
-## M4 — Tools and isolation
+## 0.4.0 — delegation and long tasks
 
-**Deliverable.** Shell, file and search tools executed through spawned
-processes under a host-enforced policy. No evaluation of untrusted code inside
-the harness image, at any point.
+**What it proves.** A task can be delegated to subagents; a goal spanning several
+sessions can keep advancing.
 
-**Brake.** If a tool cannot be confined at the process boundary and would need
-an in-language filter to be safe, it is not shipped.
+**Components.** Subagents (both the fork and the spawn implementation, with their
+control tools), teams, goals and round driver, background jobs, storage (domain
+and backends), spill storage, attachments.
 
-## Deferred, with the condition that reopens each
+**Acceptance.**
 
-| Deferred | Reopens when |
-|:--|:--|
-| The RSI loop itself (observation, threshold, proposal, verification) | M2 is verified and a real ledger has been written by hand at least once |
-| A Windows host | Guile publishes a native build that passes the harness's concurrency and subprocess tests; the platform layer is then reopened as a design question, never extended by conditional compilation |
-| macOS support | process and pseudo-terminal behaviour is verified on a real host |
-| A documentation theme | content of M0–M3 is stable and reviewed |
-| A second implementation (another Scheme host) | an external consumer of `spec/` exists, or the kernel needs a release cadence of its own |
+- A subagent is created, controlled and reclaimed, leaving no process behind
+  after the parent task ends
+- A goal advances across several rounds, with each round's conclusion in the
+  ledger
+- A background job is submitted, queried, cancelled
+- The storage layer restores state after a process restart
+
+**Brake.** If reclaiming a subagent requires the parent to intervene actively — if
+it cannot be done by the effect cascade of unloading the parent component — the
+composition model does not hold across process boundaries. Stop and report.
+
+## 0.5.0 — aligned with the reference implementation
+
+**What it proves.** The component set covers the reference implementation's full
+capability, excluding the interface.
+
+**Components.** PTC runtime and executor, workflows, additional model providers,
+session titles and checkpoints, telemetry, command system, hot reload, config
+editor, Windows shell support, result pruning, image offload.
+
+**Acceptance.** Every entry in the reference implementation's base configuration
+has an `eutopia-*` counterpart, or a reason recorded under "not migrated".
+
+**Brake.** If an entry cannot be expressed in Scheme without introducing a new
+mechanism — that is, if it depends on a feature of the reference
+implementation's host language — record it under "not migrated" with its
+consequence, rather than inventing a mechanism that exists only for it.
+
+## 0.6.0 — web interface
+
+**What it proves.** A browser client can use every capability.
+
+**Components.** Web interface (server-side rendering plus a real-time channel).
+
+**Acceptance.** Every typical task from 0.1.0 through 0.5.0 can be done in a
+browser, and the interface process is not the harness process.
+
+**Brake.** If an interface feature can only be implemented by reading the
+harness's internal state, the protocol layer is missing a capability. Add the
+protocol, not a back door.
+
+## 0.7.0 — desktop interface
+
+**What it proves.** A desktop application can use every capability and shares its
+interface code with the browser.
+
+**Components.** Desktop shell.
+
+**Acceptance.** The desktop and web builds expose the same feature set, and only
+the shell code differs.
+
+## Not migrated
+
+Parts of the reference implementation this project does not migrate. Each states
+its reason and its consequence.
+
+| Item | Reason | Consequence |
+|:--|:--|:--|
+| Property-read syntax | Dependency reads are checked at expansion, so no run-time interception is needed | Dependency reads are written as a macro form |
+| Value-comparison change detection | Change is decided by provider identity, so values need not be compared | In-place mutation of a shared object does not notify dependents |
+| Exact recovery | The model guarantees observational equivalence only | An unload may leave residue that cannot be observed |
 
 ## Open questions
 
 Recorded here rather than in a design document, because they are cheap and
 unsettled:
 
-- Whether the loader resolves a plugin `name` through a channel store path only,
-  or also accepts a directory during development without violating the
-  single-source rule.
+- Which sandbox mechanism the terminal tool uses on macOS; `sandbox-exec` is
+  deprecated and no replacement is verified.
+- The session persistence format: one record per line, or a whole S-expression
+  document.
 - Whether observation segments are written per component or per instance.
-- The exact form of the policy file's role section, given that a missing role
-  must be a startup failure.
+- Whether the 0.1.0 terminal tool needs a pseudo-terminal; where one is needed,
+  setting it up is a sequence of system calls.

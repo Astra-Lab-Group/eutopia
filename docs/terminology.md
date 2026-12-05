@@ -29,7 +29,7 @@ Terms that carry a decision. Ordinary programming vocabulary is not listed.
 | resolver | 解析器 | the component that turns a plugin's `name` into loadable source | a dependency solver |
 | pin | 钉版本 | the commit a channel names for a module | a version number |
 | channel | channel | the file that names every module and its pinned commit | a package registry, or a distribution repository |
-| thesis | 论纲 | this repository's falsifiable claims | an academic dissertation, or a mission statement |
+| design rationale | 设计理由 | this repository's falsifiable claims and their costs | a changelog, or a summary of the code |
 | eidolon | 幻影 | a second-hand form of something that already works | a fork, a port, or a drop-in replacement |
 
 ## Terms this project refuses

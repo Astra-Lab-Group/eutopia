@@ -84,4 +84,4 @@ same channel file evaluated on two machines produces the same store path.
 
 The channel describes POSIX builds. Windows has no working native Guile, so it
 has nothing to consume here — the platform question and its reopening condition
-are stated in [Thesis](thesis.md), not resolved by a second distribution path.
+are stated in [Design rationale](design-rationale.md), not resolved by a second distribution path.

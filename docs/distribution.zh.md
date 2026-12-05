@@ -71,5 +71,5 @@ guix build --with-commit=eutopia-kernel=<sha> -f guix.scm
 ## 平台
 
 channel 描述的是 POSIX 构建。Windows 上没有可用的原生 Guile，因此它在这里没有
-可消费之物——平台问题及其重新开启条件陈述在[论纲](thesis.zh.md)中，不用第二条
+可消费之物——平台问题及其重新开启条件陈述在[设计理由](design-rationale.zh.md)中，不用第二条
 分发路径去解决。
