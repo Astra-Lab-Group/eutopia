@@ -21,30 +21,33 @@
 /6/6:  # Plan › Acceptance
   en: 501f248a44a0ee77
   zh: 6b4aaf300e666fe8
-/7/7:  # Plan › 0.1.0 — smallest running system
+/7/7:  # Plan › Repository build order
+  en: 6b512b9232eff1ac
+  zh: 6f1520e99d0e425c
+/8/8:  # Plan › 0.1.0 — smallest running system
   en: 5af668666b05e79b
   zh: 99dc5bdea325c516
-/8/8:  # Plan › 0.2.0 — the basis of self-improvement
+/9/9:  # Plan › 0.2.0 — the basis of self-improvement
   en: daf837bad713d6e8
   zh: dbf9be9a66e10f9a
-/9/9:  # Plan › 0.3.0 — complete tools and the protocol door
+/10/10:  # Plan › 0.3.0 — complete tools and the protocol door
   en: 2e1e962df91d8937
   zh: 638260ecd6b2399e
-/10/10:  # Plan › 0.4.0 — delegation and long tasks
+/11/11:  # Plan › 0.4.0 — delegation and long tasks
   en: ad4b6a025b3f1689
   zh: cc2724a079b84ee9
-/11/11:  # Plan › 0.5.0 — aligned with the reference implementation
+/12/12:  # Plan › 0.5.0 — aligned with the reference implementation
   en: 2230e44b494ca718
   zh: 8b0ffa6221ab4d50
-/12/12:  # Plan › 0.6.0 — web interface
+/13/13:  # Plan › 0.6.0 — web interface
   en: 54e492ec0809d32b
   zh: 50d2a6d40020bcf0
-/13/13:  # Plan › 0.7.0 — desktop interface
+/14/14:  # Plan › 0.7.0 — desktop interface
   en: c9cc92338b339e43
   zh: 08f472305d247700
-/14/14:  # Plan › Not migrated
+/15/15:  # Plan › Not migrated
   en: f9fb3632ca28ee0c
   zh: 4ed76a26a3d0c86f
-/15/15:  # Plan › Open questions
+/16/16:  # Plan › Open questions
   en: e795538c3bf5c0ca
   zh: 1532eb635a6592f3
