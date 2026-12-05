@@ -52,11 +52,11 @@
 | 层 | 内容 | 仓库数 |
 |:--|:--|--:|
 | L1 内核 | 组合语义 | 1 |
-| L2 Harness | 装配、协议、智能体、工具、会话、模型、执行 | 20 |
-| L3 扩展 | 改进、联邦、审批 | 6 |
-| L4 外壳 | 命令行、ACP 应用、SDK 应用、Web、桌面 | 6 |
+| L2 Harness | 装配、智能体、工具、会话、模型、执行 | 26 |
+| L3 扩展 | 改进、联邦、审批、访问 | 6 |
+| L4 外壳 | 命令行、ACP 应用、SDK 应用、Web、桌面 | 5 |
 
-**33 个组件仓库，加上本仓库。** 一层的数量随它的能力增长，层的边界不动。确切的清单是
+**38 个组件仓库，加上本仓库。** 一层的数量随它的能力增长，层的边界不动。确切的清单是
 [体系结构](architecture.zh.md)中的组件表，那里是一个组件被命名的唯一位置。
 
 **什么不是一个仓库。** 一个模型提供者是 `eutopia-llm` 内的一个模块，不是一个仓库：它没有
@@ -88,10 +88,22 @@
 | 模型 | llm 抽象、一个 provider、重试 |
 | 会话 | session、持久化、投影 |
 | 压缩 | compaction、token-meter |
-| 工具 | tools、原生执行器、终端工具 |
-| 进程 | subprocess、沙箱、沙箱策略 |
-| 权限 | 权限预设、授权、凭证 |
+| 工具 | tools、工具执行器、终端工具 |
+| 进程 | subprocess、沙箱、权限、授权、凭证 |
 | 杂项 | timer |
+
+**本版本内的建造顺序。** 版本选定集合，依赖关系给集合排序。四个批次，每一批在前一批
+存在之后即可建造：
+
+| 批次 | 组件 | 数量 |
+|:--|:--|--:|
+| 1 | `eutopia-cordis` | 1 |
+| 2 | agent、credentials、llm、loader、permission、session、subprocess、timer、tools | 9 |
+| 3 | agent-default-model、agent-loop、authorization、llm-retry、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter、tool-executor | 11 |
+| 4 | cli、compaction、tool-terminal | 3 |
+
+**同一批次内的组件互不依赖，可以任意顺序建造。** 一个组件出现在它所依赖的最后一个组件
+之后的那一批里。
 
 **规模。** 参照实现对应约为 41,000 行；Scheme 的实现量待第一批组件完成后校准，
 不以该数字作承诺。
