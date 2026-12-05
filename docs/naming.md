@@ -95,7 +95,7 @@ components:
 |:--|:--|
 | `eutopia-protocol` | `eutopia-protocol-host`, `eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app` |
 | `eutopia-extensions` | `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`, `eutopia-norma` |
-| `eutopia-security` | `eutopia-sandbox`, `eutopia-permission`, `eutopia-credentials`, `eutopia-approval`, `eutopia-access` |
+| `eutopia-execution` | `eutopia-subprocess`, `eutopia-sandbox`, `eutopia-permission`, `eutopia-credentials`, `eutopia-approval` |
 
 **A repository that holds one component takes that component's name.** A repository that
 holds several takes a plural or a group word, so that no component is ever mistaken for

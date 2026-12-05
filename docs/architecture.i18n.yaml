@@ -46,11 +46,11 @@
   en: 79c12d7054ede6f8
   zh: b1ad6b3276572421
 /6/11/11:  # Architecture › Components › Tool layer
-  en: f59e4cd6472280dc
-  zh: 01974c91f97d169d
+  en: 2bc11ee14a215c6d
+  zh: 68f69e0cdbbeb45a
 /6/12/12:  # Architecture › Components › Execution layer
-  en: e5161459fc44188a
-  zh: f1503b8c356b582a
+  en: 74303af9d248ce19
+  zh: ef48fdd4eaf04a1c
 /6/13/13:  # Architecture › Components › Improvement layer
   en: 5a549411b1d8959a
   zh: e9310f545184b9dd
@@ -60,9 +60,9 @@
 /6/15/15:  # Architecture › Components › Federation
   en: da63f7916a6b42b3
   zh: efa7806ba3b18a85
-/6/16/16:  # Architecture › Components › Policy
-  en: a97178e06ca2d5e7
-  zh: 871bae66ec3b9840
+/6/16/16:  # Architecture › Components › Access
+  en: f1d8ee5d9ded53db
+  zh: 3ee29cdfd4e52132
 /6/17/17:  # Architecture › Components › Delegation
   en: 8a4728ceae3cc87d
   zh: 7833d561d40dc586
@@ -76,8 +76,8 @@
   en: 5ff4be06a2b8c7de
   zh: f4befe83b8b363ab
 /8/8:  # Architecture › Component and repository
-  en: 97ad38fcfb2886a7
-  zh: c82623b6195b3a79
+  en: 844002dc7f108bdf
+  zh: 3dfd3652f9cfadb8
 /9/9:  # Architecture › Component identity
   en: 8db4f089767dd34d
   zh: c79216685bf5cafd
