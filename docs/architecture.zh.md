@@ -298,30 +298,26 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 计数 | 值 |
 |:--|--:|
 | 组件 | 54 |
-| 仓库 | 43 |
+| 仓库 | 10 |
 
-**每一个仓库，以及它承载的组件。** 没有与其他组件并列列出的组件，各自是一个仓库。
+**每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
+各自有版本、各自被替换；仓库只是它的源码所在。
 
 | 仓库 | 组件 |
 |:--|:--|
+| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、llm、session、session-persistence、session-projection、session-query、compaction、token-meter、goal、subprocess、jobs、storage、spill、attachment、workspace、subagent、constellation |
 | `eutopia-cordis` | cordis |
-| `eutopia-loader` | loader、plugin-manager、hmr、config-editor |
-| `eutopia-agent` | agent、agent-loop、system-prompt、agent-instructions |
-| `eutopia-llm` | llm |
-| `eutopia-session` | session、session-persistence、session-projection、session-query |
-| `eutopia-compaction` | compaction、token-meter |
-| `eutopia-tools` | tools |
-| `eutopia-storage` | storage、spill |
+| `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
+| `eutopia-security` | sandbox、permission、credentials、approval、access |
+| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
+| `eutopia-extension` | ptc、workflow、mcp、lsp、schedule、command、telemetry、norma |
+| `eutopia-rsi` | rsi |
+| `eutopia-cli` | cli |
+| `eutopia-web` | web |
+| `eutopia-desktop` | desktop |
 
-其余三十五个仓库各承载一个组件：`eutopia-tool-terminal`、`eutopia-tool-fs`、
-`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-tool-todo`、`eutopia-tool-ask-user`、
-`eutopia-skill`、`eutopia-subprocess`、`eutopia-sandbox`、`eutopia-permission`、
-`eutopia-credentials`、`eutopia-subagent`、`eutopia-goal`、`eutopia-jobs`、
-`eutopia-attachment`、`eutopia-workspace`、`eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、
-`eutopia-lsp`、`eutopia-schedule`、`eutopia-command`、`eutopia-telemetry`、`eutopia-rsi`、
-`eutopia-norma`、`eutopia-protocol-host`、`eutopia-protocol-acp`、`eutopia-protocol-a2a`、
-`eutopia-constellation`、`eutopia-approval`、`eutopia-access`、`eutopia-cli`、
-`eutopia-acp-app`、`eutopia-web`、`eutopia-desktop`。
+**一个仓库内的每个组件各自是一个包。** 同仓的两个包各有自己的版本和自己的源码提交，
+因此共用一个仓库从不会让两个组件共用一次发布。
 
 **只在某一个组件内部才有意义的选择，是该组件 `config` 的一个字段，不是组件。** 一个工具的
 两种构建变体、一个组件所施加的策略、一个组件所读取的字段、一个已存在组件的工具面：只有当
