@@ -128,6 +128,8 @@ flowchart TD
 | `eutopia-cordis` | 组合语义：上下文、效应、依赖、生命周期 |
 | `eutopia-loader` | 把一份实例文档读成一组已装载的组件 |
 | `eutopia-plugin-manager` | 运行期查询与替换组件 |
+| `eutopia-hmr` | 在不重启实例的前提下重新装载已改动的组件 |
+| `eutopia-config-editor` | 在运行中读写实例文档 |
 
 **实例文档是程序。** 装载它等于求值它。因此不存在「配置校验失败」与「装载失败」
 两种错误——只有构造失败一种，而它发生在任何组件启动之前。
@@ -164,6 +166,8 @@ flowchart TD
 | `eutopia-session-projection` | 从记录还原出当前状态 |
 | `eutopia-compaction` | 上下文超限时的压缩 |
 | `eutopia-token-meter` | 度量上下文的开销、判断是否必须压缩 |
+| `eutopia-session-query` | 按内容与时间查询多个会话 |
+| `eutopia-result-pruner` | 在过大的工具结果进入上下文之前裁剪它 |
 
 **记录是追加的，状态是投影出来的。** 会话不保存「当前状态」，只保存发生过的事；
 任何一个时刻的状态都由记录投影得到。这样压缩、恢复与回溯是同一个操作。
@@ -179,6 +183,9 @@ flowchart TD
 | `eutopia-tool-search` | 搜索文件内容 |
 | `eutopia-tool-web` | 抓取与搜索网页 |
 | `eutopia-skill` | 技能的加载与按需注入 |
+| `eutopia-tool-todo` | 在一个任务内追踪待办清单 |
+| `eutopia-tool-pwsh` | 在提供 PowerShell 的宿主上执行命令 |
+| `eutopia-working-directory` | 决定一个任务在哪个目录内工作 |
 
 **工具不实现能力，工具编排能力。** 一个终端工具不重新实现 `rg`；它启动 `rg`。
 
@@ -224,6 +231,43 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 |:--|:--|
 | `eutopia-approval` | 在有后果的操作之前询问人 |
 | `eutopia-access` | 决定哪个对端可以调用哪个方法 |
+| `eutopia-tool-ask-user` | 在任务进行中向用户提问 |
+
+### 委托
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-subagent` | 创建、控制并回收一个下级智能体 |
+| `eutopia-subagent-in-process` | 在父进程内运行一个下级智能体 |
+| `eutopia-subagent-fork` | 在派生进程中运行一个下级智能体 |
+| `eutopia-tool-subagent` | 把委托当作一个工具提供给模型 |
+| `eutopia-team` | 共享同一个任务的一组具名智能体 |
+| `eutopia-goal` | 跨多轮推进的目标 |
+| `eutopia-goal-driver` | 驱动目标的一轮 |
+| `eutopia-jobs` | 后台作业：提交、查询、取消 |
+
+**下级智能体由卸载其父组件的效应级联回收**，不由父组件调用一个关闭方法。如果回收需要
+一次显式调用，那么组合模型在进程边界上就不成立。
+
+### 存储
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-storage` | 具名存储域以及服务于它们的后端 |
+| `eutopia-spill` | 把过大的值溢出上下文之外并保留一个句柄 |
+| `eutopia-attachment` | 存储一个附件并能把它取回 |
+| `eutopia-workspace` | 会话所绑定的具名工作区 |
+
+### 能力
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-ptc` | 程序化工具调用：从代码中调用工具 |
+| `eutopia-workflow` | 任务可运行的多步工作流 |
+| `eutopia-mcp` | MCP 客户端、服务端与资源 |
+| `eutopia-command` | 会话可调用的具名命令 |
+| `eutopia-telemetry` | 运行中实例的追踪与度量 |
+| `eutopia-reminder` | 某个模式重复出现时重发提醒 |
 
 **访问策略是一个组件，不是叠加在另一个 harness 规则之上的补丁。** 参考实现用插件调整了
 已有的权限系统；Eutopia 定义它需要的策略，并只实现一次。
