@@ -182,6 +182,7 @@ flowchart TD
 | `eutopia-tool-search` | 搜索文件内容 |
 | `eutopia-tool-web` | 抓取与搜索网页 |
 | `eutopia-skill` | 技能的加载与按需注入 |
+| `eutopia-tool-ask-user` | 在任务进行中向用户提问 |
 | `eutopia-tool-todo` | 在一个任务内追踪待办清单 |
 
 **工具不实现能力，工具编排能力。** 一个终端工具不重新实现 `rg`；它启动 `rg`。
@@ -194,6 +195,7 @@ flowchart TD
 | `eutopia-sandbox` | 按策略约束一个进程 |
 | `eutopia-permission` | 持有授权判决所读取的策略 |
 | `eutopia-credentials` | 为需要凭证的操作取得凭证 |
+| `eutopia-approval` | 在有后果的操作之前询问人 |
 
 **权限判定发生在启动之前。** 一个被拒绝的操作不产生进程；它不是「启动之后才发现
 不允许」。
@@ -232,13 +234,18 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 一个实例通过 A2A 向另一个上报改进请求。哪个实例在上游由登记表决定，不编译进代码。
 
-### 策略
+### 访问
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-approval` | 在有后果的操作之前询问人 |
 | `eutopia-access` | 决定哪个对端可以调用哪个方法 |
-| `eutopia-tool-ask-user` | 在任务进行中向用户提问 |
+
+**访问管辖的是实例之间的关系，不是智能体的行为。** 哪个对端可以通过协议调用哪个方法，
+是关于实例之外各方的问题；一个智能体在实例之内可以做什么，由执行层的 permission 与
+approval 决定。
+
+**这是设计最未定的一个组件。** 它的存在是为了给那条边界命名；对端如何被识别、一项方法
+授权包含什么、一个远端客户端如何被认证，都还没有定，而答案会改变这个组件本身。
 
 ### 委托
 
@@ -298,26 +305,35 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 计数 | 值 |
 |:--|--:|
 | 组件 | 54 |
-| 仓库 | 10 |
+| 仓库 | 14 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
 各自有版本、各自被替换；仓库只是它的源码所在。
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、llm、session、session-persistence、session-projection、session-query、compaction、token-meter、goal、subprocess、jobs、storage、spill、attachment、workspace、subagent、constellation |
+| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
-| `eutopia-security` | sandbox、permission、credentials、approval、access |
+| `eutopia-execution` | subprocess、sandbox、permission、credentials、approval |
+| `eutopia-context` | compaction、token-meter |
+| `eutopia-delegation` | subagent、goal、jobs、constellation |
+| `eutopia-storage` | storage、spill、attachment、workspace |
 | `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry、norma |
+| `eutopia-access` | access |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |
 | `eutopia-desktop` | desktop |
 
-**一个仓库内的每个组件各自是一个包。** 同仓的两个包各有自己的版本和自己的源码提交，
-因此共用一个仓库从不会让两个组件共用一次发布。
+**核心仓库是做什么的。** `eutopia` 承载那些连接并驱动其余组件的组件：装配、把它们组合成
+一个任务的循环、它们写入的会话记录、以及它们所调用的模型接口。它的文档在这一层陈述这些
+组件的契约。其余每一个组件都是经由核心所定义的边界到达核心的一项能力，它自己的契约属于
+交付它的那个仓库。
+
+**一个组件就是一个包。** 同仓的两个包各有自己的版本和自己的源码提交，因此共用一个仓库
+从不会让两个组件共用一次发布。
 
 **只在某一个组件内部才有意义的选择，是该组件 `config` 的一个字段，不是组件。** 一个工具的
 两种构建变体、一个组件所施加的策略、一个组件所读取的字段、一个已存在组件的工具面：只有当

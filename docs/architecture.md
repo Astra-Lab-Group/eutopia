@@ -216,6 +216,7 @@ which makes compaction, recovery and rewind the same operation.
 | `eutopia-tool-search` | Searches file contents |
 | `eutopia-tool-web` | Fetches and searches the web |
 | `eutopia-skill` | Loads skills and injects them on demand |
+| `eutopia-tool-ask-user` | Asks the user a question mid-task |
 | `eutopia-tool-todo` | Tracks a todo list across a task |
 
 **A tool orchestrates a capability; it does not implement one.** A terminal tool
@@ -229,6 +230,7 @@ does not reimplement `rg`; it starts `rg`.
 | `eutopia-sandbox` | Constrains a process under a policy |
 | `eutopia-permission` | Holds the policy an authorization decision reads |
 | `eutopia-credentials` | Resolves a credential for an operation that needs one |
+| `eutopia-approval` | Asks a human before an operation with consequences |
 
 **The permission decision happens before the start.** A refused operation
 produces no process.
@@ -272,13 +274,20 @@ protocol adds an adapter, never a second way to drive a session.
 An instance reports an improvement request to another over A2A. Which instance is
 upstream is decided by the registry, not compiled in.
 
-### Policy
+### Access
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-approval` | Asks a human before an operation with consequences |
 | `eutopia-access` | Decides which peer may call which method |
-| `eutopia-tool-ask-user` | Asks the user a question mid-task |
+
+**Access governs the relation between instances, not the conduct of an agent.** Which peer
+may call which method over the protocol is a question about parties outside the instance;
+what an agent may do inside it is decided by permission and approval, in the execution
+layer.
+
+**This is the component whose design is least settled.** It exists so that the boundary is
+named; how a peer is identified, what a method grant contains, and how a remote client is
+authenticated are open, and the answer changes what the component is.
 
 ### Delegation
 
@@ -342,7 +351,7 @@ that change, release and retire together.
 | Count | Value |
 |:--|--:|
 | Components | 54 |
-| Repositories | 10 |
+| Repositories | 14 |
 
 **Every repository, and the components it holds.** A repository exports one package per
 component it holds, so a component is installed, versioned and replaced on its own; the
@@ -350,20 +359,30 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, llm, session, session-persistence, session-projection, session-query, compaction, token-meter, goal, subprocess, jobs, storage, spill, attachment, workspace, subagent, constellation |
+| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
-| `eutopia-security` | sandbox, permission, credentials, approval, access |
+| `eutopia-execution` | subprocess, sandbox, permission, credentials, approval |
+| `eutopia-context` | compaction, token-meter |
+| `eutopia-delegation` | subagent, goal, jobs, constellation |
+| `eutopia-storage` | storage, spill, attachment, workspace |
 | `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry, norma |
+| `eutopia-access` | access |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |
 | `eutopia-desktop` | desktop |
 
-**One package per component inside a repository.** Two packages in one repository carry
-their own versions and their own source commit, so sharing a repository never makes two
-components share a release.
+**What the core repository is for.** `eutopia` holds the components that connect and drive
+the others: assembly, the loop that composes them into one task, the session record they
+write into, and the model interface they call. Its documents state their contracts at that
+level. Every other component is a capability that arrives at the core through a boundary
+the core defines, and its own contract belongs in the repository that ships it.
+
+**A component is one package.** Two packages in one repository carry their own versions and
+their own source commit, so sharing a repository never makes two components share a
+release.
 
 **A choice that only makes sense inside one component is a field of that component's
 `config`, not a component.** Two build variants of one tool, a policy a component applies,
