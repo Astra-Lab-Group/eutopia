@@ -75,12 +75,15 @@
 /7/7:  # Architecture › L4 — Shell
   en: 8a1dbf06f3f7be6e
   zh: 3ab395fe9e8cca7d
-/8/8:  # Architecture › Component identity
+/8/8:  # Architecture › Component and repository
+  en: df34ab7eabdb26f9
+  zh: e13ac46991db718c
+/9/9:  # Architecture › Component identity
   en: 6f5c90c795c7a42c
   zh: 8e377e5b6546fe30
-/9/9:  # Architecture › Role
+/10/10:  # Architecture › Role
   en: 7e6545a8bffc2036
   zh: 7f39f02759450f36
-/10/10:  # Architecture › Lifecycle of one task
+/11/11:  # Architecture › Lifecycle of one task
   en: 650b16dadca4806f
   zh: 96041b635c6b009e

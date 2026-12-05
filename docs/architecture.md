@@ -343,6 +343,32 @@ defines the policy it needs and implements it once.
 **A shell contains no harness logic.** It translates, forwards and renders; a feature that
 needs the harness's internal state means the protocol is missing a capability.
 
+## Component and repository
+
+Three counts, and they measure three things:
+
+| Count | What it measures | Value |
+|:--|:--|--:|
+| Rows in the component tables | Things an instance document can name | 67 |
+| Components | Rows that are a unit of composition rather than a part of one | 51 |
+| Repositories | Components that change, release and retire together | 40 |
+
+**A row is not always a component.** Two rows that cannot exist apart are one component
+with two settings: an implementation of a subagent, a policy a component applies, a field a
+component reads, the tool face of a component that already exists. Those rows stay in the
+tables because an instance may set them, and they do not become repositories.
+
+**A repository is not always one component.** Components that change and release together
+share a repository, because a change to one of them is a change to the release of all:
+the loader with the plugin manager and hot reload; the session record with its persistence,
+its projection and its queries; a storage domain with the spill policy that empties into
+it.
+
+**The rule is lifecycle, not topic.** Two components in the same layer do not share a
+repository because they are neighbours, and a component with its own program does not
+share one because it is small: `eutopia-norma` ships an executable and retires on its own
+schedule, so it stays separate from `eutopia-rsi` beside it.
+
 ## Component identity
 
 A component is one row in an instance document:
