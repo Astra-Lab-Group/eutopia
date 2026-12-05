@@ -47,16 +47,16 @@
 
 ## 分层与仓库数
 
-四层，每层是一个分发单元。三个计数度量三件事：实例文档能指名道姓的行、构成组合单元的
-组件、一起改一起发的仓库。三者各自由 `architecture.zh.md` 持有并说明如何得出。
+四层，每层是一个分发单元。组件是表里的一行；仓库承载一起改、一起发的那些组件。
+`architecture.zh.md` 持有两者以及由前者推出后者的规则。
 
 | 层 | 内容 | 组件 | 仓库 |
 |:--|:--|--:|--:|
 | L1 内核 | 组合语义 | 1 | 1 |
-| L2 Harness | 装配、协议、智能体、模型、会话、工具、执行、委托、存储、能力 | 40 | 29 |
+| L2 Harness | 装配、协议、智能体、模型、会话、工具、执行、委托、存储、能力 | 44 | 36 |
 | L3 扩展 | 改进、联邦、策略 | 5 | 5 |
 | L4 外壳 | 命令行、ACP 应用、Web、桌面 | 4 | 4 |
-| **合计** | | **50** | **39** |
+| **合计** | | **54** | **46** |
 
 **一层的数量随它的能力增长，层的边界不动。** 确切的清单是
 [体系结构](docs/architecture.zh.md)中的组件表，那里是一个组件被命名的唯一位置；仓库的划分
@@ -102,7 +102,7 @@
 |:--|:--|--:|
 | 1 | `eutopia-cordis` | 1 |
 | 2 | agent、credentials、llm、loader、permission、session、subprocess、timer、tools | 9 |
-| 3 | agent-default-model、agent-loop、authorization、llm-retry、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter、tool-executor | 11 |
+| 3 | agent-loop、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter | 7 |
 | 4 | cli、compaction、tool-terminal | 3 |
 
 **同一批次内的组件互不依赖，可以任意顺序建造。** 一个组件出现在它所依赖的最后一个组件
@@ -145,7 +145,7 @@
 
 **组件。** `eutopia-tool-fs`、`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-skill`、
 `eutopia-tool-todo`、`eutopia-approval`、`eutopia-tool-ask-user`、
-`eutopia-working-directory`；协议层：`eutopia-protocol-host`、`eutopia-protocol-acp`、
+协议层：`eutopia-protocol-host`、`eutopia-protocol-acp`、
 `eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-access`、`eutopia-constellation`。
 
 **验收。**
@@ -162,8 +162,7 @@
 
 **证明什么。** 一个任务可以拆给多个子智能体；跨越多次会话的目标可以持续推进。
 
-**组件。** `eutopia-subagent`、`eutopia-subagent-in-process`、`eutopia-subagent-fork`、
-`eutopia-tool-subagent`、`eutopia-goal`、`eutopia-goal-driver`、
+**组件。** `eutopia-subagent`、`eutopia-goal`、
 `eutopia-jobs`、`eutopia-storage`、`eutopia-spill`、`eutopia-attachment`、
 `eutopia-workspace`。
 
@@ -183,7 +182,7 @@
 
 **组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
 `eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`、`eutopia-session-query`、
-`eutopia-result-pruner`、`eutopia-reminder`。
+`eutopia-compaction`。
 
 **额外的模型 provider 是 `eutopia-llm` 内的模块**，不是组件：provider 没有独立的生命周期。
 **终端工具启动哪个 shell 是一个设置**，也不是组件；一个不提供 POSIX shell 的宿主是这个版本

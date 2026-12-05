@@ -172,7 +172,6 @@ starts.
 | `eutopia-agent-loop` | The main loop: prompt → model → tool → prompt |
 | `eutopia-system-prompt` | Prompt assembly: persona, tool descriptions, environment facts |
 | `eutopia-agent-instructions` | Reads working agreements from project files and injects them |
-| `eutopia-agent-default-model` | Resolves which model an agent uses when none is named |
 
 **The main loop does not decide when to stop.** It stops when the model requests
 no further tool, or when the task is cancelled.
@@ -183,7 +182,6 @@ no further tool, or when the task is cancelled.
 |:--|:--|
 | `eutopia-llm` | Model abstraction: one conversation, streamed, with usage accounting |
 | `eutopia-llm-<provider>` | Adaptation for one provider |
-| `eutopia-llm-retry` | Backoff for retryable errors |
 
 **The model layer does not know tools exist.** It receives a set of messages and
 returns a message. Tool-call semantics are interpreted by the agent layer, so
@@ -199,7 +197,6 @@ changing a provider does not change a tool.
 | `eutopia-compaction` | Compressing context when it exceeds the window |
 | `eutopia-token-meter` | Measures what a context costs and whether it must compact |
 | `eutopia-session-query` | Queries many sessions by content and time |
-| `eutopia-result-pruner` | Trims oversized tool results before they enter context |
 
 **The record is appended; state is projected.** A session does not store "current
 state", only what happened. The state at any moment is projected from the record,
@@ -210,14 +207,12 @@ which makes compaction, recovery and rewind the same operation.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-tools` | Tool registry and call protocol |
-| `eutopia-tool-executor` | Runs a tool's implementation and shapes its result |
 | `eutopia-tool-terminal` | Runs terminal commands; which shell it starts is a setting |
 | `eutopia-tool-fs` | Reads and writes files |
 | `eutopia-tool-search` | Searches file contents |
 | `eutopia-tool-web` | Fetches and searches the web |
 | `eutopia-skill` | Loads skills and injects them on demand |
 | `eutopia-tool-todo` | Tracks a todo list across a task |
-| `eutopia-working-directory` | Decides which directory a task works in |
 
 **A tool orchestrates a capability; it does not implement one.** A terminal tool
 does not reimplement `rg`; it starts `rg`.
@@ -228,7 +223,6 @@ does not reimplement `rg`; it starts `rg`.
 |:--|:--|
 | `eutopia-subprocess` | Starts, waits for and terminates host processes |
 | `eutopia-sandbox` | Constrains a process under a policy |
-| `eutopia-authorization` | Decides whether a policy permits an operation |
 | `eutopia-permission` | Holds the policy an authorization decision reads |
 | `eutopia-credentials` | Resolves a credential for an operation that needs one |
 
@@ -287,11 +281,7 @@ upstream is decided by the registry, not compiled in.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-subagent` | Creates, controls and reclaims a subordinate agent |
-| `eutopia-subagent-in-process` | Runs a subagent inside the parent's process |
-| `eutopia-subagent-fork` | Runs a subagent in a forked process |
-| `eutopia-tool-subagent` | Offers delegation to the model as a tool |
 | `eutopia-goal` | A goal that advances across rounds |
-| `eutopia-goal-driver` | Drives one round of a goal |
 | `eutopia-jobs` | Background jobs: submit, query, cancel |
 
 **Shared task state belongs to `eutopia-subagent`.** A task's dependencies and its owner are
@@ -321,7 +311,6 @@ model does not hold across a process boundary.
 | `eutopia-mcp` | MCP clients, servers and resources |
 | `eutopia-command` | Named commands a session can invoke |
 | `eutopia-telemetry` | Traces and metrics for a running instance |
-| `eutopia-reminder` | Repeats a reminder when a pattern recurs |
 | `eutopia-lsp` | A language server, offered to the model as a tool |
 | `eutopia-schedule` | Work that starts at a time rather than on request |
 
@@ -343,24 +332,24 @@ needs the harness's internal state means the protocol is missing a capability.
 
 ## Component and repository
 
-Three counts, and they measure three things:
+A component is a row in the component tables. A repository holds one or more components
+that change, release and retire together.
 
-| Count | What it measures | Value |
-|:--|:--|--:|
-| Rows in the component tables | Things an instance document can name | 65 |
-| Components | Rows that are a unit of composition rather than a part of one | 50 |
-| Repositories | Components that change, release and retire together | 39 |
+| Count | Value |
+|:--|--:|
+| Components | 54 |
+| Repositories | 46 |
 
-**A row is not always a component.** Two rows that cannot exist apart are one component
-with two settings: an implementation of a subagent, a policy a component applies, a field a
-component reads, the tool face of a component that already exists. Those rows stay in the
-tables because an instance may set them, and they do not become repositories.
+**A choice that only makes sense inside one component is a field of that component's
+`config`, not a component.** Two build variants of one tool, a policy a component applies,
+a field a component reads, the tool face of a component that already exists: each is a row
+only if it can be installed on its own. When it cannot, it disappears from the tables and
+the component that owns it says so.
 
 **A repository is not always one component.** Components that change and release together
-share a repository, because a change to one of them is a change to the release of all:
-the loader with the plugin manager and hot reload; the session record with its persistence,
-its projection and its queries; a storage domain with the spill policy that empties into
-it.
+share a repository, because a change to one of them is a change to the release of all: the
+loader with the plugin manager and hot reload, the session record with its persistence,
+its projection and its queries, a storage domain with the spill policy that empties into it.
 
 **The rule is lifecycle, not topic.** Two components in the same layer do not share a
 repository because they are neighbours, and a component with its own program does not
@@ -385,6 +374,7 @@ A component is one row in an instance document:
 | `name` | A resolution key, not a path |
 | `inject` | The services it depends on. Activation waits for them; losing one deactivates it |
 | `version` | Resolves to a tag; a commit may be written instead during development |
+| `config` | The component's own settings. A choice that only makes sense inside one component is a field here, never a row of its own |
 
 **Replacing a component means writing a row with the same `id`.** It does not mean
 installing something.
