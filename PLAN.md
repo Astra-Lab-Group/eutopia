@@ -59,11 +59,11 @@ Four layers, each a distribution unit:
 | Layer | Contents | Repositories |
 |:--|:--|--:|
 | L1 Kernel | composition semantics | 1 |
-| L2 Harness | assembly, protocol, agent, tools, session, model, execution | 20 |
-| L3 Extension | improvement, federation, approval | 6 |
-| L4 Shell | command line, ACP app, SDK app, web, desktop | 6 |
+| L2 Harness | assembly, agent, tools, session, model, execution | 26 |
+| L3 Extension | improvement, federation, approval, access | 6 |
+| L4 Shell | command line, ACP app, SDK app, web, desktop | 5 |
 
-**33 component repositories plus this one.** A layer's count grows as its capability does;
+**38 component repositories plus this one.** A layer's count grows as its capability does;
 the layer boundary does not move. The exact list is the component tables in
 [Architecture](architecture.md), which is the single place a component is named.
 
@@ -100,10 +100,22 @@ is not in this release.
 | Model | llm abstraction, one provider, retry |
 | Session | session, persistence, projection |
 | Compaction | compaction, token-meter |
-| Tools | tools, native executor, terminal tool |
-| Process | subprocess, sandbox, sandbox policy |
-| Permission | permission presets, authorization, credentials |
+| Tools | tools, tool executor, terminal tool |
+| Process | subprocess, sandbox, permission, authorization, credentials |
 | Misc | timer |
+
+**Build order within this release.** The release chooses the set; dependencies order it.
+Four batches, each buildable once the batch before it exists:
+
+| Batch | Components | Count |
+|:--|:--|--:|
+| 1 | `eutopia-cordis` | 1 |
+| 2 | agent, credentials, llm, loader, permission, session, subprocess, timer, tools | 9 |
+| 3 | agent-default-model, agent-loop, authorization, llm-retry, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter, tool-executor | 11 |
+| 4 | cli, compaction, tool-terminal | 3 |
+
+**Components inside a batch are independent and can be built in any order.** A component
+appears in the batch after the last component it depends on.
 
 **Scale.** The corresponding part of the reference implementation is about 41,000
 lines. The Scheme implementation's size is calibrated after the first components

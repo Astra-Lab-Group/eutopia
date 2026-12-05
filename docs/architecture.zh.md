@@ -140,6 +140,7 @@ flowchart TD
 | `eutopia-agent-loop` | 主循环：提示 → 模型 → 工具 → 再提示 |
 | `eutopia-system-prompt` | 提示的组装：persona、工具说明、环境事实 |
 | `eutopia-agent-instructions` | 从项目文件读取工作约定并注入 |
+| `eutopia-agent-default-model` | 未指定模型时决定智能体用哪一个 |
 
 **主循环不决定何时停止。** 停止条件是模型不再请求工具，或者任务被取消。
 
@@ -162,6 +163,7 @@ flowchart TD
 | `eutopia-session-persistence` | 记录的持久化 |
 | `eutopia-session-projection` | 从记录还原出当前状态 |
 | `eutopia-compaction` | 上下文超限时的压缩 |
+| `eutopia-token-meter` | 度量上下文的开销、判断是否必须压缩 |
 
 **记录是追加的，状态是投影出来的。** 会话不保存「当前状态」，只保存发生过的事；
 任何一个时刻的状态都由记录投影得到。这样压缩、恢复与回溯是同一个操作。
@@ -171,6 +173,7 @@ flowchart TD
 | 组件 | 职责 |
 |:--|:--|
 | `eutopia-tools` | 工具注册表与调用协议 |
+| `eutopia-tool-executor` | 运行工具的实现并塑造其结果 |
 | `eutopia-tool-terminal` | 执行终端命令 |
 | `eutopia-tool-fs` | 读写文件 |
 | `eutopia-tool-search` | 搜索文件内容 |
@@ -185,7 +188,9 @@ flowchart TD
 |:--|:--|
 | `eutopia-subprocess` | 启动、等待、终止宿主进程 |
 | `eutopia-sandbox` | 按策略约束一个进程 |
-| `eutopia-permission` | 判定一次操作是否被允许 |
+| `eutopia-authorization` | 判定一条策略是否允许某个操作 |
+| `eutopia-permission` | 持有授权判决所读取的策略 |
+| `eutopia-credentials` | 为需要凭证的操作取得凭证 |
 
 **权限判定发生在启动之前。** 一个被拒绝的操作不产生进程；它不是「启动之后才发现
 不允许」。

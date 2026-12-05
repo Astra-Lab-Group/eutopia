@@ -170,6 +170,7 @@ starts.
 | `eutopia-agent-loop` | The main loop: prompt → model → tool → prompt |
 | `eutopia-system-prompt` | Prompt assembly: persona, tool descriptions, environment facts |
 | `eutopia-agent-instructions` | Reads working agreements from project files and injects them |
+| `eutopia-agent-default-model` | Resolves which model an agent uses when none is named |
 
 **The main loop does not decide when to stop.** It stops when the model requests
 no further tool, or when the task is cancelled.
@@ -194,6 +195,7 @@ changing a provider does not change a tool.
 | `eutopia-session-persistence` | Persisting that record |
 | `eutopia-session-projection` | Reconstructing current state from the record |
 | `eutopia-compaction` | Compressing context when it exceeds the window |
+| `eutopia-token-meter` | Measures what a context costs and whether it must compact |
 
 **The record is appended; state is projected.** A session does not store "current
 state", only what happened. The state at any moment is projected from the record,
@@ -204,6 +206,7 @@ which makes compaction, recovery and rewind the same operation.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-tools` | Tool registry and call protocol |
+| `eutopia-tool-executor` | Runs a tool's implementation and shapes its result |
 | `eutopia-tool-terminal` | Runs terminal commands |
 | `eutopia-tool-fs` | Reads and writes files |
 | `eutopia-tool-search` | Searches file contents |
@@ -219,7 +222,9 @@ does not reimplement `rg`; it starts `rg`.
 |:--|:--|
 | `eutopia-subprocess` | Starts, waits for and terminates host processes |
 | `eutopia-sandbox` | Constrains a process under a policy |
-| `eutopia-permission` | Decides whether an operation is permitted |
+| `eutopia-authorization` | Decides whether a policy permits an operation |
+| `eutopia-permission` | Holds the policy an authorization decision reads |
+| `eutopia-credentials` | Resolves a credential for an operation that needs one |
 
 **The permission decision happens before the start.** A refused operation
 produces no process.
