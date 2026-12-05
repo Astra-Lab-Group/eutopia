@@ -3,7 +3,7 @@
 English | [中文](naming.zh.md)
 
 Why *Eutopia*, and what the name obliges. The claims the name serves are in
-[Thesis](thesis.md); this document is about the word.
+[Design rationale](design-rationale.md); this document is about the word.
 
 ## Scope
 

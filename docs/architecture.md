@@ -2,121 +2,284 @@
 
 English | [中文](architecture.zh.md)
 
-What Eutopia is, and what may cross each boundary. Every rule names the
-mechanism it rests on; the argument for the rule is in [Thesis](thesis.md), and
-is not repeated here.
+What Eutopia is made of, what each part is responsible for, and what may cross
+the boundaries between them.
 
 ## Scope
 
-This document states structure: the composition model, the boundaries, and the
-identity of a plugin. It fixes those down to the level of an interface, and no
-finer.
+This document fixes the component-and-boundary level: which components exist,
+their responsibilities, the direction of dependency between them, and the rules
+that govern crossing a boundary. It states no component's internal contract —
+those live in the components' own repositories — and it does not state which
+components each release contains; that is in [Plan](../PLAN.md).
 
-Reward formulas, numeric thresholds, scoring weights and the verification
-protocol are finer-grained than this document, and are not its subject.
+## What Eutopia is
 
-## Composition model
+Eutopia is an agent harness: it accepts a task, drives a language model, executes
+tools, maintains a session, and observes itself while running.
 
-Eutopia composes from **components** in a single context. The model is the one
-stated in *A Programming Paradigm for Spatiotemporal Composability*
-(arXiv:2608.25512): every context transformation carries an inverse the runtime
-holds, and every context change is classified against a component's declared
-dependencies to drive its activation.
+It is made of components. Each component is an independently releasable unit, and
+they are assembled through the composition semantics that `eutopia-cordis`
+provides. Those semantics are not repeated here: what a context is, how an effect
+is reverted, how a dependency resolves, how a component activates and unloads,
+all belong to that component's contract.
 
-| Axis | Rule | Mechanism |
+## Layers
+
+```mermaid
+flowchart TD
+    subgraph client["Clients"]
+        CLI["Command line"]
+        ACP["ACP client"]
+        WEB["Web / desktop"]
+    end
+
+    subgraph harness["Harness process"]
+        PROTO["Protocol"]
+        AGENT["Agent"]
+        TOOLS["Tools"]
+        SESSION["Session"]
+        MODEL["Model"]
+        EXEC["Execution"]
+    end
+
+    subgraph out["Outside the process"]
+        JUDGE["Judge process"]
+        OS["Host kernel"]
+    end
+
+    CLI --> PROTO
+    ACP --> PROTO
+    WEB --> PROTO
+    PROTO --> AGENT
+    AGENT --> TOOLS
+    AGENT --> SESSION
+    AGENT --> MODEL
+    TOOLS --> EXEC
+    EXEC --> OS
+    AGENT -.->|"observations, send only"| JUDGE
+```
+
+Six layers, with dependency flowing downward and never back:
+
+| Layer | Responsibility | Does not know |
 |:--|:--|:--|
-| Time | A component's effects are revertible; unloading restores the context | an owned disposer stack, unwound in reverse |
-| Space | A component declares what it needs; activation follows availability | declared dependency set, resolved against the context |
-| Shape | Data, configuration and code share one syntax | the reader is the validator |
+| Protocol | Translates an external request into what the agent layer understands | How the agent thinks |
+| Agent | Advances one task from prompt to result | How a tool is implemented |
+| Tools | A set of named capabilities the agent may call | How a session is persisted |
+| Session | Persistence and recovery of tasks and messages | What a model is |
+| Model | Conversation with a language-model provider | What a tool is |
+| Execution | Starts and constrains host processes | Why it was called |
 
-Three rules follow and are not negotiable:
-
-1. **Nothing is registered without a disposer.** A registration made outside
-   the effect mechanism does not exist, because it cannot be undone.
-2. **A component never imports another by name.** It declares a dependency and
-   receives whatever the context provides. A direct import is a second
-   composition path and is refused in review.
-3. **The loader is the only way in.** A module reached by any route other than
-   the loader bypasses configuration, dependency resolution and disposal.
+**Reverse dependency is forbidden**: the model layer does not reference the tool
+layer, and the tool layer does not reference the agent layer. A component that
+needs another layer's capability obtains it through a declared dependency, never
+through a direct reference.
 
 ## Boundaries
 
-```mermaid
-flowchart LR
-    subgraph outside["Outside"]
-        UI["ACP client"]
-        Guix["Guix channel"]
-        OS["Host processes"]
-    end
-    subgraph inside["Eutopia process"]
-        L["loader"] --> K["kernel: context, effects, dispatch"]
-        K --> P["components"]
-    end
-    UI <-->|"ACP over stdio"| P
-    Guix -->|"module source"| L
-    P -->|"spawn, never link"| OS
-```
+Four boundaries, each with one rule for crossing it.
 
-Four boundaries, each with one crossing rule:
+### Client ↔ harness
 
-| Boundary | May cross | May not cross |
-|:--|:--|:--|
-| Process ↔ client | ACP messages | any in-process call |
-| Channel ↔ loader | module source at a pinned commit | anything resolved at run time |
-| Component ↔ component | declared dependencies through the context | direct import |
-| Harness ↔ host | a spawned process with an explicit policy | a linked library that reaches outside the sandbox |
+**May cross**: protocol messages.
+**May not cross**: any in-process call.
 
-The fourth is the one that matters most and is easiest to violate: **isolation
-lives in the operating system, never in the language.** A Scheme predicate that
-denies primitives is not a boundary; it is a filter written by the process it
-constrains. Where isolation is needed, the harness spawns a process under a
-policy the host enforces — it does not evaluate untrusted code in its own image.
+Clients do not run inside the harness process. They communicate through the
+protocol layer, which is the only interface exposed outward.
 
-## Plugin identity
+### Harness ↔ host
 
-A plugin is **a row in a policy file**, not a package.
+**May cross**: a process started under an explicit policy.
+**May not cross**: a linked library that can reach outside the sandbox.
+
+**Isolation lives in the operating system, never in the language.** A Scheme
+predicate that denies a set of primitives is not a boundary; it is a filter
+written by the process it constrains. Where isolation is needed, the harness
+starts a process under a policy the host enforces — it does not evaluate
+untrusted code inside its own image.
+
+### Harness ↔ judge
+
+**May cross**: observations, sent one way.
+**May not cross**: any read or write in either direction.
+
+The judge is a separate process with its own source and its own credential scope.
+It is not in the harness's address space, does not share its file descriptors,
+and does not appear in its process list. This is the load-bearing boundary of the
+project; see the first claim in [Design rationale](design-rationale.md).
+
+### Component ↔ component
+
+**May cross**: a declared dependency passed through a context.
+**May not cross**: a direct reference to another component's modules.
+
+A component sees only what it has declared in its context, and what it declared
+can be checked before the instance is loaded.
+
+## Components
+
+### Kernel and assembly
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-cordis` | Composition semantics: context, effects, dependencies, lifecycle |
+| `eutopia-loader` | Reads an instance document into a set of loaded components |
+| `eutopia-plugin-manager` | Inspects and replaces components at runtime |
+
+**An instance document is a program.** Loading it is evaluating it. There is
+therefore no pair of errors called "configuration validation failed" and "load
+failed" — there is one failure, construction, and it happens before any component
+starts.
+
+### Agent layer
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-agent` | Agent identity, registration and session binding |
+| `eutopia-agent-loop` | The main loop: prompt → model → tool → prompt |
+| `eutopia-system-prompt` | Prompt assembly: persona, tool descriptions, environment facts |
+| `eutopia-agent-instructions` | Reads working agreements from project files and injects them |
+
+**The main loop does not decide when to stop.** It stops when the model requests
+no further tool, or when the task is cancelled.
+
+### Model layer
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-llm` | Model abstraction: one conversation, streamed, with usage accounting |
+| `eutopia-llm-<provider>` | Adaptation for one provider |
+| `eutopia-llm-retry` | Backoff for retryable errors |
+
+**The model layer does not know tools exist.** It receives a set of messages and
+returns a message. Tool-call semantics are interpreted by the agent layer, so
+changing a provider does not change a tool.
+
+### Session layer
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-session` | Record of sessions and messages |
+| `eutopia-session-persistence` | Persisting that record |
+| `eutopia-session-projection` | Reconstructing current state from the record |
+| `eutopia-compaction` | Compressing context when it exceeds the window |
+
+**The record is appended; state is projected.** A session does not store "current
+state", only what happened. The state at any moment is projected from the record,
+which makes compaction, recovery and rewind the same operation.
+
+### Tool layer
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-tools` | Tool registry and call protocol |
+| `eutopia-tool-terminal` | Runs terminal commands |
+| `eutopia-tool-fs` | Reads and writes files |
+| `eutopia-tool-search` | Searches file contents |
+| `eutopia-tool-web` | Fetches and searches the web |
+| `eutopia-skill` | Loads skills and injects them on demand |
+
+**A tool orchestrates a capability; it does not implement one.** A terminal tool
+does not reimplement `rg`; it starts `rg`.
+
+### Execution layer
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-subprocess` | Starts, waits for and terminates host processes |
+| `eutopia-sandbox` | Constrains a process under a policy |
+| `eutopia-permission` | Decides whether an operation is permitted |
+
+**The permission decision happens before the start.** A refused operation
+produces no process.
+
+### Improvement layer
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-rsi` | Observation, thresholds, requests, ledger |
+| `eutopia-norma` | Layered delivery of working principles |
+| `eutopia-judge` | The judging process |
+
+**The improvement layer modifies no component.** It produces a candidate and its
+evidence and hands them to the judge; the change itself is made by a developer in
+a working copy.
+
+## Component identity
+
+A component is one row in an instance document:
 
 ```scheme
-(plugin
-  (id sandbox-policy)
-  (name (eutopia sandbox))
-  (inject connection tools)
-  (config ((mode workspace-write))))
+(component
+  (id sandbox)
+  (name eutopia-sandbox)
+  (inject terminal subprocess)
+  (version "0.1.0"))
 ```
 
-| Field | Meaning | Consequence |
-|:--|:--|:--|
-| `id` | stable identity, unique in the instance | another row with the same `id` replaces this one |
-| `name` | a resolution key, not a path | how the source is obtained is the resolver's business |
-| `inject` | required services | activation waits for them; loss of one deactivates |
-| `config` | validated data | read by the same reader that reads code |
+| Field | Meaning |
+|:--|:--|
+| `id` | Stable identity, unique within the instance. A second row with the same `id` replaces this one |
+| `name` | A resolution key, not a path |
+| `inject` | The services it depends on. Activation waits for them; losing one deactivates it |
+| `version` | Resolves to a tag; a commit may be written instead during development |
 
-**Replacing a plugin means writing a row with the same `id`.** It does not mean
-installing something. This is what makes role a property of data: the same
-binary, given a file that replaces `sandbox-policy`, runs a different instance.
+**Replacing a component means writing a row with the same `id`.** It does not mean
+installing something.
 
-**A plugin is not a package.** Whether its source arrives compiled into the
-binary, from a directory, or from a pinned module in a channel is decided by the
-resolver and affects nothing above this section. See
-[Distribution](distribution.md) for the one resolver this project supports.
+**A component is not a package.** Where its source comes from is decided by the
+resolver and affects nothing above this section. The one acquisition path this
+project supports is in [Distribution](distribution.md).
 
 ## Role
 
-An instance's role is a field in its policy file, and the kernel reads it as
-data:
+An instance's role is a field in its policy file, and the kernel reads it as data:
 
 | Role | Observes | Improves | Reports to |
 |:--|:--|:--|:--|
-| orchestrator | yes | yes, after asking | the user |
-| guardian | yes | no | the user, when the orchestrator is unreachable |
-| executor | yes, cheaply | no | the orchestrator |
+| Orchestrator | Yes | Yes, after asking | The user |
+| Guardian | Yes | No | The user, when the orchestrator is unreachable |
+| Executor | Yes, cheaply | No | The orchestrator |
 
 **The kernel must refuse to start without a role.** A default role is a
-compiled-in branch wearing a data file's clothes, and it defeats the purpose of
-putting the role in the file at all.
+compiled-in branch wearing a data file's clothes.
+
+## Lifecycle of one task
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant P as Protocol
+    participant A as Agent
+    participant M as Model
+    participant T as Tools
+    participant S as Session
+
+    C->>P: Task
+    P->>A: Session begins
+    A->>S: Record the task
+    loop until no further tool is requested
+        A->>M: Message set
+        M-->>A: Reply (possibly with a tool call)
+        A->>S: Record the reply
+        A->>T: Call the tool
+        T-->>A: Result
+        A->>S: Record the result
+    end
+    A->>S: Record the conclusion
+    A-->>P: Final answer
+    P-->>C: Streamed output
+```
+
+Every step enters the session record before the next step begins. The record is
+not a log written afterwards; it is what the next step is driven from. The state
+projected from the record is the context the agent sees.
 
 ## What this document does not decide
 
-The ACP surface, the resolution order of the loader, and the RSI contract each
-have their own document. This one states only that the boundaries above exist
-and what may cross them.
+- The internal contract of each component: in the component's own repository.
+- Which components each release contains: in [Plan](../PLAN.md).
+- The judge's scoring algorithm and thresholds: in the RSI contract.
+- How a client is implemented: a client is a client, whether it is a command
+  line, an ACP client, or a window.

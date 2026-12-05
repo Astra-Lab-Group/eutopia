@@ -4,23 +4,65 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Architecture
-  en: e98720f7cdedf5d0
-  zh: 1adbdb35cb231fd3
+  en: e29086a83562505a
+  zh: be8619a2305ffe35
 /2/2:  # Architecture › Scope
-  en: 2cbff1f8ed418964
-  zh: cb3a325c37118ad7
-/3/3:  # Architecture › Composition model
-  en: 3e78eb56298841dc
-  zh: be7ca7001ac46687
-/4/4:  # Architecture › Boundaries
-  en: 4c06df6eb32490c6
-  zh: c8b9724126ac0907
-/5/5:  # Architecture › Plugin identity
-  en: 61f9d42e2e3b7801
-  zh: 57525f3700ab7c9f
-/6/6:  # Architecture › Role
-  en: 1d1b06eaac56d903
-  zh: b9e3a4e861e91056
-/7/7:  # Architecture › What this document does not decide
-  en: def8f4375e066f70
-  zh: 62dcb673864c3440
+  en: 1467b4a49fb76b13
+  zh: aec16d9bcc776aa5
+/3/3:  # Architecture › What Eutopia is
+  en: 60f6adaf9f3a83dc
+  zh: fea469023300d6c6
+/4/4:  # Architecture › Layers
+  en: e9e78187849651c7
+  zh: f874e64aa69cc2f8
+/5/5:  # Architecture › Boundaries
+  en: 5322e364450bee4b
+  zh: 02680cd997e78b91
+/5/6/6:  # Architecture › Boundaries › Client ↔ harness
+  en: 6ac79ff60f399da3
+  zh: 65a466ec4689a65f
+/5/7/7:  # Architecture › Boundaries › Harness ↔ host
+  en: 88a0d2dec26ab654
+  zh: 6386bc2de2386635
+/5/8/8:  # Architecture › Boundaries › Harness ↔ judge
+  en: 12e7653a253ae0bf
+  zh: 38ced0f0eb5dd058
+/5/9/9:  # Architecture › Boundaries › Component ↔ component
+  en: dfec682a8346547c
+  zh: 9f6d83835dfec0ea
+/6/6:  # Architecture › Components
+  en: e3b0c44298fc1c14
+  zh: e3b0c44298fc1c14
+/6/7/7:  # Architecture › Components › Kernel and assembly
+  en: 204635257cb01b8f
+  zh: e99b8f2d886da74e
+/6/8/8:  # Architecture › Components › Agent layer
+  en: f684a277b0941e73
+  zh: 63403409fea5bc43
+/6/9/9:  # Architecture › Components › Model layer
+  en: a8e5ddd99b65bd3a
+  zh: 1ca67c9f3a24f379
+/6/10/10:  # Architecture › Components › Session layer
+  en: 3eeffbd3f3ae3517
+  zh: 7a69d670c46828a0
+/6/11/11:  # Architecture › Components › Tool layer
+  en: cd0d70d28800c5a8
+  zh: b5d65a2f93f06716
+/6/12/12:  # Architecture › Components › Execution layer
+  en: 40299370dbdda6b4
+  zh: 1c6f3eb351ae730d
+/6/13/13:  # Architecture › Components › Improvement layer
+  en: c54a8d26c8a9236b
+  zh: d1cc08c12f4f5bab
+/7/7:  # Architecture › Component identity
+  en: 6f5c90c795c7a42c
+  zh: 8e377e5b6546fe30
+/8/8:  # Architecture › Role
+  en: 7e6545a8bffc2036
+  zh: 7f39f02759450f36
+/9/9:  # Architecture › Lifecycle of one task
+  en: 650b16dadca4806f
+  zh: 96041b635c6b009e
+/10/10:  # Architecture › What this document does not decide
+  en: 349d6d2b4c0c6148
+  zh: 06113bef1e7b14ca
