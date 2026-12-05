@@ -1,0 +1,32 @@
+# Bilingual-pair consistency record for thesis.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Thesis
+  en: 760564150afd3882
+  zh: 49c5ffc8c72ea51e
+/2/2:  # Thesis › Scope
+  en: 3b159735c0103b93
+  zh: 7ddc1a6a147a2398
+/3/3:  # Thesis › The position
+  en: a8c44c1c8d0ac0f1
+  zh: 3fc25f5588898a7a
+/4/4:  # Thesis › Claim 1 — one shape for candidate, policy, ledger and evidence
+  en: a3d0d37e92cfffb1
+  zh: 3867c83df18c642f
+/5/5:  # Thesis › Claim 2 — role is data about an instance, not a build of it
+  en: c3ed9730f349782a
+  zh: aa5848b8585852c9
+/6/6:  # Thesis › Claim 3 — configuration and code are one layer
+  en: 0505e678cd2d9f7f
+  zh: 5803925161da0e61
+/7/7:  # Thesis › Claim 4 — the judge is unreachable, not merely protected
+  en: e15fc04792860c44
+  zh: f7d82b700272c5ac
+/8/8:  # Thesis › Platform scope, and the condition that reopens it
+  en: 9cef19d87e3cb421
+  zh: 9b6ebd879510d945
+/9/9:  # Thesis › What this document refuses to argue
+  en: a1058f49861c66d2
+  zh: bc19fa830e032eb2

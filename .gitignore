@@ -1,0 +1,16 @@
+# Local identity — never committed
+AGENTS.local.md
+
+# Guix build output
+/result
+/result-*
+pre-inst-env
+
+# Editor and OS noise
+.DS_Store
+*.swp
+*~
+
+# Python cache from the pairing script
+__pycache__/
+*.pyc

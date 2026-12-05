@@ -1,0 +1,20 @@
+# Bilingual-pair consistency record for terminology.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Terminology
+  en: af26693cc4f10306
+  zh: 2d166db1ebfc062f
+/2/2:  # Terminology › Scope
+  en: 6a25cbe3b7cb81ce
+  zh: 88ee7b29becc1e76
+/3/3:  # Terminology › Terms
+  en: 366c54782dca297e
+  zh: 2e3019cd29b7d4ac
+/4/4:  # Terminology › Terms this project refuses
+  en: dfba266b2c0d9e41
+  zh: 6003cb5040daef61
+/5/5:  # Terminology › Keeping this list honest
+  en: f708cd829352870b
+  zh: 3815e18e0824bf96

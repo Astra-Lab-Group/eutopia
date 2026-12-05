@@ -1,0 +1,26 @@
+# Bilingual-pair consistency record for architecture.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Architecture
+  en: e98720f7cdedf5d0
+  zh: 1adbdb35cb231fd3
+/2/2:  # Architecture › Scope
+  en: 2cbff1f8ed418964
+  zh: cb3a325c37118ad7
+/3/3:  # Architecture › Composition model
+  en: 3e78eb56298841dc
+  zh: be7ca7001ac46687
+/4/4:  # Architecture › Boundaries
+  en: 4c06df6eb32490c6
+  zh: c8b9724126ac0907
+/5/5:  # Architecture › Plugin identity
+  en: 61f9d42e2e3b7801
+  zh: 57525f3700ab7c9f
+/6/6:  # Architecture › Role
+  en: 1d1b06eaac56d903
+  zh: b9e3a4e861e91056
+/7/7:  # Architecture › What this document does not decide
+  en: def8f4375e066f70
+  zh: 62dcb673864c3440
