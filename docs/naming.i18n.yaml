@@ -1,0 +1,26 @@
+# Bilingual-pair consistency record for naming.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Naming
+  en: d94ba22825625d2b
+  zh: c0a15dd715a0f595
+/2/2:  # Naming › Scope
+  en: cfe3039dfa296ce8
+  zh: a4f218f579ce4f9a
+/3/3:  # Naming › The two halves of utopia
+  en: a8b16b6d1ecc530c
+  zh: 5c08c29d3ba2b96c
+/4/4:  # Naming › The name it carries underneath
+  en: a52bb6ca1886384b
+  zh: 56a17d7a0ca22856
+/5/5:  # Naming › What was rejected, and why
+  en: 2a1808597597dbe0
+  zh: 66424bf2208755dc
+/6/6:  # Naming › Kallipolis, and why the guardians' law cannot be edited
+  en: 8fec768b04535516
+  zh: 96d3f3fcd0bc158b
+/7/7:  # Naming › What the name obliges
+  en: ae169975e96ca209
+  zh: d2ad3f5fa90cbba1

@@ -1,0 +1,58 @@
+# Working agreement
+
+Read this before changing anything in this repository. It states what must
+stay true, not how to do a task.
+
+## What this repository is
+
+A design repository first. The harness does not exist yet; the documents are
+the deliverable until [PLAN.md](PLAN.md) says otherwise. A change that adds
+source before its design document is reviewed is rejected.
+
+## Hard rules
+
+1. **`docs/thesis.md` sets the judge.** It is reviewed before any other
+   document is changed. A change that would contradict a claim there requires
+   editing the claim in the same change, with the refutation condition updated.
+2. **Every document is bilingual, with a pairing record.** `foo.md`,
+   `foo.zh.md`, `foo.i18n.yaml`. After editing either side:
+   `python3 scripts/verify-pairing.py --write`, then run the check and confirm
+   it reports `OK`.
+3. **Isolation lives in the operating system.** No design, and no code, may put
+   a security boundary behind an in-language predicate. See
+   `docs/architecture.md` §Boundaries.
+4. **One distribution path.** A module arrives from a pinned channel commit or
+   from a Guix override evaluation. A second acquisition mechanism is refused.
+5. **No claim without a refutation condition.** If a sentence states that the
+   project is better at something, the sentence next to it states what would
+   show it is not.
+6. **No private topology in committed content.** No internal hostnames, no
+   fleet domains, no credential paths. The repository becomes public by flipping
+   visibility, not by rewriting.
+
+## Document rules
+
+- Type first: reference states *what*, explanation states *why*, how-to states
+  *steps*. Never narrate a decision inside a reference document.
+- Each document has a scope section stating what it fixes and at what
+  granularity. State scope by granularity, never as "undecided".
+- Links, never copies. Two copies of one rule is a sync bug waiting.
+- Mermaid for diagrams, never ASCII art. Tables beat diagrams when the content
+  enumerable.
+
+## Commits
+
+- Signed (`commit.gpgsign` is set repository-locally; the identity is recorded
+  in `AGENTS.local.md`).
+- One subject per commit. A change that touches a rule and the check that
+  enforces it is two commits.
+- The message states what became true, not what was edited.
+
+## What not to do
+
+- Do not add `src/` before M1 is approved in `PLAN.md`.
+- Do not add a second resolver, a directory scan, or an installable package to
+  make development faster. Use the Guix override.
+- Do not use the size of a composition kernel as an argument for feasibility.
+  It is recorded in `docs/thesis.md` §What this document refuses to argue as a
+  reason a project of this kind fails.

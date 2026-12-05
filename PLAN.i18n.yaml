@@ -1,0 +1,32 @@
+# Bilingual-pair consistency record for PLAN.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Plan
+  en: 767461b11bc004c1
+  zh: bc12deaa65ce0adf
+/2/2:  # Plan › Rules
+  en: 47ab565edf0fd3e2
+  zh: 447251fdc79474c5
+/3/3:  # Plan › M0 — The documents
+  en: c2b5317d567ec794
+  zh: 3b1f82dcdf3716bc
+/4/4:  # Plan › M1 — The kernel
+  en: 42b3745b3f7eaa01
+  zh: 24f778771593f3ab
+/5/5:  # Plan › M2 — The judge boundary
+  en: 500e546757a1cc7c
+  zh: ec5275c3511d7eca
+/6/6:  # Plan › M3 — The protocol door
+  en: 44f340979d9c71e1
+  zh: 31b9905428c9683b
+/7/7:  # Plan › M4 — Tools and isolation
+  en: 84fa2fe2302cba7a
+  zh: c75e56eb8198c2a3
+/8/8:  # Plan › Deferred, with the condition that reopens each
+  en: d0ce7467b39ca987
+  zh: 38f82acf803f1701
+/9/9:  # Plan › Open questions
+  en: 82f36744007dcb8d
+  zh: 24c4271bb5f0f2dd
