@@ -54,18 +54,17 @@ release is one known-compatible set of them.
 
 ## Layers and repository count
 
-Four layers, each a distribution unit:
+Four layers, each a distribution unit. Three counts, measuring three things: rows an
+instance document can name, components that are a unit of composition, and repositories
+that change and release together. `Architecture` holds each and says how it is derived.
 
-| Layer | Contents | Repositories |
-|:--|:--|--:|
-| L1 Kernel | composition semantics | 1 |
-| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 55 |
-| L3 Extension | improvement, federation, policy | 6 |
-| L4 Shell | command line, ACP app, SDK app, web, desktop | 5 |
-
-**67 component repositories plus this one.** A layer's count grows as its capability does;
-the layer boundary does not move. The exact list is the component tables in
-[Architecture](docs/architecture.md), which is the single place a component is named.
+| Layer | Contents | Components | Repositories |
+|:--|:--|--:|--:|
+| L1 Kernel | composition semantics | 1 | 1 |
+| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 40 | 29 |
+| L3 Extension | improvement, federation, policy | 5 | 5 |
+| L4 Shell | command line, ACP app, SDK app, web, desktop | 5 | 5 |
+| **Total** | | **51** | **40** |
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
