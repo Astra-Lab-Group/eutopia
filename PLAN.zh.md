@@ -77,6 +77,34 @@
 
 一个版本不因为「组件都写完了」而发布，而因为上述两条同时成立。
 
+## 仓库建造顺序
+
+**一个仓库一次建完：初始化，加上覆盖它所承载每一个组件的文档。** 不存在半成品仓库，因此
+下列顺序是串行的；一个仓库只它所依据的一切都已存在时才开始。
+
+顺序依据仓库之间的构建期依赖。一个组件经由 `inject` 到达另一个组件，那是在实例装载时解析
+的运行期依赖，不决定建造顺序。决定建造顺序的是契约：一个仓库的文档要陈述其组件的契约，
+必须先有它所依据的组件契约。
+
+| # | 仓库 | 依据 | 组件数 |
+|--:|:--|:--|--:|
+| 1 | `eutopia-cordis` | — | 1 |
+| 2 | `eutopia` | cordis | 13 |
+| 3 | `eutopia-execution` | cordis | 5 |
+| 4 | `eutopia-storage` | cordis | 4 |
+| 5 | `eutopia-tools` | cordis、execution | 8 |
+| 6 | `eutopia-context` | eutopia | 2 |
+| 7 | `eutopia-delegation` | eutopia、execution | 4 |
+| 8 | `eutopia-protocol` | eutopia | 4 |
+| 9 | `eutopia-rsi` | eutopia | 1 |
+| 10 | `eutopia-cli` | eutopia | 1 |
+| 11 | `eutopia-access` | protocol | 1 |
+| 12 | `eutopia-extensions` | eutopia、tools、execution、delegation | 8 |
+| 13 | `eutopia-web` | protocol | 1 |
+| 14 | `eutopia-desktop` | web | 1 |
+
+`eutopia-cordis` 已建成，不在此重建；它列在第一行，因为它下面的一切都依据它书写。
+
 ## 0.1.0 — 最小可运行
 
 **证明什么。** 这套内核可以驱动一个真实的智能体任务：接收一个任务，调用模型，

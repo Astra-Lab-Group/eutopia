@@ -86,6 +86,38 @@ Each release has two gates, both required:
 
 A release ships because those two hold, not because its components are written.
 
+## Repository build order
+
+**A repository is built once, completely: initialisation, and documentation covering every
+component it holds.** There is no half-built repository, so the order below is serial and a
+repository starts only when everything it builds against exists.
+
+The order follows the build-time dependency between repositories. A component reaches
+another through `inject`, which is resolved when an instance loads — that is a run-time
+dependency and it does not order construction. What orders construction is a contract: a
+repository's documentation cannot state its components' contracts without the contracts of
+the components they are written against.
+
+| # | Repository | Builds against | Components |
+|--:|:--|:--|--:|
+| 1 | `eutopia-cordis` | — | 1 |
+| 2 | `eutopia` | cordis | 13 |
+| 3 | `eutopia-execution` | cordis | 5 |
+| 4 | `eutopia-storage` | cordis | 4 |
+| 5 | `eutopia-tools` | cordis, execution | 8 |
+| 6 | `eutopia-context` | eutopia | 2 |
+| 7 | `eutopia-delegation` | eutopia, execution | 4 |
+| 8 | `eutopia-protocol` | eutopia | 4 |
+| 9 | `eutopia-rsi` | eutopia | 1 |
+| 10 | `eutopia-cli` | eutopia | 1 |
+| 11 | `eutopia-access` | protocol | 1 |
+| 12 | `eutopia-extensions` | eutopia, tools, execution, delegation | 8 |
+| 13 | `eutopia-web` | protocol | 1 |
+| 14 | `eutopia-desktop` | web | 1 |
+
+`eutopia-cordis` is already built and is not rebuilt here; it is the first row because
+everything below it is written against it.
+
 ## 0.1.0 — smallest running system
 
 **What it proves.** The kernel can drive a real agent task: accept a task, call a
