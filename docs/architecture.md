@@ -338,7 +338,31 @@ that change, release and retire together.
 | Count | Value |
 |:--|--:|
 | Components | 54 |
-| Repositories | 46 |
+| Repositories | 43 |
+
+**Every repository, and the components it holds.** A component not listed beside another is
+a repository of its own.
+
+| Repository | Components |
+|:--|:--|
+| `eutopia-cordis` | cordis |
+| `eutopia-loader` | loader, plugin-manager, hmr, config-editor |
+| `eutopia-agent` | agent, agent-loop, system-prompt, agent-instructions |
+| `eutopia-llm` | llm |
+| `eutopia-session` | session, session-persistence, session-projection, session-query |
+| `eutopia-compaction` | compaction, token-meter |
+| `eutopia-tools` | tools |
+| `eutopia-storage` | storage, spill |
+
+The remaining thirty-five hold one component each: `eutopia-tool-terminal`, `eutopia-tool-fs`,
+`eutopia-tool-search`, `eutopia-tool-web`, `eutopia-tool-todo`, `eutopia-tool-ask-user`,
+`eutopia-skill`, `eutopia-subprocess`, `eutopia-sandbox`, `eutopia-permission`,
+`eutopia-credentials`, `eutopia-subagent`, `eutopia-goal`, `eutopia-jobs`,
+`eutopia-attachment`, `eutopia-workspace`, `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`,
+`eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`, `eutopia-rsi`,
+`eutopia-norma`, `eutopia-protocol-host`, `eutopia-protocol-acp`, `eutopia-protocol-a2a`,
+`eutopia-constellation`, `eutopia-approval`, `eutopia-access`, `eutopia-cli`,
+`eutopia-acp-app`, `eutopia-web`, `eutopia-desktop`.
 
 **A choice that only makes sense inside one component is a field of that component's
 `config`, not a component.** Two build variants of one tool, a policy a component applies,
