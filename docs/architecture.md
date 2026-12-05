@@ -342,31 +342,28 @@ that change, release and retire together.
 | Count | Value |
 |:--|--:|
 | Components | 54 |
-| Repositories | 43 |
+| Repositories | 10 |
 
-**Every repository, and the components it holds.** A component not listed beside another is
-a repository of its own.
+**Every repository, and the components it holds.** A repository exports one package per
+component it holds, so a component is installed, versioned and replaced on its own; the
+repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
+| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, llm, session, session-persistence, session-projection, session-query, compaction, token-meter, goal, subprocess, jobs, storage, spill, attachment, workspace, subagent, constellation |
 | `eutopia-cordis` | cordis |
-| `eutopia-loader` | loader, plugin-manager, hmr, config-editor |
-| `eutopia-agent` | agent, agent-loop, system-prompt, agent-instructions |
-| `eutopia-llm` | llm |
-| `eutopia-session` | session, session-persistence, session-projection, session-query |
-| `eutopia-compaction` | compaction, token-meter |
-| `eutopia-tools` | tools |
-| `eutopia-storage` | storage, spill |
+| `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
+| `eutopia-security` | sandbox, permission, credentials, approval, access |
+| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
+| `eutopia-extension` | ptc, workflow, mcp, lsp, schedule, command, telemetry, norma |
+| `eutopia-rsi` | rsi |
+| `eutopia-cli` | cli |
+| `eutopia-web` | web |
+| `eutopia-desktop` | desktop |
 
-The remaining thirty-five hold one component each: `eutopia-tool-terminal`, `eutopia-tool-fs`,
-`eutopia-tool-search`, `eutopia-tool-web`, `eutopia-tool-todo`, `eutopia-tool-ask-user`,
-`eutopia-skill`, `eutopia-subprocess`, `eutopia-sandbox`, `eutopia-permission`,
-`eutopia-credentials`, `eutopia-subagent`, `eutopia-goal`, `eutopia-jobs`,
-`eutopia-attachment`, `eutopia-workspace`, `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`,
-`eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`, `eutopia-rsi`,
-`eutopia-norma`, `eutopia-protocol-host`, `eutopia-protocol-acp`, `eutopia-protocol-a2a`,
-`eutopia-constellation`, `eutopia-approval`, `eutopia-access`, `eutopia-cli`,
-`eutopia-acp-app`, `eutopia-web`, `eutopia-desktop`.
+**One package per component inside a repository.** Two packages in one repository carry
+their own versions and their own source commit, so sharing a repository never makes two
+components share a release.
 
 **A choice that only makes sense inside one component is a field of that component's
 `config`, not a component.** Two build variants of one tool, a policy a component applies,

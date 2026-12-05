@@ -58,13 +58,19 @@ Four layers, each a distribution unit. A component is a row in a table; a reposi
 the components that change and release together. `Architecture` holds both and the rule
 that derives one from the other.
 
-| Layer | Contents | Components | Repositories |
-|:--|:--|--:|--:|
-| L1 Kernel | composition semantics | 1 | 1 |
-| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 44 | 33 |
-| L3 Extension | improvement, federation, policy | 5 | 5 |
-| L4 Shell | command line, ACP app, web, desktop | 4 | 4 |
-| **Total** | | **54** | **43** |
+| Layer | Components |
+|:--|--:|
+| L1 Kernel | 1 |
+| L2 Harness | 45 |
+| L3 Extension | 4 |
+| L4 Shell | 4 |
+| **Total** | **54** |
+
+**Repositories do not line up with layers, and are not meant to.** A repository holds the
+components that are developed against one another — the harness core, the tools, the
+security boundary, the protocol surfaces, the extensions — and a single repository may
+supply components in more than one layer. Ten repositories in total; the mapping is in
+[Architecture](docs/architecture.md).
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
