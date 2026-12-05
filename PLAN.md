@@ -63,8 +63,8 @@ that change and release together. `Architecture` holds each and says how it is d
 | L1 Kernel | composition semantics | 1 | 1 |
 | L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 40 | 29 |
 | L3 Extension | improvement, federation, policy | 5 | 5 |
-| L4 Shell | command line, ACP app, SDK app, web, desktop | 5 | 5 |
-| **Total** | | **51** | **40** |
+| L4 Shell | command line, ACP app, web, desktop | 4 | 4 |
+| **Total** | | **50** | **39** |
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
@@ -163,8 +163,8 @@ engineering work.
 **Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
 `eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
 `eutopia-working-directory`; the protocol layer: `eutopia-protocol-host`,
-`eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-sdk-app`,
-`eutopia-access`, `eutopia-constellation`.
+`eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`,
+`eutopia-constellation`.
 
 **Acceptance.**
 
@@ -208,11 +208,12 @@ capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
 `eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-session-query`,
-`eutopia-result-pruner`, `eutopia-reminder`, `eutopia-tool-pwsh`.
+`eutopia-result-pruner`, `eutopia-reminder`.
 
 **Additional model providers are modules inside `eutopia-llm`**, not components: a
-provider has no independent lifecycle. Windows shell support likewise is a mode of
-`eutopia-tool-pwsh`, not a component.
+provider has no independent lifecycle. **Which shell the terminal tool starts is a
+setting**, not a component either; a host that provides no POSIX shell is a platform this
+release does not target, not a gap in the tool set.
 
 **Acceptance.** Every entry in the reference implementation's base configuration
 has an `eutopia-*` counterpart, or a reason recorded under "not migrated".
