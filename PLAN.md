@@ -59,11 +59,11 @@ Four layers, each a distribution unit:
 | Layer | Contents | Repositories |
 |:--|:--|--:|
 | L1 Kernel | composition semantics | 1 |
-| L2 Harness | assembly, agent, tools, session, model, execution | 34 |
-| L3 Extension | improvement, federation, policy, delegation, storage, capability | 25 |
+| L2 Harness | assembly, agent, model, session, tools, execution, delegation, storage, capability | 53 |
+| L3 Extension | improvement, federation, policy | 7 |
 | L4 Shell | command line, ACP app, SDK app, web, desktop | 5 |
 
-**65 component repositories plus this one.** A layer's count grows as its capability does;
+**66 component repositories plus this one.** A layer's count grows as its capability does;
 the layer boundary does not move. The exact list is the component tables in
 [Architecture](docs/architecture.md), which is the single place a component is named.
 
