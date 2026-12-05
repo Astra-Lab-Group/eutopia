@@ -113,6 +113,38 @@ The session record and RSI observations are two datasets; neither replaces the o
 observation carries a session identifier for later inspection, and a session does not know
 which of its failures were recorded as observations.
 
+## The four components
+
+| Component | Owns | Does not own |
+|:--|:--|:--|
+| `eutopia-session` | The record's structure, and appending to it | Where it is stored |
+| `eutopia-session-persistence` | Reading and writing a record durably | What the entries mean |
+| `eutopia-session-projection` | Deriving current state by folding the record | Storing anything |
+| `eutopia-session-query` | Reading across many sessions: filters, traces, full text | The current session's state |
+
+**Recording and projecting are separate so that a fold can be wrong and be fixed.** A
+projection is a pure fold over entries; correcting one is re-running it over the same record,
+with no migration of stored data.
+
+**A projection stores nothing.** It keeps a watermark — how far it has folded — and the fold
+itself is rerunnable. A projection that cached its output would need to be invalidated by
+every consumer that could have changed it.
+
+**Query reads history, not the current session.** It answers questions across sessions —
+which tasks touched a file, what a component's pass rate was last week — and it reads the
+persisted record and its projection, not the live one. That is why it is its own component:
+its unit is many sessions, while the other three act on one.
+
+## What compaction preserves
+
+**Compaction derives a context from the record; it never edits the record.** A compacted
+context is a selection plus a summary, and both are recorded as entries. The record keeps
+every message, so an operation that compacted can be revisited with a different selection.
+
+**A summary is an entry like any other.** It has a producer — the model — and it is subject
+to the same projection as everything else. A summary that were stored out of band would be
+invisible to every component that reads the record.
+
 ## What this document does not decide
 
 - The storage format: one entry per line or a whole document, settled with the first

@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for model.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Model
+  en: 5feafaf87d6dcdcd
+  zh: 6342d1dee5163cf2
+/2/2:  # Model › Scope
+  en: 3e4b8e03bc4f9794
+  zh: 7671b743232b8b37
+/3/3:  # Model › One vocabulary
+  en: dec0375d01f41536
+  zh: 6474d9ffe8e52716
+/4/4:  # Model › The call
+  en: c377e1e96912a0c0
+  zh: 1a550966008d4286
+/5/5:  # Model › What this layer does not know
+  en: ed398d33c026bb54
+  zh: 575f3990659adabd
+/6/6:  # Model › Providers
+  en: 472ce25b5889b502
+  zh: fc2b7891e35ad670
+/7/7:  # Model › Retry
+  en: 53f77970c9e29cd0
+  zh: e1fc31e1cfa55032
+/8/8:  # Model › What the model layer guarantees
+  en: 8a2f0bec02ead500
+  zh: add00fa90f652fb5

@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for agent.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Agent
+  en: 2980d8d86036741d
+  zh: 7f0d13c19132fb52
+/2/2:  # Agent › Scope
+  en: 0d4544ed5f827d7a
+  zh: 456cd69ce507f577
+/3/3:  # Agent › The registry and the loop
+  en: 0327ebdb26814651
+  zh: 4f2ca98a344901ed
+/4/4:  # Agent › What a creation transaction covers
+  en: 335ba222f59e9278
+  zh: 199eef64193b63bd
+/5/5:  # Agent › The loop
+  en: b42afa67cc8594cb
+  zh: 7c15e8ed78c0925d
+/6/6:  # Agent › Contributing text
+  en: 5d58ce339082c173
+  zh: 56108c52950ffea3
+/7/7:  # Agent › The prompt assembler
+  en: e8ff879d501c9c8a
+  zh: f854465e54334e55
+/8/8:  # Agent › What the agent layer guarantees
+  en: 8a59132d191075c6
+  zh: 6c5ced9c8d43f68f
