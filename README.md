@@ -38,7 +38,17 @@ Claim 1 is the load-bearing one. If it fails, the project has no argument.
 | Document | Type | Answers |
 |:--|:--|:--|
 | [Architecture](docs/architecture.md) | reference | what the system is, and what may cross each boundary |
+| [Instance](docs/instance.md) | reference | what an instance document declares and what loading does |
+| [Isolation](docs/isolation.md) | reference | how the processes the harness starts are constrained |
+| [Protocol](docs/protocol.md) | reference | the outward interface: transport, sessions, capabilities |
+| [Session](docs/session.md) | reference | how a task is recorded, projected and compacted |
+| [Tools](docs/tools.md) | reference | how a capability is declared, called and returned |
+| [RSI](docs/rsi.md) | reference | observation, thresholds, requests and the ledger |
+| [Judge](docs/judge.md) | reference | the judging process, its interface and its boundary |
+| [Delegation](docs/delegation.md) | reference | subagents, teams and long-running goals |
+| [Interface](docs/interface.md) | reference | the web and desktop clients and their boundary |
 | [Distribution](docs/distribution.md) | reference | how a module is obtained, and why there is exactly one way |
+| [Installing](docs/installing.md) | how-to | obtain a running instance and verify it |
 | [Developing](docs/developing.md) | how-to | build, test and pin a module while iterating |
 | [Design rationale](docs/design-rationale.md) | explanation | why it is built this way, and what would falsify it |
 | [Naming](docs/naming.md) | explanation | why *Eutopia*, and what the name obliges |

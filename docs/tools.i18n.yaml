@@ -1,0 +1,35 @@
+# Bilingual-pair consistency record for tools.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Tools
+  en: ba56be5eb2f45de3
+  zh: 1bee58af165cc68b
+/2/2:  # Tools › Scope
+  en: 432526e9c4cfa808
+  zh: a57577ca437e8d64
+/3/3:  # Tools › What a tool is
+  en: 0a5df8444da440f9
+  zh: 84cc140e6d648f8f
+/4/4:  # Tools › Declaration
+  en: c45277c08800281c
+  zh: ac7e5bedfc60327b
+/5/5:  # Tools › Invocation
+  en: 51d514ecf272f229
+  zh: da85e299360e73ed
+/6/6:  # Tools › Results
+  en: 3e53f65a71187424
+  zh: 820aba615b27e060
+/7/7:  # Tools › Truncation
+  en: f18fb9142d6516bf
+  zh: 353312478af6dee8
+/8/8:  # Tools › Built-in tools
+  en: a393515ac7757efc
+  zh: cd8846a9618b9fa3
+/9/9:  # Tools › Skills
+  en: 0696490f9d333c11
+  zh: a51510666ec14ac3
+/10/10:  # Tools › What this document does not decide
+  en: 8de5930141127ab6
+  zh: d0265f3cc86481f5
