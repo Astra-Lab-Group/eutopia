@@ -156,6 +156,8 @@ can be checked before the instance is loaded.
 | `eutopia-cordis` | Composition semantics: context, effects, dependencies, lifecycle |
 | `eutopia-loader` | Reads an instance document into a set of loaded components |
 | `eutopia-plugin-manager` | Inspects and replaces components at runtime |
+| `eutopia-hmr` | Reloads a changed component without restarting the instance |
+| `eutopia-config-editor` | Reads and writes the instance document while running |
 
 **An instance document is a program.** Loading it is evaluating it. There is
 therefore no pair of errors called "configuration validation failed" and "load
@@ -196,6 +198,8 @@ changing a provider does not change a tool.
 | `eutopia-session-projection` | Reconstructing current state from the record |
 | `eutopia-compaction` | Compressing context when it exceeds the window |
 | `eutopia-token-meter` | Measures what a context costs and whether it must compact |
+| `eutopia-session-query` | Queries many sessions by content and time |
+| `eutopia-result-pruner` | Trims oversized tool results before they enter context |
 
 **The record is appended; state is projected.** A session does not store "current
 state", only what happened. The state at any moment is projected from the record,
@@ -212,6 +216,9 @@ which makes compaction, recovery and rewind the same operation.
 | `eutopia-tool-search` | Searches file contents |
 | `eutopia-tool-web` | Fetches and searches the web |
 | `eutopia-skill` | Loads skills and injects them on demand |
+| `eutopia-tool-todo` | Tracks a todo list across a task |
+| `eutopia-tool-pwsh` | Runs PowerShell commands on hosts that provide it |
+| `eutopia-working-directory` | Decides which directory a task works in |
 
 **A tool orchestrates a capability; it does not implement one.** A terminal tool
 does not reimplement `rg`; it starts `rg`.
@@ -262,6 +269,44 @@ is decided by the registry, not compiled in.
 |:--|:--|
 | `eutopia-approval` | Asks a human before an operation with consequences |
 | `eutopia-access` | Decides which peer may call which method |
+| `eutopia-tool-ask-user` | Asks the user a question mid-task |
+
+### Delegation
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-subagent` | Creates, controls and reclaims a subordinate agent |
+| `eutopia-subagent-in-process` | Runs a subagent inside the parent's process |
+| `eutopia-subagent-fork` | Runs a subagent in a forked process |
+| `eutopia-tool-subagent` | Offers delegation to the model as a tool |
+| `eutopia-team` | A named set of agents sharing one task |
+| `eutopia-goal` | A goal that advances across rounds |
+| `eutopia-goal-driver` | Drives one round of a goal |
+| `eutopia-jobs` | Background jobs: submit, query, cancel |
+
+**A subagent is reclaimed by the effect cascade of unloading its parent**, not by the
+parent calling a shutdown method. If reclaiming needs an explicit call, the composition
+model does not hold across a process boundary.
+
+### Storage
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-storage` | Named storage domains and the backends that serve them |
+| `eutopia-spill` | Spills an oversized value out of the context and keeps a handle |
+| `eutopia-attachment` | Stores an attachment and resolves it back |
+| `eutopia-workspace` | Named working areas a session is bound to |
+
+### Capability
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-ptc` | Programmatic tool calling: tools invoked from code |
+| `eutopia-workflow` | A multi-step workflow a task can run |
+| `eutopia-mcp` | MCP clients, servers and resources |
+| `eutopia-command` | Named commands a session can invoke |
+| `eutopia-telemetry` | Traces and metrics for a running instance |
+| `eutopia-reminder` | Repeats a reminder when a pattern recurs |
 
 **Access policy is a component, not a patch over another harness's rules.** Where the
 reference implementation adjusted an existing permission system with a plugin, Eutopia

@@ -52,12 +52,12 @@
 | 层 | 内容 | 仓库数 |
 |:--|:--|--:|
 | L1 内核 | 组合语义 | 1 |
-| L2 Harness | 装配、智能体、工具、会话、模型、执行 | 26 |
-| L3 扩展 | 改进、联邦、审批、访问 | 6 |
+| L2 Harness | 装配、智能体、工具、会话、模型、执行 | 34 |
+| L3 扩展 | 改进、联邦、策略、委托、存储、能力 | 25 |
 | L4 外壳 | 命令行、ACP 应用、SDK 应用、Web、桌面 | 5 |
 
-**38 个组件仓库，加上本仓库。** 一层的数量随它的能力增长，层的边界不动。确切的清单是
-[体系结构](architecture.zh.md)中的组件表，那里是一个组件被命名的唯一位置。
+**65 个组件仓库，加上本仓库。** 一层的数量随它的能力增长，层的边界不动。确切的清单是
+[体系结构](docs/architecture.zh.md)中的组件表，那里是一个组件被命名的唯一位置。
 
 **什么不是一个仓库。** 一个模型提供者是 `eutopia-llm` 内的一个模块，不是一个仓库：它没有
 独立的生命周期，也没有会单独安装它的消费者。一个外壳的启动代码属于外壳，不是独立组件。
@@ -140,8 +140,10 @@
 
 **证明什么。** 外部客户端可以接入；工具集合覆盖日常工程工作。
 
-**组件。** 文件工具、搜索工具、网页工具、技能系统、待办、用户批准与提问、工作目录；
-协议层（类型协议、装载、网关、远程访问）。
+**组件。** `eutopia-tool-fs`、`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-skill`、
+`eutopia-tool-todo`、`eutopia-approval`、`eutopia-tool-ask-user`、
+`eutopia-working-directory`；协议层：`eutopia-acp-app`、`eutopia-sdk-app`、
+`eutopia-access`、`eutopia-a2a`、`eutopia-constellation`。
 
 **验收。**
 
@@ -157,8 +159,10 @@
 
 **证明什么。** 一个任务可以拆给多个子智能体；跨越多次会话的目标可以持续推进。
 
-**组件。** 子智能体（含 fork 与 spawn 两种实现及其控制工具）、团队、目标与轮次驱动、
-后台作业、存储（域与后端）、溢出存储、附件。
+**组件。** `eutopia-subagent`、`eutopia-subagent-in-process`、`eutopia-subagent-fork`、
+`eutopia-tool-subagent`、`eutopia-team`、`eutopia-goal`、`eutopia-goal-driver`、
+`eutopia-jobs`、`eutopia-storage`、`eutopia-spill`、`eutopia-attachment`、
+`eutopia-workspace`。
 
 **验收。**
 
@@ -174,8 +178,12 @@
 
 **证明什么。** 组件集合覆盖参照实现的全部能力，不含界面。
 
-**组件。** PTC 运行时与执行器、工作流、多模型 provider、会话标题与检查点、遥测、
-命令系统、热替换、配置编辑器、Windows shell 支持、结果剪裁、图片卸载。
+**组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
+`eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`、`eutopia-session-query`、
+`eutopia-result-pruner`、`eutopia-reminder`、`eutopia-tool-pwsh`。
+
+**额外的模型 provider 是 `eutopia-llm` 内的模块**，不是组件：provider 没有独立的生命周期。
+Windows shell 支持同样是 `eutopia-tool-pwsh` 的一种模式，不是组件。
 
 **验收。** 参照实现的 base 配置中每一个 entry 都有一个 `eutopia-*` 的对应物，
 或在「不迁移项」中登记了理由。
@@ -188,7 +196,7 @@
 
 **证明什么。** 一个浏览器客户端可以使用全部能力。
 
-**组件。** Web 界面（服务端渲染加实时通道）。
+**组件。** `eutopia-web`。
 
 **验收。** 浏览器中完成 0.1.0 至 0.5.0 的全部典型任务，且界面进程与 harness 进程
 不是同一个进程。
@@ -200,7 +208,7 @@
 
 **证明什么。** 一个桌面应用可以使用全部能力，并与浏览器端共享同一套界面代码。
 
-**组件。** 桌面外壳。
+**组件。** `eutopia-desktop`。
 
 **验收。** 桌面端与 Web 端的功能集合一致，且只有外壳代码不同。
 

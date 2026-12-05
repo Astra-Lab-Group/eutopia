@@ -59,13 +59,13 @@ Four layers, each a distribution unit:
 | Layer | Contents | Repositories |
 |:--|:--|--:|
 | L1 Kernel | composition semantics | 1 |
-| L2 Harness | assembly, agent, tools, session, model, execution | 26 |
-| L3 Extension | improvement, federation, approval, access | 6 |
+| L2 Harness | assembly, agent, tools, session, model, execution | 34 |
+| L3 Extension | improvement, federation, policy, delegation, storage, capability | 25 |
 | L4 Shell | command line, ACP app, SDK app, web, desktop | 5 |
 
-**38 component repositories plus this one.** A layer's count grows as its capability does;
+**65 component repositories plus this one.** A layer's count grows as its capability does;
 the layer boundary does not move. The exact list is the component tables in
-[Architecture](architecture.md), which is the single place a component is named.
+[Architecture](docs/architecture.md), which is the single place a component is named.
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
@@ -161,9 +161,10 @@ be deferred.
 **What it proves.** An external client can attach; the tool set covers everyday
 engineering work.
 
-**Components.** File tool, search tool, web tool, skill system, todo, user
-approval and questions, working directory; the protocol layer (type protocol,
-loader, gateway, remote access).
+**Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
+`eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
+`eutopia-working-directory`; the protocol layer: `eutopia-acp-app`, `eutopia-sdk-app`,
+`eutopia-access`, `eutopia-a2a`, `eutopia-constellation`.
 
 **Acceptance.**
 
@@ -182,9 +183,10 @@ harness to satisfy the protocol.
 **What it proves.** A task can be delegated to subagents; a goal spanning several
 sessions can keep advancing.
 
-**Components.** Subagents (both the fork and the spawn implementation, with their
-control tools), teams, goals and round driver, background jobs, storage (domain
-and backends), spill storage, attachments.
+**Components.** `eutopia-subagent`, `eutopia-subagent-in-process`, `eutopia-subagent-fork`,
+`eutopia-tool-subagent`, `eutopia-team`, `eutopia-goal`, `eutopia-goal-driver`,
+`eutopia-jobs`, `eutopia-storage`, `eutopia-spill`, `eutopia-attachment`,
+`eutopia-workspace`.
 
 **Acceptance.**
 
@@ -204,9 +206,13 @@ composition model does not hold across process boundaries. Stop and report.
 **What it proves.** The component set covers the reference implementation's full
 capability, excluding the interface.
 
-**Components.** PTC runtime and executor, workflows, additional model providers,
-session titles and checkpoints, telemetry, command system, hot reload, config
-editor, Windows shell support, result pruning, image offload.
+**Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-session-query`,
+`eutopia-result-pruner`, `eutopia-reminder`, `eutopia-tool-pwsh`.
+
+**Additional model providers are modules inside `eutopia-llm`**, not components: a
+provider has no independent lifecycle. Windows shell support likewise is a mode of
+`eutopia-tool-pwsh`, not a component.
 
 **Acceptance.** Every entry in the reference implementation's base configuration
 has an `eutopia-*` counterpart, or a reason recorded under "not migrated".
@@ -220,7 +226,7 @@ consequence, rather than inventing a mechanism that exists only for it.
 
 **What it proves.** A browser client can use every capability.
 
-**Components.** Web interface (server-side rendering plus a real-time channel).
+**Components.** `eutopia-web`.
 
 **Acceptance.** Every typical task from 0.1.0 through 0.5.0 can be done in a
 browser, and the interface process is not the harness process.
@@ -234,7 +240,7 @@ protocol, not a back door.
 **What it proves.** A desktop application can use every capability and shares its
 interface code with the browser.
 
-**Components.** Desktop shell.
+**Components.** `eutopia-desktop`.
 
 **Acceptance.** The desktop and web builds expose the same feature set, and only
 the shell code differs.

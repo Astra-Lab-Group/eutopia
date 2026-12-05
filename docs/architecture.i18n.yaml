@@ -34,8 +34,8 @@
   en: e3b0c44298fc1c14
   zh: e3b0c44298fc1c14
 /6/7/7:  # Architecture › Components › Kernel and assembly
-  en: 204635257cb01b8f
-  zh: e99b8f2d886da74e
+  en: 5acfc1e20efc25c6
+  zh: ea853c5c3dfb082a
 /6/8/8:  # Architecture › Components › Agent layer
   en: 85f7c2c88c801887
   zh: 790341b8b48a6ea1
@@ -43,11 +43,11 @@
   en: a8e5ddd99b65bd3a
   zh: 1ca67c9f3a24f379
 /6/10/10:  # Architecture › Components › Session layer
-  en: 19e205f43c44f3d3
-  zh: d74bc99e389acfc2
+  en: 2beee4a815687e53
+  zh: 8598381dc559e0a8
 /6/11/11:  # Architecture › Components › Tool layer
-  en: 5accaa6b108f53f9
-  zh: 76679900fa68abb2
+  en: 594d906bd8c47c4e
+  zh: 41c6c517b3447a7f
 /6/12/12:  # Architecture › Components › Execution layer
   en: 955d7a11f29543e8
   zh: 9dd81d4188448b12
@@ -58,8 +58,17 @@
   en: 72aa2a4d3357340a
   zh: 8398b3bb6484ea1d
 /6/15/15:  # Architecture › Components › Policy
-  en: d832d50c9006698c
-  zh: b4ff7927a5f9502a
+  en: a97178e06ca2d5e7
+  zh: 871bae66ec3b9840
+/6/16/16:  # Architecture › Components › Delegation
+  en: 7b9b15d7b8168d5b
+  zh: 183d09273dd651b7
+/6/17/17:  # Architecture › Components › Storage
+  en: 399e7ade9ca2c30e
+  zh: fc555f5dba1dbb84
+/6/18/18:  # Architecture › Components › Capability
+  en: 45734ace480e0ba9
+  zh: 3c28d6c827da51ea
 /7/7:  # Architecture › L4 — Shell
   en: 9fb1030bde849345
   zh: 5c23f5bea4f50e7b
