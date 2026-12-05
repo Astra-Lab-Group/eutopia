@@ -54,17 +54,17 @@ release is one known-compatible set of them.
 
 ## Layers and repository count
 
-Four layers, each a distribution unit. Three counts, measuring three things: rows an
-instance document can name, components that are a unit of composition, and repositories
-that change and release together. `Architecture` holds each and says how it is derived.
+Four layers, each a distribution unit. A component is a row in a table; a repository holds
+the components that change and release together. `Architecture` holds both and the rule
+that derives one from the other.
 
 | Layer | Contents | Components | Repositories |
 |:--|:--|--:|--:|
 | L1 Kernel | composition semantics | 1 | 1 |
-| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 40 | 29 |
+| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 44 | 36 |
 | L3 Extension | improvement, federation, policy | 5 | 5 |
 | L4 Shell | command line, ACP app, web, desktop | 4 | 4 |
-| **Total** | | **50** | **39** |
+| **Total** | | **54** | **46** |
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
@@ -95,12 +95,12 @@ is not in this release.
 |:--|:--|
 | Kernel | `eutopia-cordis` |
 | Assembly | loader, plugin manager |
-| Loop | agent, agent-loop, default model, system-prompt |
-| Model | llm abstraction, one provider, retry |
+| Loop | agent, agent-loop, system-prompt |
+| Model | llm abstraction with retry, one provider |
 | Session | session, persistence, projection |
 | Compaction | compaction, token-meter |
-| Tools | tools, tool executor, terminal tool |
-| Process | subprocess, sandbox, permission, authorization, credentials |
+| Tools | tools, terminal tool |
+| Process | subprocess, sandbox, permission, credentials |
 | Misc | timer |
 
 **Build order within this release.** The release chooses the set; dependencies order it.
@@ -110,7 +110,7 @@ Four batches, each buildable once the batch before it exists:
 |:--|:--|--:|
 | 1 | `eutopia-cordis` | 1 |
 | 2 | agent, credentials, llm, loader, permission, session, subprocess, timer, tools | 9 |
-| 3 | agent-default-model, agent-loop, authorization, llm-retry, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter, tool-executor | 11 |
+| 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 |
 | 4 | cli, compaction, tool-terminal | 3 |
 
 **Components inside a batch are independent and can be built in any order.** A component
@@ -162,9 +162,8 @@ engineering work.
 
 **Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
 `eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
-`eutopia-working-directory`; the protocol layer: `eutopia-protocol-host`,
-`eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`,
-`eutopia-constellation`.
+the protocol layer: `eutopia-protocol-host`, `eutopia-protocol-acp`,
+`eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-constellation`.
 
 **Acceptance.**
 
@@ -183,8 +182,7 @@ harness to satisfy the protocol.
 **What it proves.** A task can be delegated to subagents; a goal spanning several
 sessions can keep advancing.
 
-**Components.** `eutopia-subagent`, `eutopia-subagent-in-process`, `eutopia-subagent-fork`,
-`eutopia-tool-subagent`, `eutopia-goal`, `eutopia-goal-driver`,
+**Components.** `eutopia-subagent`, `eutopia-goal`,
 `eutopia-jobs`, `eutopia-storage`, `eutopia-spill`, `eutopia-attachment`,
 `eutopia-workspace`.
 
@@ -207,8 +205,7 @@ composition model does not hold across process boundaries. Stop and report.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-session-query`,
-`eutopia-result-pruner`, `eutopia-reminder`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-session-query`.
 
 **Additional model providers are modules inside `eutopia-llm`**, not components: a
 provider has no independent lifecycle. **Which shell the terminal tool starts is a
