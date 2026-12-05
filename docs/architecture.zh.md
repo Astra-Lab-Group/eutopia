@@ -268,6 +268,8 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-command` | 会话可调用的具名命令 |
 | `eutopia-telemetry` | 运行中实例的追踪与度量 |
 | `eutopia-reminder` | 某个模式重复出现时重发提醒 |
+| `eutopia-lsp` | 把一个语言服务器作为工具提供给模型 |
+| `eutopia-schedule` | 在某个时刻而不是按请求开始的工作 |
 
 **访问策略是一个组件，不是叠加在另一个 harness 规则之上的补丁。** 参考实现用插件调整了
 已有的权限系统；Eutopia 定义它需要的策略，并只实现一次。

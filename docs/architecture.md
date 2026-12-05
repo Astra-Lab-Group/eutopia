@@ -307,6 +307,8 @@ model does not hold across a process boundary.
 | `eutopia-command` | Named commands a session can invoke |
 | `eutopia-telemetry` | Traces and metrics for a running instance |
 | `eutopia-reminder` | Repeats a reminder when a pattern recurs |
+| `eutopia-lsp` | A language server, offered to the model as a tool |
+| `eutopia-schedule` | Work that starts at a time rather than on request |
 
 **Access policy is a component, not a patch over another harness's rules.** Where the
 reference implementation adjusted an existing permission system with a plugin, Eutopia
