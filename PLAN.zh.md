@@ -52,11 +52,11 @@
 | 层 | 内容 | 仓库数 |
 |:--|:--|--:|
 | L1 内核 | 组合语义 | 1 |
-| L2 Harness | 装配、智能体、模型、会话、工具、执行、委托、存储、能力 | 53 |
-| L3 扩展 | 改进、联邦、策略 | 7 |
+| L2 Harness | 装配、协议、智能体、模型、会话、工具、执行、委托、存储、能力 | 55 |
+| L3 扩展 | 改进、联邦、策略 | 6 |
 | L4 外壳 | 命令行、ACP 应用、SDK 应用、Web、桌面 | 5 |
 
-**66 个组件仓库，加上本仓库。** 一层的数量随它的能力增长，层的边界不动。确切的清单是
+**67 个组件仓库，加上本仓库。** 一层的数量随它的能力增长，层的边界不动。确切的清单是
 [体系结构](docs/architecture.zh.md)中的组件表，那里是一个组件被命名的唯一位置。
 
 **什么不是一个仓库。** 一个模型提供者是 `eutopia-llm` 内的一个模块，不是一个仓库：它没有
@@ -142,8 +142,9 @@
 
 **组件。** `eutopia-tool-fs`、`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-skill`、
 `eutopia-tool-todo`、`eutopia-approval`、`eutopia-tool-ask-user`、
-`eutopia-working-directory`；协议层：`eutopia-acp-app`、`eutopia-sdk-app`、
-`eutopia-access`、`eutopia-a2a`、`eutopia-constellation`。
+`eutopia-working-directory`；协议层：`eutopia-protocol-host`、`eutopia-protocol-acp`、
+`eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-sdk-app`、`eutopia-access`、
+`eutopia-constellation`。
 
 **验收。**
 
@@ -160,7 +161,7 @@
 **证明什么。** 一个任务可以拆给多个子智能体；跨越多次会话的目标可以持续推进。
 
 **组件。** `eutopia-subagent`、`eutopia-subagent-in-process`、`eutopia-subagent-fork`、
-`eutopia-tool-subagent`、`eutopia-team`、`eutopia-goal`、`eutopia-goal-driver`、
+`eutopia-tool-subagent`、`eutopia-goal`、`eutopia-goal-driver`、
 `eutopia-jobs`、`eutopia-storage`、`eutopia-spill`、`eutopia-attachment`、
 `eutopia-workspace`。
 

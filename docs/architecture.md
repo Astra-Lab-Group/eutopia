@@ -253,15 +253,27 @@ evidence and hands them to the judge; the change reaches the running system by a
 and a channel pin, never by the improvement layer writing to a working tree it does not
 own.
 
+### Protocol
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-protocol-host` | Maps an external identifier to a session, and the six operations that control one |
+| `eutopia-protocol-acp` | The ACP surface, over stdio and over a socket |
+| `eutopia-protocol-a2a` | The A2A surface: a server other agents call, and a bridge out |
+
+**Every protocol is a thin adapter over the host.** The host owns the durable
+`(protocol, externalId) → session` mapping and the session control plane; a protocol
+component translates its own wire format into those operations and nothing more. Adding a
+protocol adds an adapter, never a second way to drive a session.
+
 ### Federation
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-a2a` | Message transport between instances |
 | `eutopia-constellation` | Registry of instances and their roles |
 
-An instance reports an improvement request to another by A2A. Which instance is upstream
-is decided by the registry, not compiled in.
+An instance reports an improvement request to another over A2A. Which instance is
+upstream is decided by the registry, not compiled in.
 
 ### Policy
 
@@ -279,10 +291,14 @@ is decided by the registry, not compiled in.
 | `eutopia-subagent-in-process` | Runs a subagent inside the parent's process |
 | `eutopia-subagent-fork` | Runs a subagent in a forked process |
 | `eutopia-tool-subagent` | Offers delegation to the model as a tool |
-| `eutopia-team` | A named set of agents sharing one task |
 | `eutopia-goal` | A goal that advances across rounds |
 | `eutopia-goal-driver` | Drives one round of a goal |
 | `eutopia-jobs` | Background jobs: submit, query, cancel |
+
+**Shared task state belongs to `eutopia-subagent`.** A task's dependencies and its owner are
+recorded where the subagent tree is recorded; a separate board would be a second place
+that must agree with the first, and its advisory write scopes would suggest a mutual
+exclusion the operating system already provides.
 
 **A subagent is reclaimed by the effect cascade of unloading its parent**, not by the
 parent calling a shutdown method. If reclaiming needs an explicit call, the composition
@@ -319,8 +335,8 @@ defines the policy it needs and implements it once.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-cli` | One task, one run, one output |
-| `eutopia-acp-app` | ACP over stdio, for an external client |
-| `eutopia-sdk-app` | A JSON-RPC surface for an embedding application |
+| `eutopia-acp-app` | The process an ACP client starts; it hosts `eutopia-protocol-acp` |
+| `eutopia-sdk-app` | The process an embedding application starts; it hosts `eutopia-protocol-acp` over a socket |
 | `eutopia-web` | Server-side rendering plus a real-time channel |
 | `eutopia-desktop` | A window carrying the web client |
 
