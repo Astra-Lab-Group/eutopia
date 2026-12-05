@@ -181,7 +181,11 @@ no further tool, or when the task is cancelled.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-llm` | Model abstraction: one conversation, streamed, with usage accounting |
-| `eutopia-llm-<provider>` | Adaptation for one provider |
+
+**A provider is a value of `config`, not a component.** Which provider, which model, which
+account: the component reads them and adapts. A third party writes its own provider module
+in its own repository and depends on `eutopia-llm`; that is a distribution, not a component,
+and it adds no row.
 
 **The model layer does not know tools exist.** It receives a set of messages and
 returns a message. Tool-call semantics are interpreted by the agent layer, so
