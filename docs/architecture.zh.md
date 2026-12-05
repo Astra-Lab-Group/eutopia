@@ -310,7 +310,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
 | `eutopia-security` | sandbox、permission、credentials、approval、access |
 | `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
-| `eutopia-extension` | ptc、workflow、mcp、lsp、schedule、command、telemetry、norma |
+| `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry、norma |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |

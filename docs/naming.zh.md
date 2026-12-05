@@ -73,3 +73,21 @@ Thomas More 在 1516 年造出 *Utopia* 时打了一个从未彻底分开的双�
    已经丢了。
 3. **仓库叫 `eutopia`，不叫 `eutopia-scheme`、`astra-eutopia` 或
    `eutopia-harness`。** 名字里的限定词会把它绑到那个它正要被拿来衡量的东西上。
+
+## 组件与仓库
+
+**组件名与仓库名都写作 `eutopia-<词>`，但它们是两个命名空间。** 组件是实例文档书写的名字；
+仓库是源码所在。有三个仓库以一组组件命名，而不是以其中某一个命名：
+
+| 仓库 | 承载 |
+|:--|:--|
+| `eutopia-protocol` | `eutopia-protocol-host`、`eutopia-protocol-acp`、`eutopia-protocol-a2a`、`eutopia-acp-app` |
+| `eutopia-extensions` | `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-lsp`、`eutopia-schedule`、`eutopia-command`、`eutopia-telemetry`、`eutopia-norma` |
+| `eutopia-security` | `eutopia-sandbox`、`eutopia-permission`、`eutopia-credentials`、`eutopia-approval`、`eutopia-access` |
+
+**只承载一个组件的仓库取该组件的名字。** 承载多个的取一个复数或一个组名，因此没有任何
+组件会被误认作它所在的仓库：`eutopia-extensions` 是仓库，`eutopia-mcp` 是组件，把前者
+写成本该写后者的地方是一个可见的错误，而不是一个沉默的错误。
+
+**组件名从不为了迁就仓库而缩短。** `eutopia-tool-terminal` 在 `eutopia-tools` 里仍然是它
+自己；包名才是实例文档书写的身份。

@@ -87,17 +87,11 @@
 
 **组件。**
 
-| 层 | 组件 |
-|:--|:--|
-| 内核 | `eutopia-cordis` |
-| 装配 | 装载器、插件管理 |
-| 循环 | agent、agent-loop、默认模型、system-prompt |
-| 模型 | llm 抽象、一个 provider、重试 |
-| 会话 | session、持久化、投影 |
-| 压缩 | compaction、token-meter |
-| 工具 | tools、工具执行器、终端工具 |
-| 进程 | subprocess、沙箱、权限、授权、凭证 |
-| 杂项 | timer |
+`eutopia-cordis`、`eutopia-loader`、`eutopia-plugin-manager`、`eutopia-agent`、
+`eutopia-agent-loop`、`eutopia-system-prompt`、`eutopia-llm`、`eutopia-session`、
+`eutopia-session-persistence`、`eutopia-session-projection`、`eutopia-compaction`、
+`eutopia-token-meter`、`eutopia-tools`、`eutopia-tool-terminal`、`eutopia-subprocess`、
+`eutopia-sandbox`、`eutopia-permission`、`eutopia-credentials`、`eutopia-cli`。
 
 **本版本内的建造顺序。** 版本选定集合，依赖关系给集合排序。四个批次，每一批在前一批
 存在之后即可建造：
@@ -105,7 +99,7 @@
 | 批次 | 组件 | 数量 |
 |:--|:--|--:|
 | 1 | `eutopia-cordis` | 1 |
-| 2 | agent、credentials、llm、loader、permission、session、subprocess、timer、tools | 9 |
+| 2 | agent、credentials、llm、loader、permission、session、subprocess、tools | 8 |
 | 3 | agent-loop、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter | 7 |
 | 4 | cli、compaction、tool-terminal | 3 |
 

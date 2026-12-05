@@ -83,3 +83,26 @@ then dropped.
 3. **The repository is called `eutopia`, not `eutopia-scheme`,
    `astra-eutopia` or `eutopia-harness`.** A qualifier in the name would tie it
    to the thing it is being measured against.
+
+## Components and repositories
+
+**A component name and a repository name are both `eutopia-<word>`, and they are not the
+same namespace.** A component is what an instance document names; a repository is where
+source lives. Three repositories are named for a group rather than for one of their
+components:
+
+| Repository | Holds |
+|:--|:--|
+| `eutopia-protocol` | `eutopia-protocol-host`, `eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app` |
+| `eutopia-extensions` | `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`, `eutopia-norma` |
+| `eutopia-security` | `eutopia-sandbox`, `eutopia-permission`, `eutopia-credentials`, `eutopia-approval`, `eutopia-access` |
+
+**A repository that holds one component takes that component's name.** A repository that
+holds several takes a plural or a group word, so that no component is ever mistaken for
+the repository it lives in: `eutopia-extensions` is a repository and `eutopia-mcp` is a
+component, and writing the first where the second is meant is a visible error rather than
+a silent one.
+
+**A component name is never shortened to fit a repository.** `eutopia-tool-terminal` stays
+what it is inside `eutopia-tools`; the package name is the identity an instance document
+writes.
