@@ -59,11 +59,11 @@ Four layers, each a distribution unit:
 | Layer | Contents | Repositories |
 |:--|:--|--:|
 | L1 Kernel | composition semantics | 1 |
-| L2 Harness | assembly, agent, model, session, tools, execution, delegation, storage, capability | 53 |
-| L3 Extension | improvement, federation, policy | 7 |
+| L2 Harness | assembly, protocol, agent, model, session, tools, execution, delegation, storage, capability | 55 |
+| L3 Extension | improvement, federation, policy | 6 |
 | L4 Shell | command line, ACP app, SDK app, web, desktop | 5 |
 
-**66 component repositories plus this one.** A layer's count grows as its capability does;
+**67 component repositories plus this one.** A layer's count grows as its capability does;
 the layer boundary does not move. The exact list is the component tables in
 [Architecture](docs/architecture.md), which is the single place a component is named.
 
@@ -163,8 +163,9 @@ engineering work.
 
 **Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
 `eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
-`eutopia-working-directory`; the protocol layer: `eutopia-acp-app`, `eutopia-sdk-app`,
-`eutopia-access`, `eutopia-a2a`, `eutopia-constellation`.
+`eutopia-working-directory`; the protocol layer: `eutopia-protocol-host`,
+`eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-sdk-app`,
+`eutopia-access`, `eutopia-constellation`.
 
 **Acceptance.**
 
@@ -184,7 +185,7 @@ harness to satisfy the protocol.
 sessions can keep advancing.
 
 **Components.** `eutopia-subagent`, `eutopia-subagent-in-process`, `eutopia-subagent-fork`,
-`eutopia-tool-subagent`, `eutopia-team`, `eutopia-goal`, `eutopia-goal-driver`,
+`eutopia-tool-subagent`, `eutopia-goal`, `eutopia-goal-driver`,
 `eutopia-jobs`, `eutopia-storage`, `eutopia-spill`, `eutopia-attachment`,
 `eutopia-workspace`.
 

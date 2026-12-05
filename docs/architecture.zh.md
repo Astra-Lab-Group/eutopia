@@ -216,11 +216,22 @@ flowchart TD
 **改进层不修改任何组件。** 它产生一份候选与一份证据，交给判官；改动通过一个提交和一个
 channel pin 到达运行中的系统，从不由改进层写入它不拥有的工作树。
 
+### 协议
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-protocol-host` | 把外部标识映射到一个会话，以及控制该会话的六个操作 |
+| `eutopia-protocol-acp` | ACP 表面：走 stdio，也走套接字 |
+| `eutopia-protocol-a2a` | A2A 表面：供别的智能体调用的服务端，以及向外的桥 |
+
+**每一个协议都是主机之上的一层薄适配器。** 主机持有持久的 `(protocol, externalId) → session`
+映射与会话控制面；一个协议组件只把自己的线格式翻译成那些操作，不做别的。增加一个协议
+就是增加一个适配器，永远不是增加第二种驱动会话的方式。
+
 ### 联邦
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-a2a` | 实例之间的消息传输 |
 | `eutopia-constellation` | 实例及其角色的登记表 |
 
 一个实例通过 A2A 向另一个上报改进请求。哪个实例在上游由登记表决定，不编译进代码。
@@ -241,10 +252,13 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-subagent-in-process` | 在父进程内运行一个下级智能体 |
 | `eutopia-subagent-fork` | 在派生进程中运行一个下级智能体 |
 | `eutopia-tool-subagent` | 把委托当作一个工具提供给模型 |
-| `eutopia-team` | 共享同一个任务的一组具名智能体 |
 | `eutopia-goal` | 跨多轮推进的目标 |
 | `eutopia-goal-driver` | 驱动目标的一轮 |
 | `eutopia-jobs` | 后台作业：提交、查询、取消 |
+
+**共享的任务状态属于 `eutopia-subagent`。** 一个任务的依赖与它的归属，记录在子智能体树被
+记录的地方；另设一块任务板会成为第二个必须与第一个一致的地方，而它的建议性写范围会假装
+提供一种操作系统已经提供的互斥。
 
 **下级智能体由卸载其父组件的效应级联回收**，不由父组件调用一个关闭方法。如果回收需要
 一次显式调用，那么组合模型在进程边界上就不成立。
@@ -279,8 +293,8 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 组件 | 职责 |
 |:--|:--|
 | `eutopia-cli` | 一个任务、一次运行、一份输出 |
-| `eutopia-acp-app` | stdio 上的 ACP，供外部客户端接入 |
-| `eutopia-sdk-app` | 供嵌入应用使用的 JSON-RPC 接口 |
+| `eutopia-acp-app` | 一个 ACP 客户端启动的进程；它承载 `eutopia-protocol-acp` |
+| `eutopia-sdk-app` | 一个嵌入应用启动的进程；它经套接字承载 `eutopia-protocol-acp` |
 | `eutopia-web` | 服务端渲染加实时通道 |
 | `eutopia-desktop` | 承载 Web 客户端的窗口 |
 

@@ -54,24 +54,27 @@
 /6/13/13:  # Architecture › Components › Improvement layer
   en: 5a549411b1d8959a
   zh: e9310f545184b9dd
-/6/14/14:  # Architecture › Components › Federation
-  en: 72aa2a4d3357340a
-  zh: 8398b3bb6484ea1d
-/6/15/15:  # Architecture › Components › Policy
+/6/14/14:  # Architecture › Components › Protocol
+  en: 620fca67cce93257
+  zh: 3b161e11c5581cdb
+/6/15/15:  # Architecture › Components › Federation
+  en: da63f7916a6b42b3
+  zh: efa7806ba3b18a85
+/6/16/16:  # Architecture › Components › Policy
   en: a97178e06ca2d5e7
   zh: 871bae66ec3b9840
-/6/16/16:  # Architecture › Components › Delegation
-  en: 7b9b15d7b8168d5b
-  zh: 183d09273dd651b7
-/6/17/17:  # Architecture › Components › Storage
+/6/17/17:  # Architecture › Components › Delegation
+  en: 3244f61e2a282df2
+  zh: b8863109e8e1a708
+/6/18/18:  # Architecture › Components › Storage
   en: 399e7ade9ca2c30e
   zh: fc555f5dba1dbb84
-/6/18/18:  # Architecture › Components › Capability
+/6/19/19:  # Architecture › Components › Capability
   en: 2432d5dffe778254
   zh: befb0b13d0b3bcab
 /7/7:  # Architecture › L4 — Shell
-  en: 9fb1030bde849345
-  zh: 5c23f5bea4f50e7b
+  en: 8a1dbf06f3f7be6e
+  zh: 3ab395fe9e8cca7d
 /8/8:  # Architecture › Component identity
   en: 6f5c90c795c7a42c
   zh: 8e377e5b6546fe30
