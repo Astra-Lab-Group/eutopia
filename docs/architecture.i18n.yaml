@@ -13,8 +13,8 @@
   en: 60f6adaf9f3a83dc
   zh: fea469023300d6c6
 /4/4:  # Architecture › Layers
-  en: e9e78187849651c7
-  zh: f874e64aa69cc2f8
+  en: 4d333e94fd740e4e
+  zh: 16c08f38f8fa5591
 /5/5:  # Architecture › Boundaries
   en: 5322e364450bee4b
   zh: 02680cd997e78b91
@@ -52,17 +52,23 @@
   en: 40299370dbdda6b4
   zh: 1c6f3eb351ae730d
 /6/13/13:  # Architecture › Components › Improvement layer
-  en: c54a8d26c8a9236b
-  zh: d1cc08c12f4f5bab
-/7/7:  # Architecture › Component identity
+  en: 5a549411b1d8959a
+  zh: e9310f545184b9dd
+/6/14/14:  # Architecture › Components › Federation
+  en: 72aa2a4d3357340a
+  zh: 8398b3bb6484ea1d
+/6/15/15:  # Architecture › Components › Policy
+  en: d832d50c9006698c
+  zh: b4ff7927a5f9502a
+/7/7:  # Architecture › L4 — Shell
+  en: 9fb1030bde849345
+  zh: 5c23f5bea4f50e7b
+/8/8:  # Architecture › Component identity
   en: 6f5c90c795c7a42c
   zh: 8e377e5b6546fe30
-/8/8:  # Architecture › Role
+/9/9:  # Architecture › Role
   en: 7e6545a8bffc2036
   zh: 7f39f02759450f36
-/9/9:  # Architecture › Lifecycle of one task
+/10/10:  # Architecture › Lifecycle of one task
   en: 650b16dadca4806f
   zh: 96041b635c6b009e
-/10/10:  # Architecture › What this document does not decide
-  en: 349d6d2b4c0c6148
-  zh: 06113bef1e7b14ca

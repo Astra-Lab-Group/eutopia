@@ -26,15 +26,36 @@ all belong to that component's contract.
 
 ## Layers
 
+Eutopia has four layers. Each is a distribution unit: a layer can gain components without
+the layers above it changing.
+
+| Layer | Contains | Corresponds to |
+|:--|:--|:--|
+| L1 Kernel | `eutopia-cordis` | the composition semantics every other layer is assembled on |
+| L2 Harness | protocol, agent, tools, session, model, execution | a harness that can run one task |
+| L3 Extension | improvement, federation, memory, approvals, policy | capability added on top of a running harness |
+| L4 Shell | command line, ACP app, SDK app, web, desktop | the process a user starts |
+
+**The dependency direction is downward and never back**: L4 uses L3, L3 uses L2, L2 uses
+L1. A component in L2 never references a component in L3; if it needs one, it declares a
+dependency and the instance document decides whether that dependency is present.
+
 ```mermaid
 flowchart TD
-    subgraph client["Clients"]
+    subgraph l4["L4 Shell"]
         CLI["Command line"]
-        ACP["ACP client"]
+        ACPAPP["ACP app"]
+        SDKAPP["SDK app"]
         WEB["Web / desktop"]
     end
 
-    subgraph harness["Harness process"]
+    subgraph l3["L3 Extension"]
+        IMP["Improvement: rsi, norma"]
+        FED["Federation: a2a, constellation"]
+        POL["Policy: approval, access"]
+    end
+
+    subgraph l2["L2 Harness"]
         PROTO["Protocol"]
         AGENT["Agent"]
         TOOLS["Tools"]
@@ -43,14 +64,23 @@ flowchart TD
         EXEC["Execution"]
     end
 
+    subgraph l1["L1 Kernel"]
+        CORDIS["eutopia-cordis"]
+    end
+
     subgraph out["Outside the process"]
         JUDGE["Judge process"]
         OS["Host kernel"]
     end
 
     CLI --> PROTO
-    ACP --> PROTO
+    ACPAPP --> PROTO
+    SDKAPP --> PROTO
     WEB --> PROTO
+    IMP --> AGENT
+    IMP --> SESSION
+    FED --> PROTO
+    POL --> EXEC
     PROTO --> AGENT
     AGENT --> TOOLS
     AGENT --> SESSION
@@ -198,13 +228,52 @@ produces no process.
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-rsi` | Observation, thresholds, requests, ledger |
+| `eutopia-rsi` | Observation, thresholds, requests, ledger, and the judge executable |
 | `eutopia-norma` | Layered delivery of working principles |
-| `eutopia-judge` | The judging process |
+
+**`eutopia-rsi` ships two executables**: the agent-side component and the judge. They
+share a repository because they share the ledger's data shapes; they do not share an
+address space, because the judge must be unreachable from the process that proposes a
+change. [Judge](judge.md) states the boundary.
 
 **The improvement layer modifies no component.** It produces a candidate and its
-evidence and hands them to the judge; the change itself is made by a developer in
-a working copy.
+evidence and hands them to the judge; the change reaches the running system by a commit
+and a channel pin, never by the improvement layer writing to a working tree it does not
+own.
+
+### Federation
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-a2a` | Message transport between instances |
+| `eutopia-constellation` | Registry of instances and their roles |
+
+An instance reports an improvement request to another by A2A. Which instance is upstream
+is decided by the registry, not compiled in.
+
+### Policy
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-approval` | Asks a human before an operation with consequences |
+| `eutopia-access` | Decides which peer may call which method |
+
+**Access policy is a component, not a patch over another harness's rules.** Where the
+reference implementation adjusted an existing permission system with a plugin, Eutopia
+defines the policy it needs and implements it once.
+
+## L4 — Shell
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-cli` | One task, one run, one output |
+| `eutopia-acp-app` | ACP over stdio, for an external client |
+| `eutopia-sdk-app` | A JSON-RPC surface for an embedding application |
+| `eutopia-web` | Server-side rendering plus a real-time channel |
+| `eutopia-desktop` | A window carrying the web client |
+
+**A shell contains no harness logic.** It translates, forwards and renders; a feature that
+needs the harness's internal state means the protocol is missing a capability.
 
 ## Component identity
 
@@ -275,11 +344,3 @@ sequenceDiagram
 Every step enters the session record before the next step begins. The record is
 not a log written afterwards; it is what the next step is driven from. The state
 projected from the record is the context the agent sees.
-
-## What this document does not decide
-
-- The internal contract of each component: in the component's own repository.
-- Which components each release contains: in [Plan](../PLAN.md).
-- The judge's scoring algorithm and thresholds: in the RSI contract.
-- How a client is implemented: a client is a client, whether it is a command
-  line, an ACP client, or a window.

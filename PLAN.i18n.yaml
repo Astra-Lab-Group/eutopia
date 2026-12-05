@@ -15,33 +15,36 @@
 /4/4:  # Plan › Release and component
   en: cc9c1dcc9dcb1870
   zh: eb2508f3924df78a
-/5/5:  # Plan › Acceptance
-  en: 561222227a302b1a
-  zh: d1c37b84b9f5e836
-/6/6:  # Plan › 0.1.0 — smallest running system
+/5/5:  # Plan › Layers and repository count
+  en: eee9a555a3eb0620
+  zh: c3763f734339c29f
+/6/6:  # Plan › Acceptance
+  en: 501f248a44a0ee77
+  zh: 6b4aaf300e666fe8
+/7/7:  # Plan › 0.1.0 — smallest running system
   en: 6f9d3b0d69bb2b60
   zh: 6f8aa2fc973ae195
-/7/7:  # Plan › 0.2.0 — the basis of self-improvement
+/8/8:  # Plan › 0.2.0 — the basis of self-improvement
   en: daf837bad713d6e8
   zh: dbf9be9a66e10f9a
-/8/8:  # Plan › 0.3.0 — complete tools and the protocol door
+/9/9:  # Plan › 0.3.0 — complete tools and the protocol door
   en: c5b2d5a1155906d0
   zh: c42b36b26033aa9c
-/9/9:  # Plan › 0.4.0 — delegation and long tasks
+/10/10:  # Plan › 0.4.0 — delegation and long tasks
   en: 8554bb804ae81eaa
   zh: 861a948d80a9237c
-/10/10:  # Plan › 0.5.0 — aligned with the reference implementation
+/11/11:  # Plan › 0.5.0 — aligned with the reference implementation
   en: af710951777c3b02
   zh: d4d0dffec187fc3e
-/11/11:  # Plan › 0.6.0 — web interface
+/12/12:  # Plan › 0.6.0 — web interface
   en: 0f934e9105814c36
   zh: b0c4653360ef9f7f
-/12/12:  # Plan › 0.7.0 — desktop interface
+/13/13:  # Plan › 0.7.0 — desktop interface
   en: 7a1cf5f58d924fba
   zh: c1416862a4dbe65d
-/13/13:  # Plan › Not migrated
+/14/14:  # Plan › Not migrated
   en: f9fb3632ca28ee0c
   zh: 4ed76a26a3d0c86f
-/14/14:  # Plan › Open questions
+/15/15:  # Plan › Open questions
   en: e795538c3bf5c0ca
   zh: 1532eb635a6592f3
