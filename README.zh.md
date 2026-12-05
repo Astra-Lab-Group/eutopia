@@ -34,7 +34,17 @@ DeepSeek Harness 的发行版，不是 Astra Harness 的分支，也不是它们
 | 文档 | 类型 | 回答 |
 |:--|:--|:--|
 | [体系结构](docs/architecture.zh.md) | reference | 系统是什么，以及什么可以跨越每一道边界 |
+| [实例](docs/instance.zh.md) | reference | 一份实例文档声明什么，装载时发生什么 |
+| [隔离](docs/isolation.zh.md) | reference | harness 启动的进程如何被约束 |
+| [协议](docs/protocol.zh.md) | reference | 对外接口：传输、会话、能力 |
+| [会话](docs/session.zh.md) | reference | 一个任务如何被记录、投影与压缩 |
+| [工具](docs/tools.zh.md) | reference | 一个能力如何被声明、调用与返回 |
+| [RSI](docs/rsi.zh.md) | reference | 观察、阈值、请求与台账 |
+| [判官](docs/judge.zh.md) | reference | 判官进程、它的接口与它的边界 |
+| [委派](docs/delegation.zh.md) | reference | 子智能体、团队与长任务目标 |
+| [界面](docs/interface.zh.md) | reference | Web 与桌面客户端及其边界 |
 | [分发](docs/distribution.zh.md) | reference | 一个模块如何获得，以及为什么只有一种方式 |
+| [安装](docs/installing.zh.md) | how-to | 获得一个可运行实例并验证它 |
 | [开发](docs/developing.zh.md) | how-to | 迭代时如何构建、测试、钉住一个模块 |
 | [设计理由](docs/design-rationale.zh.md) | explanation | 为什么这样构建，以及什么能证伪它 |
 | [命名](docs/naming.zh.md) | explanation | 为什么叫 *Eutopia*，以及这个名字要求什么 |

@@ -1,0 +1,41 @@
+# Bilingual-pair consistency record for rsi.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # RSI contract
+  en: 1586ba175243ec14
+  zh: fa31bcc07a49680b
+/2/2:  # RSI contract › Scope
+  en: 1a359bc88a16dfe2
+  zh: 11914c9c59593450
+/3/3:  # RSI contract › Observation
+  en: 00f6edba340e8542
+  zh: 25f57b617faff535
+/3/4/4:  # RSI contract › Observation › Signature
+  en: 13a8b3d1e9903dfd
+  zh: 6385e385b42b0339
+/3/5/5:  # RSI contract › Observation › Segments
+  en: 44b7c8fca2adf636
+  zh: 05a7c54b948de3ca
+/4/4:  # RSI contract › The three gates
+  en: 71cb7644581b71c9
+  zh: d862cec70260172d
+/5/5:  # RSI contract › Request
+  en: a35ae2d7a743bbb6
+  zh: 5bebfd55665d3ad0
+/6/6:  # RSI contract › Decision
+  en: 60f61321210a4b3b
+  zh: 041703a759da4d23
+/7/7:  # RSI contract › Ledger
+  en: 60fc330d17c2a457
+  zh: 6a811d9c80822e02
+/8/8:  # RSI contract › The four objectives
+  en: cab60c49b1398eb3
+  zh: bb1641091d9cdb4c
+/9/9:  # RSI contract › Reading back
+  en: 3ec8104e4c4d2874
+  zh: 0fd692df5649ee7b
+/10/10:  # RSI contract › What this document does not decide
+  en: 5bc662f250e80f47
+  zh: 49bcc0ad859bd393

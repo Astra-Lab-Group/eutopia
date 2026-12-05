@@ -1,0 +1,122 @@
+# Session
+
+English | [中文](session.zh.md)
+
+How a task's entire behaviour is recorded, how the record is projected, and how context
+is compacted when it exceeds the window.
+
+## Scope
+
+This document fixes the record-and-projection level: the structure of a session record,
+how state derives from it, and the semantics of compaction. It does not fix the byte
+format of storage, and it does not describe how a model consumes messages.
+
+## The record is appended
+
+**A session does not store "current state", only what happened.**
+
+Every interaction appends one record: the task, the model's reply, a tool call, a tool
+result, the conclusion. The state at any moment is projected from the record.
+
+Compaction, recovery and rewind are therefore one operation: each derives a context from
+the record, differing only in which range of records it selects.
+
+## Record entries
+
+| Kind | Content |
+|:--|:--|
+| `task` | A task submitted by the user |
+| `reply` | A model reply, possibly carrying tool calls |
+| `tool-call` | One tool call and its arguments |
+| `tool-result` | That call's result or error |
+| `note` | A system-injected statement (environment facts, reminders) |
+| `conclusion` | The task's final answer |
+| `compact` | A compaction, carrying which records it replaced |
+
+Each entry carries an identifier, a time, a kind and its content.
+
+**An entry is never modified once written.** Compaction does not delete entries; it
+appends a `compact` entry naming the range it replaced and what with.
+
+## Projection
+
+Deriving "the context the model sees" from the record is a pure function:
+
+```
+project(records, options) → messages
+```
+
+| Input | Effect |
+|:--|:--|
+| Record set | Every entry, in time order |
+| Model context window | Determines the compaction threshold |
+| Current task identifier | Excludes other tasks' entries |
+
+**Projection is pure.** The same records and the same options yield the same messages.
+This is what lets compaction, recovery and rewind share one implementation.
+
+## Compaction
+
+When context exceeds the window, earlier records are replaced by a summary.
+
+| Item | Rule |
+|:--|:--|
+| Trigger | The projection exceeds the window threshold |
+| Result | A `compact` entry is appended, naming the replaced range and the summary |
+| Retained | The most recent range is never compacted |
+| Idempotent | The same compaction is not applied twice |
+
+**Compaction changes the projection, not the history.** Compacted records remain; they
+stop entering the projection. An operation needing the full history — an audit, a rewind —
+reads every record, not the projection.
+
+**The task continues after a compaction.** A compaction is not the end of a task; it
+happens mid-task and later rounds continue from the compacted projection.
+
+## State
+
+Session state is a short summary of the projection, for display and for recovery:
+
+| Field | Meaning |
+|:--|:--|
+| Task count | How many tasks this session has accepted |
+| Message count | How many entries the current projection contains |
+| Compaction count | How many compactions have occurred |
+| Last activity | The time of the most recent entry |
+
+**State is not the truth.** It is a summary of the projection and can be recomputed from
+the record at any time.
+
+## Recovery
+
+After a process restart, a session recovers from its on-disk record.
+
+| Situation | Behaviour |
+|:--|:--|
+| Complete record | Projection yields the same message set as before the restart |
+| One incomplete entry (partial write) | That entry is discarded; the rest is projected |
+| Record unreadable | The session cannot be recovered; an error is returned and no empty session is created |
+
+**An incomplete entry is discarded rather than failing the whole session.** Writes go
+through a temporary file and a rename, so an incomplete entry can only be the last one.
+
+## Relation to observations
+
+The session record and RSI observations are two datasets; neither replaces the other.
+
+| Data | Purpose | Lifetime |
+|:--|:--|:--|
+| Session record | The full history of one task | As long as the task |
+| Observation | Coarse failure signature | Per-hour segments, may be archived |
+
+**An observation references a session; a session does not reference an observation.** An
+observation carries a session identifier for later inspection, and a session does not know
+which of its failures were recorded as observations.
+
+## What this document does not decide
+
+- The storage format: one entry per line or a whole document, settled with the first
+  implementation.
+- The compaction algorithm: provided by the model layer; this document fixes only its
+  semantics and how it is recorded.
+- On-disk layout and segmentation: belongs to the persistence component.

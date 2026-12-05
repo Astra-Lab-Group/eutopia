@@ -1,0 +1,32 @@
+# Bilingual-pair consistency record for delegation.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Delegation
+  en: b71764f54813048a
+  zh: 9dc8f845c1f060e6
+/2/2:  # Delegation › Scope
+  en: 4e83ae41f756ac64
+  zh: 397f4ce788f8ac5c
+/3/3:  # Delegation › What a subagent is
+  en: 485b323cce1eb452
+  zh: 83dd1a20417ef9c3
+/4/4:  # Delegation › Two implementations
+  en: 18b134d861865e9f
+  zh: 8928699fb7aad234
+/5/5:  # Delegation › Creation
+  en: 73ea863389e9b830
+  zh: 95f49e49dd77bf83
+/6/6:  # Delegation › Reclamation
+  en: 8f34868c45e0eea1
+  zh: 417c5383e18f25af
+/7/7:  # Delegation › Teams
+  en: debc03fc28cc90e8
+  zh: 3310d58b4408fdb0
+/8/8:  # Delegation › Long tasks
+  en: 28fd5dd22a0a248f
+  zh: 63d61fc0ac36f159
+/9/9:  # Delegation › What this document does not decide
+  en: 23ee9a5e6fe4f4ac
+  zh: ff0286dcb88accf4

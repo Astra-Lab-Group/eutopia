@@ -1,0 +1,35 @@
+# Bilingual-pair consistency record for session.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Session
+  en: 1a794f9ae9050cd1
+  zh: 56e088199c8f8c24
+/2/2:  # Session › Scope
+  en: 13c96eba35a02aa5
+  zh: 5930b9876ae8cf20
+/3/3:  # Session › The record is appended
+  en: c68f341570b31a19
+  zh: 07c8b7414e2e09f1
+/4/4:  # Session › Record entries
+  en: aafe4d860472e61e
+  zh: 7eeb3855d1079423
+/5/5:  # Session › Projection
+  en: c27c2e1d7a31c9e0
+  zh: 3dd95b3bfd59b91b
+/6/6:  # Session › Compaction
+  en: d90f044ad9d865e6
+  zh: 6f5d37dc7f7da6c0
+/7/7:  # Session › State
+  en: 5b06cb272101f446
+  zh: 6f543236cc6d60dc
+/8/8:  # Session › Recovery
+  en: a7041fd69eddaa28
+  zh: 4877edb01ce4732f
+/9/9:  # Session › Relation to observations
+  en: 51460e5985a867d4
+  zh: 518b7564d7db18d8
+/10/10:  # Session › What this document does not decide
+  en: 6704e084cde1c49e
+  zh: 4267681ee4643317
