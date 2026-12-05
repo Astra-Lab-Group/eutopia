@@ -138,10 +138,18 @@ flowchart TD
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-agent` | 智能体的身份、注册与会话绑定 |
-| `eutopia-agent-loop` | 主循环：提示 → 模型 → 工具 → 再提示 |
-| `eutopia-system-prompt` | 提示的组装：persona、工具说明、环境事实 |
-| `eutopia-agent-instructions` | 从项目文件读取工作约定并注入 |
+| `eutopia-agent` | 智能体注册表：把创建与恢复当作事务，以及谁拥有什么 |
+| `eutopia-agent-loop` | 注册创建智能体的 factory，并驱动它：提示 → 模型 → 工具 → 再提示 |
+| `eutopia-system-prompt` | 由有序小节、工具 schema 与变量组装出提示 |
+| `eutopia-agent-instructions` | 在项目文件中找到工作约定，加入上下文 |
+
+**一个实例可以有一个以上的智能体。** `eutopia-agent` 拥有它们共同的生命周期——把 `create`
+与 `resume` 当作事务、发起者作用域、销毁时回收——但它不知道如何运行一个智能体。
+`eutopia-agent-loop` 提供这一点：它注册一个 factory，而在没有注册 factory 时创建智能体是
+一个错误，而不是得到一个空的智能体。
+
+**贡献文本的组件贡献的是输入，不是组装。** `eutopia-agent-instructions` 不构造提示；它找到
+约定并放进上下文，由组装器从那里读取。`eutopia-norma` 同理。
 
 **主循环不决定何时停止。** 停止条件是模型不再请求工具，或者任务被取消。
 
@@ -312,7 +320,7 @@ approval 决定。
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
+| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm、norma |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
 | `eutopia-execution` | subprocess、sandbox、permission、credentials、approval |
@@ -320,7 +328,7 @@ approval 决定。
 | `eutopia-delegation` | subagent、goal、jobs、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
 | `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
-| `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry、norma |
+| `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
 | `eutopia-access` | access |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |

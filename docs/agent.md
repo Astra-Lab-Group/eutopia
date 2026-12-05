@@ -1,0 +1,128 @@
+# Agent
+
+English | [中文](agent.zh.md)
+
+The registry that owns an instance's agents, the loop that drives one, and the two
+components that contribute text to a prompt without building it.
+
+## Scope
+
+This document fixes the agent layer: what the registry owns, what the loop supplies, and
+what a text contributor may and may not do. It does not fix the model's interface, which is
+in [Model](model.md), and it does not define the tool call protocol, which is in
+[Tools](tools.md).
+
+## The registry and the loop
+
+| Component | Owns |
+|:--|:--|
+| `eutopia-agent` | Creation and resumption as transactions, the initiator scope, reclaim on dispose |
+| `eutopia-agent-loop` | The factory that creates an agent, and the loop that drives it |
+
+**An instance may have more than one agent.** The registry addresses them by identity and
+creates or resumes each as a transaction: a creation that fails part way leaves nothing
+registered, and a resumption either opens the session for write and publishes the agent or
+reports why it did not.
+
+**The registry does not know how to run an agent.** It holds the factory it was given. The
+loop registers that factory, and creating an agent when none is registered is an error —
+`no agent factory registered` — rather than an agent that does nothing.
+
+**The split exists because driving is one implementation of several.** A loop that reacts to
+the model, a one-shot caller, an agent owned by an external process: the registry is what
+they share. Putting the loop inside the registry would make every future kind of agent a
+change to the registry.
+
+## What a creation transaction covers
+
+```mermaid
+sequenceDiagram
+    participant C as caller
+    participant R as agent registry
+    participant F as factory (loop)
+    participant S as session persistence
+    C->>R: create(id, options)
+    R->>S: acquire the session for write
+    S-->>R: handle
+    R->>F: build the agent under this identity
+    F-->>R: agent
+    R->>R: register, then announce
+    R-->>C: handle (the only holder that can reclaim it)
+```
+
+**Acquiring the session comes before building the agent.** An agent without a session has
+nowhere to record what it does, so the acquisition is the first step and its failure ends
+the transaction.
+
+**Announcement comes after registration, and queued work starts after announcement.** A
+listener that reacts to a new agent sees a registry that already contains it.
+
+**The handle is the only way to reclaim.** A bare lookup returns the agent; the handle is
+returned to whoever created it. Reclaiming stops the loop, drains it, unregisters the agent,
+removes the session and unwinds the scope — in that order, so that a failure part way does
+not leave a registered agent with no session.
+
+## The loop
+
+```
+prompt  →  model  →  tool calls?  →  execute  →  prompt
+                └─ no tool calls ─→  done
+```
+
+**The loop does not decide when to stop.** It stops when the model requests no further tool,
+or when the task is cancelled. There is no step budget, no goal detector, and no notion of
+having done enough.
+
+**The loop interprets tool calls; the model layer does not.** The model returns content
+blocks, one kind of which is a tool call. Filtering them out, executing them and returning
+their results is the loop's work, which is why changing a provider changes no tool.
+
+## Contributing text
+
+Two components put text into a context and stop there:
+
+| Component | Contributes |
+|:--|:--|
+| `eutopia-agent-instructions` | Working agreements found in project files |
+| `eutopia-norma` | Principles, delivered in layers |
+
+**Contributing text is not assembling a prompt.** Neither component builds the prompt, knows
+what else is in it, or knows where in it the text lands. They add to the context; the
+assembler reads from it.
+
+**Instructions enter before the first request, and are refreshed when the files change.** A
+working agreement discovered partway through a task applies to the next request, not
+retroactively to the current one.
+
+**Norma delivers principles in layers rather than as one document.** A layer exists so that a
+principle can be replaced without restating the ones it depends on — the same reason a
+component is a component.
+
+**Neither component has a say in whether its text survives compaction.** Both are inputs to
+the context; what the context keeps when it is compacted is decided by
+[Session](session.md), and a contributor that demanded retention would be deciding the
+context's shape from outside it.
+
+## The prompt assembler
+
+`eutopia-system-prompt` assembles, and it is the only component that does:
+
+| Input | Where it comes from |
+|:--|:--|
+| Ordered sections | Registered by components, in a declared order |
+| Tool schemas | Derived from the tools the instance loaded |
+| Variables | Supplied per request |
+| Dynamic context | Read from the context at request time |
+
+**The assembler has no fixed template.** A section is registered with an order and a scope;
+the prompt is their arrangement plus whatever the model needs to know about the environment.
+A template would mean every new capability edits the template.
+
+## What the agent layer guarantees
+
+| Guarantee | Consequence |
+|:--|:--|
+| A failed creation registers nothing | There is no half-created agent to reclaim |
+| Reclaim is available only through the handle | A bystander cannot tear down an agent it did not create |
+| The loop stops only on the model or on cancellation | A task runs until it is finished, not until it is judged long |
+| Text contributors do not assemble | Adding a source of text never requires editing the assembler |

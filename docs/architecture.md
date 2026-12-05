@@ -168,10 +168,19 @@ starts.
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-agent` | Agent identity, registration and session binding |
-| `eutopia-agent-loop` | The main loop: prompt → model → tool → prompt |
-| `eutopia-system-prompt` | Prompt assembly: persona, tool descriptions, environment facts |
-| `eutopia-agent-instructions` | Reads working agreements from project files and injects them |
+| `eutopia-agent` | The agent registry: creation and resumption as transactions, and who owns what |
+| `eutopia-agent-loop` | Registers the factory that creates an agent, and drives it: prompt → model → tool → prompt |
+| `eutopia-system-prompt` | Assembles the prompt from ordered sections, tool schemas and variables |
+| `eutopia-agent-instructions` | Finds working agreements in project files and adds them to the context |
+
+**An instance may have more than one agent.** `eutopia-agent` owns their common lifecycle —
+`create` and `resume` as transactions, the initiator scope, reclaim on dispose — and does
+not know how to run one. `eutopia-agent-loop` supplies that: it registers a factory, and
+creating an agent with no factory registered is an error rather than an empty agent.
+
+**A component that contributes text contributes input, not assembly.** `eutopia-agent-instructions`
+does not build a prompt; it finds instructions and puts them in the context, and the assembler
+reads them there. The same holds for `eutopia-norma`.
 
 **The main loop does not decide when to stop.** It stops when the model requests
 no further tool, or when the task is cancelled.
@@ -359,7 +368,7 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
+| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm, norma |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
 | `eutopia-execution` | subprocess, sandbox, permission, credentials, approval |
@@ -367,7 +376,7 @@ repository is only where its source lives.
 | `eutopia-delegation` | subagent, goal, jobs, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
 | `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
-| `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry, norma |
+| `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
 | `eutopia-access` | access |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |

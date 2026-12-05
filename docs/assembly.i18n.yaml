@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for assembly.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Assembly
+  en: 47cb9c4632e99d46
+  zh: 3b6a5db46a2af410
+/2/2:  # Assembly › Scope
+  en: b6e984585a9df02b
+  zh: b605fbdf1e425bd3
+/3/3:  # Assembly › The split
+  en: 649d7a1828f3e68b
+  zh: 90b0b00bc407f187
+/4/4:  # Assembly › Reading a document
+  en: b22d9adb05aac191
+  zh: 3d6fa960e6f94f6e
+/5/5:  # Assembly › Changing the set
+  en: c253ad0cd61b1693
+  zh: c69937d22c2b1572
+/6/6:  # Assembly › Hot reload
+  en: f402f10c58cb257e
+  zh: 86ce8b128cd4c3c3
+/7/7:  # Assembly › Editing a document
+  en: ec441716fe70ab4b
+  zh: f08d2e748b273a04
+/8/8:  # Assembly › What the assembly layer guarantees
+  en: 24dd193ed47906c8
+  zh: c78a31ca82caab24
