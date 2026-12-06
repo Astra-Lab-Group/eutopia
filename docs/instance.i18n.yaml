@@ -12,27 +12,30 @@
 /3/3:  # Instance › What an instance document is
   en: d7efbad9266f0f09
   zh: 05888221b84d8556
-/4/4:  # Instance › Top-level structure
-  en: ede70914c3f5f4d0
-  zh: 959c0d3e0159c137
-/5/5:  # Instance › `instance`
-  en: a302e1ee98e65116
-  zh: 831d25c5603e6417
-/6/6:  # Instance › `components`
+/4/4:  # Instance › Three things a deployment decides
+  en: 295ebd04f8832069
+  zh: c797fc69f969e9e8
+/5/5:  # Instance › Top-level structure
+  en: 2e4ca2f202d41e1e
+  zh: 2fb3dddcdfa8b02b
+/6/6:  # Instance › `instance`
+  en: 90536a0718780fd4
+  zh: 5ff0ff26051e4444
+/7/7:  # Instance › `components`
   en: 8cfcd3a6fdafb2d9
   zh: d2c4b6ca08f7162e
-/7/7:  # Instance › `policy`
+/8/8:  # Instance › `policy`
   en: 9a8b2826214a3d79
   zh: 0f0dd66cb02ac82a
-/8/8:  # Instance › `judge`
+/9/9:  # Instance › `judge`
   en: 3ae9cd55adbecd6f
   zh: 6b3892b4b201d45e
-/9/9:  # Instance › What happens on load
+/10/10:  # Instance › What happens on load
   en: 728981b274ee85b4
   zh: 088f8b564f27fe55
-/10/10:  # Instance › Development and production
+/11/11:  # Instance › Development and production
   en: 089458cf66bc1287
   zh: 6ee63f6d2d523b48
-/11/11:  # Instance › What this document does not decide
+/12/12:  # Instance › What this document does not decide
   en: e811f4bbca0d8c28
   zh: 4beec71376b27bff
