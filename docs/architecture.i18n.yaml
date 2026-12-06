@@ -49,35 +49,32 @@
   en: 2bc11ee14a215c6d
   zh: 68f69e0cdbbeb45a
 /6/12/12:  # Architecture › Components › Execution layer
-  en: 74303af9d248ce19
-  zh: ef48fdd4eaf04a1c
+  en: 83cbdadd1afaf77d
+  zh: 3d671a7561c7c4ec
 /6/13/13:  # Architecture › Components › Improvement layer
   en: 5a549411b1d8959a
   zh: e9310f545184b9dd
 /6/14/14:  # Architecture › Components › Protocol
   en: 620fca67cce93257
   zh: 3b161e11c5581cdb
-/6/15/15:  # Architecture › Components › Federation
-  en: da63f7916a6b42b3
-  zh: efa7806ba3b18a85
-/6/16/16:  # Architecture › Components › Access
-  en: f1d8ee5d9ded53db
-  zh: 3ee29cdfd4e52132
-/6/17/17:  # Architecture › Components › Delegation
-  en: 8a4728ceae3cc87d
-  zh: 7833d561d40dc586
-/6/18/18:  # Architecture › Components › Storage
+/6/15/15:  # Architecture › Components › Delegation
+  en: 4c2804d496ce8c16
+  zh: 7424b6de3fbd6740
+/6/16/16:  # Architecture › Components › Storage
   en: 399e7ade9ca2c30e
   zh: fc555f5dba1dbb84
-/6/19/19:  # Architecture › Components › Capability
-  en: 3445c96f535b2e97
+/6/17/17:  # Architecture › Components › Capability
+  en: e7695309abcccb23
   zh: dddabdcbc7222484
+/6/18/18:  # Architecture › Components › Security
+  en: 2e82dc0388056c48
+  zh: 0bbfcfc9abfd705e
 /7/7:  # Architecture › L4 — Shell
   en: 5ff4be06a2b8c7de
   zh: f4befe83b8b363ab
 /8/8:  # Architecture › Component and repository
-  en: f59e7fadd5329e72
-  zh: b14a006b2dbd0ff4
+  en: 1e6789219cf37862
+  zh: 344e1380c9a0f613
 /9/9:  # Architecture › Component identity
   en: 8db4f089767dd34d
   zh: c79216685bf5cafd

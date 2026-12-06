@@ -199,14 +199,27 @@ flowchart TD
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-subprocess` | 启动、等待、终止宿主进程 |
-| `eutopia-sandbox` | 按策略约束一个进程 |
-| `eutopia-permission` | 持有授权判决所读取的策略 |
-| `eutopia-credentials` | 为需要凭证的操作取得凭证 |
+| `eutopia-subprocess` | 以程序与其参数启动，并拥有它的生命周期 |
+| `eutopia-sandbox` | 建立一个进程运行于其下的约束 |
+| `eutopia-sandbox-policy` | 解析这个会话、在这个工作区里被允许触达什么 |
+| `eutopia-permission` | 在一个操作开始之前判定它是否被允许 |
+| `eutopia-credentials` | 把一个凭证引用解析成一个值 |
 | `eutopia-approval` | 在有后果的操作之前询问人 |
 
 **权限判定发生在启动之前。** 一个被拒绝的操作不产生进程；它不是「启动之后才发现
 不允许」。
+
+**`subprocess` 启动一个程序；它不解释一条命令。** shell 语法、参数默认值、超时、协议分帧
+与终端就绪，属于提出这个进程请求的那一方。一个同时解释 shell 的执行原语，会让同一条命令
+拥有两种含义——一种在原语里，一种在工具里。
+
+**策略在一处解析，在多处执行。** 文件工具、终端和程序化工具执行器各自以自己的方言执行文件
+系统、网络与资源约束；三者读到的是同一个已解析的答案，因此它们不可能对「工作区之外」的
+含义产生分歧。
+
+**`subprocess` 与 `sandbox` 分开，是因为一个程序可以在不被约束的情况下启动。** 完全信任
+模型的部署仍然要启动进程；不信任的部署需要那些约束。把两者熔在一起，会让「信任」这个决定
+变成启动器的一个属性。
 
 ### 改进层
 
@@ -234,27 +247,6 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 映射与会话控制面；一个协议组件只把自己的线格式翻译成那些操作，不做别的。增加一个协议
 就是增加一个适配器，永远不是增加第二种驱动会话的方式。
 
-### 联邦
-
-| 组件 | 职责 |
-|:--|:--|
-| `eutopia-constellation` | 实例及其角色的登记表 |
-
-一个实例通过 A2A 向另一个上报改进请求。哪个实例在上游由登记表决定，不编译进代码。
-
-### 访问
-
-| 组件 | 职责 |
-|:--|:--|
-| `eutopia-access` | 决定哪个对端可以调用哪个方法 |
-
-**访问管辖的是实例之间的关系，不是智能体的行为。** 哪个对端可以通过协议调用哪个方法，
-是关于实例之外各方的问题；一个智能体在实例之内可以做什么，由执行层的 permission 与
-approval 决定。
-
-**这是设计最未定的一个组件。** 它的存在是为了给那条边界命名；对端如何被识别、一项方法
-授权包含什么、一个远端客户端如何被认证，都还没有定，而答案会改变这个组件本身。
-
 ### 委托
 
 | 组件 | 职责 |
@@ -262,6 +254,7 @@ approval 决定。
 | `eutopia-subagent` | 创建、控制并回收一个下级智能体 |
 | `eutopia-goal` | 跨多轮推进的目标 |
 | `eutopia-jobs` | 后台作业：提交、查询、取消 |
+| `eutopia-constellation` | 实例及其角色的登记表 |
 
 **共享的任务状态属于 `eutopia-subagent`。** 一个任务的依赖与它的归属，记录在子智能体树被
 记录的地方；另设一块任务板会成为第二个必须与第一个一致的地方，而它的建议性写范围会假装
@@ -294,6 +287,26 @@ approval 决定。
 **访问策略是一个组件，不是叠加在另一个 harness 规则之上的补丁。** 参考实现用插件调整了
 已有的权限系统；Eutopia 定义它需要的策略，并只实现一次。
 
+### 安全
+
+| 组件 | 职责 |
+|:--|:--|
+| `eutopia-access` | 决定哪个对端可以调用哪个方法，以及以什么身份 |
+| `eutopia-authorization` | 取得一个任何配置都提供不了的凭证，因为取得它需要与人的一次对话 |
+
+**同一个问题的两个方向。** access 管辖谁能到达这个实例；一条 authorization 流程管辖这个
+实例在别处以什么身份出现。两者都是信任边界，也都不是关于智能体可以做什么的策略——那属于
+执行层的 permission 与 approval。
+
+**这个仓库是设计上刻意留白的那一处。** 一个参考实现对对端隐藏方法，再在其门前加装一个插件
+以按本地性和持有凭证来放行调用者；那个插件读取请求自称的来源，而它的一个版本曾经放行了
+每一个发送回环 `Host` 头的远端调用者。这条边界是在这里设计的东西，不是在别人的门前打补丁
+的东西。
+
+**填进去什么尚未确定**：对端如何被识别、一项方法授权包含什么、一个远端客户端如何认证，
+以及进站与出站两个方向共用一份策略还是各有一份。上面两个组件给出了边界的名字；它们的契约在
+建造本仓库时书写，而那不早于 `0.3.0`。
+
 ## L4 —— 外壳
 
 | 组件 | 职责 |
@@ -312,7 +325,7 @@ approval 决定。
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 54 |
+| 组件 | 56 |
 | 仓库 | 14 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -323,13 +336,13 @@ approval 决定。
 | `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm、norma |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
-| `eutopia-execution` | subprocess、sandbox、permission、credentials、approval |
+| `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、credentials、approval |
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、goal、jobs、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
 | `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
-| `eutopia-access` | access |
+| `eutopia-security` | access、authorization |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |
