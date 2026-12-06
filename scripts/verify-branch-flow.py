@@ -7,11 +7,13 @@ a commit on `master` that no merge introduced.
 
     python3 scripts/verify-branch-flow.py [--base <ref>]
 
-A merge is recognised by having two or more parents. Commits that predate this rule are
-listed in `.branch-flow-baseline`, one per line; the list is written once and is not appended
-to, so a later direct push cannot hide by adding itself.
+Two things exempt a commit. A merge introduces commits from elsewhere - what its second
+parent brings that its first parent did not already have - so those arrived through that
+merge. And commits that predate this rule are listed once in `.branch-flow-baseline`; the
+list is not appended to, because a later direct push that added itself would be the same
+bypass this check exists to prevent.
 
-Exit status: 0 every non-baseline commit on master arrived through a merge, 1 otherwise.
+Exit status: 0 every commit on master arrived through a merge, 1 otherwise.
 """
 
 from __future__ import annotations
@@ -35,6 +37,10 @@ def parents(sha: str) -> list[str]:
     return git("rev-list", "--parents", "-n", "1", sha).strip().split()[1:]
 
 
+def reachable(sha: str) -> set[str]:
+    return set(git("rev-list", sha).split())
+
+
 def baseline() -> set[str]:
     if not BASELINE.exists():
         return set()
@@ -43,6 +49,21 @@ def baseline() -> set[str]:
         for line in BASELINE.read_text(encoding="utf-8").splitlines()
         if line.split("#", 1)[0].strip()
     }
+
+
+def merged_commits(commits: list[str]) -> set[str]:
+    """Commits that arrived through a merge on this branch.
+
+    What a merge's second parent brings and its first parent did not already have. The
+    subtraction is not optional: a merge whose second parent descends from the branch would
+    otherwise mark the branch's own history as merged.
+    """
+    merged: set[str] = set()
+    for sha in commits:
+        ps = parents(sha)
+        if len(ps) >= 2:
+            merged |= reachable(ps[1]) - reachable(ps[0])
+    return merged
 
 
 def main(argv: list[str]) -> int:
@@ -56,9 +77,11 @@ def main(argv: list[str]) -> int:
         return 2
 
     known = baseline()
+    merged = merged_commits(commits)
+
     direct = []
     for sha in commits:
-        if sha in known:
+        if sha in known or sha in merged:
             continue
         if len(parents(sha)) < 2:
             direct.append((sha[:10], git("log", "-1", "--format=%s", sha).strip()))
