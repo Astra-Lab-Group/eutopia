@@ -26,8 +26,7 @@ every declared dependency has a provider, and hands the result on. It does not d
 activation order: with the composition model, order is not a decision anyone makes — a
 component activates when its dependencies are available and deactivates when one is lost.
 
-**A loader that also activated would reimplement the kernel.** That is the reason for the
-split, and it is the reason the loader has no notion of a running component at all.
+**The loader has no notion of a running component at all.**
 
 ## Reading a document
 
@@ -41,8 +40,7 @@ flowchart LR
 ```
 
 **Resolution is by name, not by path.** An instance document names a component; where its
-source lives is a question for the distribution channel. A loader that read a path would
-make the document depend on a directory layout.
+source lives is a question for the distribution channel.
 
 **The whole graph is checked before any component activates.** A missing provider is a
 construction failure, not a partial start. An instance either has every component it names
@@ -84,8 +82,7 @@ source or configuration changes
 ```
 
 **Two changes in quick succession are serialised, not interleaved.** A reload in progress
-means the next one waits. Interleaving would let a component activate against a module that
-is about to be replaced, which is the one state the model cannot express.
+means the next one waits.
 
 **HMR is not the plugin manager.** Both end up replacing an entry, and they reach it by
 different paths: HMR from a file change it observed, the plugin manager from a request that
@@ -98,8 +95,7 @@ components.
 production of a new document, and the loader and the kernel decide what that means.
 
 **A write is atomic and whole.** The document is a single value; a partially written one is
-not a document. An edit that would produce an invalid document is refused before it is
-written, so a running instance is never left with a file it cannot load.
+not a document. An edit producing an invalid document is refused before it is written.
 
 ## What the assembly layer guarantees
 

@@ -196,7 +196,6 @@ that depends on the published channel and overrides only the components it chang
 loads a channel's modules after those of the channels it depends on, so an override
 channel's definition of a package is the one that applies.
 
-This arrangement closes the loop without giving the agent publishing rights. An agent that
-could move a channel pin would be an agent that decides what every deployment runs, which
-is the power the judge boundary exists to withhold.
+This arrangement closes the loop without giving the agent publishing rights: moving a channel
+pin is a decision about what every deployment runs.
 
