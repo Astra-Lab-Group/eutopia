@@ -37,7 +37,7 @@ The interface server is a separate process that:
 |:--|:--|
 | Turns protocol messages into interface state | Read the harness's internal state |
 | Holds one or more sessions with the harness | Decide anything on the harness's behalf |
-| Pushes streaming updates to the browser | Cache data that would become a second source of truth |
+| Pushes streaming updates to the browser | Cache data — it becomes a second source of truth |
 
 **The server decides nothing for the user.** An approval, a cancellation, a session
 switch — each originates from the user, passes through the server, and reaches the
