@@ -29,9 +29,8 @@ loop registers that factory, and creating an agent when none is registered is an
 `no agent factory registered` — rather than an agent that does nothing.
 
 **The split exists because driving is one implementation of several.** A loop that reacts to
-the model, a one-shot caller, an agent owned by an external process: the registry is what
-they share. Putting the loop inside the registry would make every future kind of agent a
-change to the registry.
+the model, a one-shot caller, an agent owned by an external process: the registry is what they
+share.
 
 ## What a creation transaction covers
 
@@ -99,9 +98,7 @@ principle can be replaced without restating the ones it depends on — the same 
 component is a component.
 
 **Neither component has a say in whether its text survives compaction.** Both are inputs to
-the context; what the context keeps when it is compacted is decided by
-[Session](session.md), and a contributor that demanded retention would be deciding the
-context's shape from outside it.
+the context; what the context keeps when compacted is decided by [Session](session.md).
 
 ## The prompt assembler
 
@@ -116,7 +113,6 @@ context's shape from outside it.
 
 **The assembler has no fixed template.** A section is registered with an order and a scope;
 the prompt is their arrangement plus whatever the model needs to know about the environment.
-A template would mean every new capability edits the template.
 
 ## What the agent layer guarantees
 

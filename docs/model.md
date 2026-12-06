@@ -49,13 +49,11 @@ model, messages, tools as schemas, parameters
 | Usage | Tokens in and out, as the provider reports them |
 | Finish reason | Why it stopped |
 
-**Streaming is the interface, not an option.** A caller may consume only the final message,
-and the layer still streams: a provider that supported buffering only would make every
-caller wait for the last token.
+**Streaming is the interface, not an option.** A caller may consume only the final message;
+the layer still streams.
 
 **A failed call is one of a closed set of kinds** — refused, rate-limited, context too long,
-transport failure — not a provider's error text. A caller that had to parse an error message
-would be coupled to the provider it was trying to be independent of.
+transport failure — not a provider's error text.
 
 ## What this layer does not know
 
@@ -65,8 +63,7 @@ It receives tool schemas because the model needs them in the request; it returns
 blocks because the model produced them. It does not execute one, decide whether one is
 allowed, or know what a tool is called when no call is in flight.
 
-**That boundary is what makes a provider change invisible to a tool.** If the model layer
-interpreted calls, every provider would need to agree with every tool executor.
+**A provider change is invisible to a tool.**
 
 | Question | Answer |
 |:--|:--|
@@ -80,9 +77,7 @@ interpreted calls, every provider would need to agree with every tool executor.
 **A provider is a value of `config`, not a component.** Which provider, which model, which
 account, what endpoint: the component reads them and adapts.
 
-**A provider that needs a credential asks for one; it does not read the environment.** The
-credential's origin is a decision for the deployment, and a provider that read an environment
-variable would make the deployment's configuration invisible.
+**A provider that needs a credential asks for one; it does not read the environment.**
 
 **A third party writes its own provider module in its own repository and depends on this
 component.** That is a distribution, not a component, and it adds no row to the component
@@ -95,11 +90,10 @@ know that a call was attempted twice; it sees one call that either produced a st
 failed with a kind.
 
 **Only retryable kinds are retried**, and only a bounded number of times. A refused call is
-not retryable; a rate-limited one is, with a delay. Retrying a refusal would turn a decision
-into a delay.
+not retryable; a rate-limited one is, with a delay.
 
-**A retry never repeats a call that produced output.** Once any block has been delivered,
-the call has had an effect on the conversation, and repeating it would duplicate that effect.
+**A retry never repeats a call that produced output.** Once a block has been delivered, the
+call has had an effect on the conversation.
 
 ## What the model layer guarantees
 

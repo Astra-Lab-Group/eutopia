@@ -247,8 +247,7 @@ process, rather than a process that inherits part of an environment and is then 
 
 **`subprocess` starts a program; it does not interpret a command.** Shell syntax, argument
 defaults, deadlines, protocol framing and terminal readiness belong to whoever asked for the
-process. An execution primitive that also interpreted a shell would give one command two
-meanings, one in the primitive and one in the tool.
+process.
 
 **The policy is resolved in one place and enforced in several.** A file tool, a terminal and
 a program-to-tool executor each enforce the filesystem, network and resource constraints in
@@ -256,9 +255,8 @@ their own dialect; all three read the same resolved answer, so they cannot disag
 what "outside the workspace" means.
 
 **`subprocess` and `sandbox` are separate because a program can be started without being
-confined.** A deployment that trusts its model completely still starts processes; a
-deployment that does not needs the constraints. Fusing them would make the trust decision a
-property of the launcher.
+confined.** A deployment that trusts its model completely still starts processes; one that does
+not needs the constraints.
 
 ### Improvement layer
 
@@ -300,9 +298,7 @@ protocol adds an adapter, never a second way to drive a session.
 | `eutopia-constellation` | Registry of instances and their roles |
 
 **Shared task state belongs to `eutopia-subagent`.** A task's dependencies and its owner are
-recorded where the subagent tree is recorded; a separate board would be a second place
-that must agree with the first, and its advisory write scopes would suggest a mutual
-exclusion the operating system already provides.
+recorded where the subagent tree is recorded.
 
 **A subagent is reclaimed by the effect cascade of unloading its parent**, not by the
 parent calling a shutdown method. If reclaiming needs an explicit call, the composition
@@ -320,13 +316,11 @@ model does not hold across a process boundary.
 ### Capability
 
 **This layer is necessary, not optional.** Its components are the capability a complete agent
-has; a deployment that omitted them would be incomplete rather than minimal.
+has.
 
 **What is genuinely optional is not here at all.** An extension the ecosystem supplies arrives
 as a plugin, published by whoever wrote it and installed by whoever wants it — never shipped
-with the harness. A design that called those "the optional layer" would be saying a
-program-to-tool executor and a community integration are the same kind of thing, and they are
-two different kinds: one the harness must have, one the harness must be able to accept.
+with the harness.
 
 | Component | Responsibility |
 |:--|:--|
