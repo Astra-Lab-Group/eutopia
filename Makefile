@@ -5,10 +5,10 @@
 
 SHELL := /bin/bash
 
-.PHONY: check pairing contract links privacy
+.PHONY: check pairing contract links privacy flow
 
 # Everything a change must satisfy before it can land.
-check: pairing contract links privacy
+check: pairing contract links privacy flow
 
 # Every bilingual pair was edited together.
 pairing:
@@ -30,6 +30,10 @@ links:
 	  done; \
 	done; \
 	exit $$status
+
+# Nothing reached master without a merge behind it.
+flow:
+	python3 scripts/verify-branch-flow.py
 
 # No document names an internal host, a fleet domain or a credential path.
 privacy:
