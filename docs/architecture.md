@@ -210,6 +210,7 @@ changing a provider does not change a tool.
 | `eutopia-compaction` | Compressing context when it exceeds the window |
 | `eutopia-token-meter` | Measures what a context costs and whether it must compact |
 | `eutopia-session-query` | Queries many sessions by content and time |
+| `eutopia-goal` | A goal that advances across rounds, recorded in the session |
 
 **The record is appended; state is projected.** A session does not store "current
 state", only what happened. The state at any moment is projected from the record,
@@ -241,6 +242,7 @@ does not reimplement `rg`; it starts `rg`.
 | `eutopia-permission` | Decides whether one operation is permitted, before it starts |
 | `eutopia-credentials` | Resolves a credential reference to a value |
 | `eutopia-approval` | Asks a human before an operation with consequences |
+| `eutopia-jobs` | Background work: submit, query, cancel, collect |
 
 **The permission decision happens before the start.** A refused operation produces no
 process, rather than a process that inherits part of an environment and is then told no.
@@ -292,10 +294,12 @@ protocol adds an adapter, never a second way to drive a session.
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-subagent` | Creates, controls and reclaims a subordinate agent |
-| `eutopia-goal` | A goal that advances across rounds |
-| `eutopia-jobs` | Background jobs: submit, query, cancel |
+| `eutopia-subagent` | Creates, controls and reclaims a subordinate agent; `provider` selects how the child is started |
 | `eutopia-constellation` | Registry of instances and their roles |
+
+**A provider is a value of `config`, not a component.** `spawn` starts a child with no parent
+context; `fork` seeds it with the parent's completed turns; `acp` hands it to an external
+process. All three implement one interface and register under a name.
 
 **Shared task state belongs to `eutopia-subagent`.** A task's dependencies and its owner are
 recorded where the subagent tree is recorded.
@@ -383,12 +387,12 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm, norma |
+| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, goal, llm, norma, jobs |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
 | `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, credentials, approval |
 | `eutopia-context` | compaction, token-meter |
-| `eutopia-delegation` | subagent, goal, jobs, constellation |
+| `eutopia-delegation` | subagent, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
 | `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |

@@ -21,6 +21,35 @@ result, the conclusion. The state at any moment is projected from the record.
 Compaction, recovery and rewind are therefore one operation: each derives a context from
 the record, differing only in which range of records it selects.
 
+## The record and the surface
+
+**Two sequences, and the difference is what compaction acts on.**
+
+| | What it is | How it changes |
+|:--|:--|:--|
+| Record | Every entry ever written, in order | Append only |
+| Surface | The messages the model is sent, in order | Append, or replace a range |
+
+**A surface is projected from the record, and every surface entry names the record entry it
+came from.** An entry written by the model is on the surface; an entry written for the record
+alone — a bookkeeping marker — is not.
+
+**The surface is where a range can be replaced.** That is the one difference from the record:
+a `compact` entry appends a summary and, in the same act, covers a range of surface positions.
+The record keeps every message that range held; the surface no longer shows them.
+
+| Operation | Effect on the record | Effect on the surface |
+|:--|:--|:--|
+| Append a task, reply or result | One entry | One entry appended |
+| Compact a range | A `compact` entry, plus the summary as an entry | The summary replaces the range's positions |
+
+**Replacement is by position, not by content.** A later entry that cited an earlier one still
+cites it; what changed is which positions the surface shows.
+
+**A compacted surface is still a projection.** Replaying the record through the same
+compaction rule reproduces the same surface, which is what makes a compacted session
+replayable.
+
 ## Record entries
 
 | Kind | Content |
@@ -31,7 +60,7 @@ the record, differing only in which range of records it selects.
 | `tool-result` | That call's result or error |
 | `note` | A system-injected statement (environment facts, reminders) |
 | `conclusion` | The task's final answer |
-| `compact` | A compaction, carrying which records it replaced |
+| `compact` | A compaction: the summary, and the record range it covers |
 
 Each entry carries an identifier, a time, a kind and its content.
 
