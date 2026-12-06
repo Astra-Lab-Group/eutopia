@@ -176,6 +176,7 @@ flowchart TD
 | `eutopia-compaction` | 上下文超限时的压缩 |
 | `eutopia-token-meter` | 度量上下文的开销、判断是否必须压缩 |
 | `eutopia-session-query` | 按内容与时间查询多个会话 |
+| `eutopia-goal` | 跨多轮推进的目标，记录在会话里 |
 
 **记录是追加的，状态是投影出来的。** 会话不保存「当前状态」，只保存发生过的事；
 任何一个时刻的状态都由记录投影得到。这样压缩、恢复与回溯是同一个操作。
@@ -205,6 +206,7 @@ flowchart TD
 | `eutopia-permission` | 在一个操作开始之前判定它是否被允许 |
 | `eutopia-credentials` | 把一个凭证引用解析成一个值 |
 | `eutopia-approval` | 在有后果的操作之前询问人 |
+| `eutopia-jobs` | 后台工作：提交、查询、取消、收取结果 |
 
 **权限判定发生在启动之前。** 一个被拒绝的操作不产生进程；它不是「启动之后才发现
 不允许」。
@@ -249,10 +251,11 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-subagent` | 创建、控制并回收一个下级智能体 |
-| `eutopia-goal` | 跨多轮推进的目标 |
-| `eutopia-jobs` | 后台作业：提交、查询、取消 |
+| `eutopia-subagent` | 创建、控制并回收一个下级智能体；`provider` 选择子智能体如何被启动 |
 | `eutopia-constellation` | 实例及其角色的登记表 |
+
+**提供者是 `config` 的一个值，不是组件。** `spawn` 启动一个没有父上下文的孩子；`fork` 用父
+已完成的轮次为它播种；`acp` 交给一个外部进程。三者实现同一个接口，并按一个名字登记。
 
 **共享的任务状态属于 `eutopia-subagent`。** 一个任务的依赖与它的归属，记录在子智能体树被
 记录的地方。
@@ -338,12 +341,12 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm、norma |
+| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、goal、llm、norma、jobs |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
 | `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、credentials、approval |
 | `eutopia-context` | compaction、token-meter |
-| `eutopia-delegation` | subagent、goal、jobs、constellation |
+| `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
 | `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
