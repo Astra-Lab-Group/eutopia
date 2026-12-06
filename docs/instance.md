@@ -46,14 +46,63 @@ expression; there is no second evaluation rule.
       (window-hours 168))))
 ```
 
+## Three things a deployment decides
+
+**An instance document answers three questions, and they are separable: what is
+assembled, who this deployment is, and how this deployment differs from the standard.**
+
+| Layer | Where it lives | Reusable |
+|:--|:--|:--|
+| Component | One row in `components` | Yes |
+| Bundle | A reusable group of rows | Yes |
+| Profile | An ordered list of bundles | Yes |
+| **Identity** | `(instance ...)` in this document | **No** |
+| Patch | `(patch ...)` in this document | **No** |
+
+**A bundle is a set of rows that belong together**: a shared core, an entry surface, a
+distribution's own additions. A bundle is a file, and a profile names the bundles it stacks.
+
+```scheme
+;; acp.profile.scm — reusable
+(profile acp
+  (bundles base acp-app astra-harness))
+```
+
+```scheme
+;; eunomia.scm — one deployment
+(instance
+  (name "eunomia")
+  (role orchestrator)
+  (persona "...")
+  (profile acp)
+  (patch
+    (component system-prompt
+      (config (personaPrefix "...")))))
+```
+
+**Identity and patch live in the instance document and nowhere else, because they are
+facts about this deployment rather than about how components are assembled.** A profile
+named `acp` is used by every deployment that serves ACP; the name `eunomia` belongs to one.
+
+**A patch is a targeted change to the assembled rows**: a component's configuration, a row
+enabled or disabled, a row added. It is not a second document A deployment points at; it
+is part of what the deployment is.
+
 ## Top-level structure
 
 | Form | Required | Meaning |
 |:--|:--|:--|
-| `instance` | Yes | The instance's identity and role |
-| `components` | Yes | Which components to assemble; at least one |
+| `instance` | Yes | The deployment's identity and role |
+| `components` | Yes, or `profile` | Which components to assemble; at least one |
+| `profile` | Yes, or `components` | The reusable assembly this deployment starts from |
+| `patch` | No | How this deployment differs from its profile |
 | `policy` | No | Thresholds and other tunable parameters |
 | `judge` | No | The judge process's address and credential scope; omitted means improvement is disabled |
+
+**`components` and `profile` are alternatives.** A deployment that writes its rows directly
+declares no profile; one that starts from a profile writes a patch over it. Writing both is
+a construction error: the two describe the same thing, and a document that says it twice can
+disagree with itself.
 
 **A missing `instance` or `components` is a construction error.** The loader performs
 no syntactic pre-check; the constructors fail when a required field is absent.
@@ -64,6 +113,7 @@ no syntactic pre-check; the constructors fail when a required field is absent.
 |:--|:--|:--|
 | `name` | Yes | Instance name. Used for observation records, session ownership, logging |
 | `role` | Yes | `orchestrator` / `guardian` / `executor` |
+| `persona` | No | The text that states who this deployment is, for its prompt |
 
 **Loading fails when `role` is absent.** There is no default role.
 
