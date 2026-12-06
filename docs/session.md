@@ -127,8 +127,7 @@ projection is a pure fold over entries; correcting one is re-running it over the
 with no migration of stored data.
 
 **A projection stores nothing.** It keeps a watermark — how far it has folded — and the fold
-itself is rerunnable. A projection that cached its output would need to be invalidated by
-every consumer that could have changed it.
+itself is rerunnable.
 
 **Query reads history, not the current session.** It answers questions across sessions —
 which tasks touched a file, what a component's pass rate was last week — and it reads the
@@ -141,9 +140,8 @@ its unit is many sessions, while the other three act on one.
 context is a selection plus a summary, and both are recorded as entries. The record keeps
 every message, so an operation that compacted can be revisited with a different selection.
 
-**A summary is an entry like any other.** It has a producer — the model — and it is subject
-to the same projection as everything else. A summary that were stored out of band would be
-invisible to every component that reads the record.
+**A summary is an entry like any other.** It has a producer — the model — and is subject to
+the same projection as everything else.
 
 ## What this document does not decide
 
