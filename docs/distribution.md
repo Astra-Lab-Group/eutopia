@@ -28,9 +28,8 @@ change to it is a reviewable, signed, versioned act. An instance runs what the
 channel says and nothing else.
 
 **There is no second path.** No directory the loader scans for a newer copy, no
-tarball unpacked beside the tree, no private registry. Each of those would be a
-second source for the same module, and two sources are how a fleet ends up
-running one version while believing it runs another.
+tarball unpacked beside the tree, no private registry. A second source for one module
+means a fleet can run one version while believing it runs another.
 
 This is not a preference for Guix as a tool. The Guile ecosystem has no second
 package manager to choose: the one dedicated attempt never left a zero release,
