@@ -102,7 +102,7 @@ the components they are written against.
 |--:|:--|:--|--:|
 | 1 | `eutopia-cordis` | — | 1 |
 | 2 | `eutopia` | cordis | 13 |
-| 3 | `eutopia-execution` | cordis | 5 |
+| 3 | `eutopia-execution` | cordis | 6 |
 | 4 | `eutopia-storage` | cordis | 4 |
 | 5 | `eutopia-tools` | cordis, execution | 8 |
 | 6 | `eutopia-context` | eutopia | 2 |
@@ -110,8 +110,8 @@ the components they are written against.
 | 8 | `eutopia-protocol` | eutopia | 4 |
 | 9 | `eutopia-rsi` | eutopia | 1 |
 | 10 | `eutopia-cli` | eutopia | 1 |
-| 11 | `eutopia-access` | protocol | 1 |
-| 12 | `eutopia-extensions` | eutopia, tools, execution, delegation | 8 |
+| 11 | `eutopia-security` | protocol | 2 |
+| 12 | `eutopia-extensions` | eutopia, tools, execution, delegation | 7 |
 | 13 | `eutopia-web` | protocol | 1 |
 | 14 | `eutopia-desktop` | web | 1 |
 
@@ -194,7 +194,7 @@ engineering work.
 **Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
 `eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
 the protocol layer: `eutopia-protocol-host`, `eutopia-protocol-acp`,
-`eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-constellation`.
+`eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-authorization`, `eutopia-constellation`.
 
 **Acceptance.**
 

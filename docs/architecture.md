@@ -235,14 +235,30 @@ does not reimplement `rg`; it starts `rg`.
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-subprocess` | Starts, waits for and terminates host processes |
-| `eutopia-sandbox` | Constrains a process under a policy |
-| `eutopia-permission` | Holds the policy an authorization decision reads |
-| `eutopia-credentials` | Resolves a credential for an operation that needs one |
+| `eutopia-subprocess` | Starts a program with its arguments, and owns its lifetime |
+| `eutopia-sandbox` | Establishes the constraints a process runs under |
+| `eutopia-sandbox-policy` | Resolves what this session, in this workspace, is permitted to reach |
+| `eutopia-permission` | Decides whether one operation is permitted, before it starts |
+| `eutopia-credentials` | Resolves a credential reference to a value |
 | `eutopia-approval` | Asks a human before an operation with consequences |
 
-**The permission decision happens before the start.** A refused operation
-produces no process.
+**The permission decision happens before the start.** A refused operation produces no
+process, rather than a process that inherits part of an environment and is then told no.
+
+**`subprocess` starts a program; it does not interpret a command.** Shell syntax, argument
+defaults, deadlines, protocol framing and terminal readiness belong to whoever asked for the
+process. An execution primitive that also interpreted a shell would give one command two
+meanings, one in the primitive and one in the tool.
+
+**The policy is resolved in one place and enforced in several.** A file tool, a terminal and
+a program-to-tool executor each enforce the filesystem, network and resource constraints in
+their own dialect; all three read the same resolved answer, so they cannot disagree about
+what "outside the workspace" means.
+
+**`subprocess` and `sandbox` are separate because a program can be started without being
+confined.** A deployment that trusts its model completely still starts processes; a
+deployment that does not needs the constraints. Fusing them would make the trust decision a
+property of the launcher.
 
 ### Improvement layer
 
@@ -274,30 +290,6 @@ own.
 component translates its own wire format into those operations and nothing more. Adding a
 protocol adds an adapter, never a second way to drive a session.
 
-### Federation
-
-| Component | Responsibility |
-|:--|:--|
-| `eutopia-constellation` | Registry of instances and their roles |
-
-An instance reports an improvement request to another over A2A. Which instance is
-upstream is decided by the registry, not compiled in.
-
-### Access
-
-| Component | Responsibility |
-|:--|:--|
-| `eutopia-access` | Decides which peer may call which method |
-
-**Access governs the relation between instances, not the conduct of an agent.** Which peer
-may call which method over the protocol is a question about parties outside the instance;
-what an agent may do inside it is decided by permission and approval, in the execution
-layer.
-
-**This is the component whose design is least settled.** It exists so that the boundary is
-named; how a peer is identified, what a method grant contains, and how a remote client is
-authenticated are open, and the answer changes what the component is.
-
 ### Delegation
 
 | Component | Responsibility |
@@ -305,6 +297,7 @@ authenticated are open, and the answer changes what the component is.
 | `eutopia-subagent` | Creates, controls and reclaims a subordinate agent |
 | `eutopia-goal` | A goal that advances across rounds |
 | `eutopia-jobs` | Background jobs: submit, query, cancel |
+| `eutopia-constellation` | Registry of instances and their roles |
 
 **Shared task state belongs to `eutopia-subagent`.** A task's dependencies and its owner are
 recorded where the subagent tree is recorded; a separate board would be a second place
@@ -336,9 +329,28 @@ model does not hold across a process boundary.
 | `eutopia-lsp` | A language server, offered to the model as a tool |
 | `eutopia-schedule` | Work that starts at a time rather than on request |
 
-**Access policy is a component, not a patch over another harness's rules.** Where the
-reference implementation adjusted an existing permission system with a plugin, Eutopia
-defines the policy it needs and implements it once.
+### Security
+
+| Component | Responsibility |
+|:--|:--|
+| `eutopia-access` | Decides which peer may call which method, and by what identity |
+| `eutopia-authorization` | Obtains a credential no configuration can supply, because getting it needs a conversation with a person |
+
+**The two directions of one question.** Access governs who may reach this instance; an
+authorization flow governs what identity this instance presents elsewhere. Both are trust
+boundaries and neither is a policy about what an agent may do — that is permission and
+approval, in the execution layer.
+
+**This repository is the one place the design is deliberately open.** A reference
+implementation withholds a method from peers and bolts a plugin in front of it to admit
+callers by locality and a bearer key; that plugin reads the request's claimed origin, and a
+version of it once admitted every remote caller that sent a loopback `Host` header. The
+boundary is a thing to design here, not a thing to patch in front of someone else's gate.
+
+**What fills it is unsettled**: how a peer is identified, what a method grant contains, how
+a remote client authenticates, and whether the in- and outbound directions share one policy
+or two. The components above name the boundary; their contracts are written when this
+repository is built, which is not in any release before `0.3.0`.
 
 ## L4 — Shell
 
@@ -359,7 +371,7 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 54 |
+| Components | 56 |
 | Repositories | 14 |
 
 **Every repository, and the components it holds.** A repository exports one package per
@@ -371,13 +383,13 @@ repository is only where its source lives.
 | `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm, norma |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
-| `eutopia-execution` | subprocess, sandbox, permission, credentials, approval |
+| `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, credentials, approval |
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, goal, jobs, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
 | `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
-| `eutopia-access` | access |
+| `eutopia-security` | access, authorization |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |
