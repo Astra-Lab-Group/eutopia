@@ -319,6 +319,15 @@ model does not hold across a process boundary.
 
 ### Capability
 
+**This layer is necessary, not optional.** Its components are the capability a complete agent
+has; a deployment that omitted them would be incomplete rather than minimal.
+
+**What is genuinely optional is not here at all.** An extension the ecosystem supplies arrives
+as a plugin, published by whoever wrote it and installed by whoever wants it — never shipped
+with the harness. A design that called those "the optional layer" would be saying a
+program-to-tool executor and a community integration are the same kind of thing, and they are
+two different kinds: one the harness must have, one the harness must be able to accept.
+
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-ptc` | Programmatic tool calling: tools invoked from code |
