@@ -66,16 +66,46 @@ never reaches the permission layer; a call the policy refuses never creates a pr
 
 ## Results
 
-| Situation | Returned to the model |
+Every call returns one of these. Which set a call belongs to depends on the kind of tool,
+and the kinds do not mix.
+
+| Kind of tool | Results |
 |:--|:--|
-| Success | The tool's output, possibly truncated |
-| Command failed (non-zero exit) | The exit code and standard error |
-| Permission refused | A statement naming the class of refusal |
-| Timed out | A timeout statement and whatever output was produced |
+| Ordinary | The output; an execution failure with its exit code and error output; a permission refusal; an execution timeout with whatever output was produced |
+| Question | An answer; a skip; a wait; a failure when no one can answer |
+| Approval | Allowed; rejected; cancelled; unavailable |
 
 **A failure is an ordinary result.** The model sees a failed call as it sees a successful
 one, and continues from it. Turning a failure into a session error converts a recoverable
 task into a failed session.
+
+### Question results
+
+| Result | Shape | What it means |
+|:--|:--|:--|
+| Answer | One entry per question, with what was selected | The user answered |
+| Skip | An entry with nothing selected and no custom text | The user did not answer this question: continue without it, do not ask again, and do not read it as permission |
+| Wait | The call is still answerable, carrying the id of the call and the original questions | No answer arrived before the deadline; independent work continues and the user may still answer |
+| Failure | An error | No one is there to answer |
+
+**A skip is not permission and a wait is not a skip.** The two are easy to confuse because
+both leave the question unanswered, and they lead to opposite follow-ups: a skipped question
+is done with, a waited one is not.
+
+**A wait is a result, not a missing one.** It enters the record like any other result, and
+the later answer arrives as another call that names the call it answers. Nothing in the
+record is left open, so a session never has to be resumed into a state it forgot to write.
+
+### Two kinds of timeout
+
+| Timeout | Produced by | Outcome |
+|:--|:--|:--|
+| Execution | The tool ran too long | Final; the call ends with whatever output it had |
+| Wait | A question got no answer before its deadline | Not final; the call ends waiting, and the question stays answerable |
+
+**They are not the same event.** An execution timeout ends a call that produced nothing
+further; a wait ends a call whose answer may still arrive. Reporting both as "timed out"
+would tell the model that a still-answerable question is closed.
 
 ## Truncation
 
