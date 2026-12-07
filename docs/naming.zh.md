@@ -83,7 +83,7 @@ Thomas More 在 1516 年造出 *Utopia* 时打了一个从未彻底分开的双�
 |:--|:--|
 | `eutopia-protocol` | `eutopia-protocol-host`、`eutopia-protocol-acp`、`eutopia-protocol-a2a`、`eutopia-acp-app` |
 | `eutopia-extensions` | `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-lsp`、`eutopia-schedule`、`eutopia-command`、`eutopia-telemetry`、`eutopia-norma` |
-| `eutopia-execution` | `eutopia-subprocess`、`eutopia-sandbox`、`eutopia-permission`、`eutopia-credentials`、`eutopia-approval` |
+| `eutopia-execution` | `eutopia-subprocess`、`eutopia-sandbox`、`eutopia-permission`、`eutopia-approval` |
 
 **只承载一个组件的仓库取该组件的名字。** 承载多个的取一个复数或一个组名，因此没有任何
 组件会被误认作它所在的仓库：`eutopia-extensions` 是仓库，`eutopia-mcp` 是组件，把前者

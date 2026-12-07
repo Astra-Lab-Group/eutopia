@@ -1,4 +1,5 @@
 # 体系结构
+| `eutopia-tool-credential` | 为模型找到一个凭据：智能体问它，而不是凭记忆搜索 |
 
 [English](architecture.md) | 中文
 
@@ -299,21 +300,56 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 组件 | 职责 |
 |:--|:--|
-| `eutopia-access` | 决定哪个对端可以调用哪个方法，以及以什么身份 |
-| `eutopia-authorization` | 取得一个任何配置都提供不了的凭证，因为取得它需要与人的一次对话 |
+| `eutopia-access` | 决定一个对端能否到达本实例，以及以哪个账户到达 |
+| `eutopia-keyring` | 保存 harness 自己的凭据，任何其他组件都读不到 |
 
-**同一个问题的两个方向。** access 管辖谁能到达这个实例；一条 authorization 流程管辖这个
-实例在别处以什么身份出现。两者都是信任边界，也都不是关于智能体可以做什么的策略——那属于
-执行层的 permission 与 approval。
+**两个组件，两个方向。** access 管辖谁能进来；keyring 保存 harness 带出去的东西。
+两者也都不是关于智能体可以做什么的策略——那属于执行层的 permission 与 approval。
 
-**这个仓库是设计上刻意留白的那一处。** 一个参考实现对对端隐藏方法，再在其门前加装一个插件
-以按本地性和持有凭证来放行调用者；那个插件读取请求自称的来源，而它的一个版本曾经放行了
-每一个发送回环 `Host` 头的远端调用者。这条边界是在这里设计的东西，不是在别人的门前打补丁
-的东西。
+**`access` 是整个准入系统，不是某个门前面的过滤器。** 一个参考实现对对端隐藏方法，
+再在其门前加装一个插件以按本地性和持有凭证来放行调用者；那个插件读取请求自称的来源，
+而它的一个版本曾经放行了每一个发送回环 `Host` 头的远端调用者。
+账户库、登录页、限速器与本地性规则属于同一个组件，因为它们是同一个决定：
+放不放这个调用者进来。在别人门前打补丁会让那个门自己的规则够不着——`Host` 头就是这样被信任的。
 
-**填进去什么尚未确定**：对端如何被识别、一项方法授权包含什么、一个远端客户端如何认证，
-以及进站与出站两个方向共用一份策略还是各有一份。上面两个组件给出了边界的名字；它们的契约在
-建造本仓库时书写，而那不早于 `0.3.0`。
+**本地性来自对端地址，永远不来自头。** 调用者自己写头；它写不了自己连过来的那个地址。
+
+**`access` 填什么，在结构上已定、在规则上开放**：规则是 `config` 的一个值，
+于是部署可以按账户、按本地性、按密钥放行，或按它们的任意组合，而不必替换组件。
+未定的是部署想要哪些规则——那是配置问题，不是架构问题。
+
+#### 凭据有三个域，每个角色由一个组件服务
+
+凭据库不是一个池子。三个角色接触它，而且它们不碰同一个部分：
+
+| 域 | 谁写 | 谁读 | 存什么 |
+|:--|:--|:--|:--|
+| harness | harness | 只有 harness | OAuth 授权、上游 API key |
+| 智能体 | 智能体 | 智能体与用户 | 机器条目、智能体身份、能力范围 |
+| 用户 | 用户 | 智能体（标准字段只读） | 网站与应用账户 |
+
+**`keyring` 只服务 harness 域，别的什么都不服务。** 它的值是 harness 用来连上游的——
+一次与人对话取得的授权、部署 supplied 的一把密钥——而任何代表模型运行的组件都读不到它们。
+这个接缝刻意地窄：解析一个引用、在不暴露值的前提下描述它、写入它、忘掉它。
+
+**`tool-credential` 服务智能体域，并在用户域里工作。** 需要凭据的智能体问这个组件，
+而不是凭记忆搜索或瞎猜；组件找到它，并报告找到了什么。
+它可以在用户域的条目上追加——一个用户已有账户的 token 属于那个账户的条目，不属于第二个条目——
+但用户域条目的标准字段是用户来写的。
+
+**域是路径，不是数据库。** 部署可以把它们放在一个库里，也可以放在三个里；
+组件声明它服务哪些路径，库执行每个路径允许什么。
+推荐的是分离：一把同步到持有该库的每一台机器的 harness 凭据，
+就是每一台机器都能读的凭据，所以 harness 域属于不参与同步的库。
+把三个域放进一个库的部署会在加载时得到警告而不是拒绝，因为这个选择是部署的。
+
+**库声明它能做什么，组件声明它需要什么。** 两者在组合加载时互相核对：
+一个需要追加而不能追加的库，会带着两者的名字失败，而不是等到写的那一刻才失败。
+声明是按域的，因为同一个库可能在一个域可写、在另一个域只读。
+
+**keyring 填什么，在结构上已定、在实现上开放。** 部署用哪个库——密码管理器、
+加密文件、加密目录、系统 keyring——是 `config` 的一个值。
+第三方在自己的仓库里写自己的库并依赖 `eutopia-keyring`；那是分发，不是组件，不加一行。
 
 ## L4 —— 外壳
 
@@ -333,7 +369,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 56 |
+| 组件 | 57 |
 | 仓库 | 14 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -343,14 +379,14 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 |:--|:--|
 | `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、goal、llm、norma、jobs |
 | `eutopia-cordis` | cordis |
-| `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、skill |
-| `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、credentials、approval |
+| `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、tool-subagent、tool-credential、skill |
+| `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、approval |
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
 | `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
-| `eutopia-security` | access、authorization |
+| `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |
