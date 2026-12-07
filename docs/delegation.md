@@ -13,18 +13,25 @@ describe how parallel scheduling is implemented.
 
 ## What a subagent is
 
-A subagent is an independent agent instance, created by a parent agent, that completes an
-assigned subtask and returns a result.
+**A subagent is a tool.** It is an agent instance that a parent creates, runs against a
+subtask, and reads the answer from — the way it runs any other tool.
 
 | Item | Meaning |
 |:--|:--|
 | Context | Independent; shares no message history with the parent |
-| Tool set | Specified by the parent at creation; may be a subset of the parent's |
-| Session | An independent record, referencing the parent session |
+| Tool set | Chosen by the parent at creation; a subset of the parent's |
+| Session | Its own record, referencing the parent session |
+| Identity | The parent's; the parent picks what it may do, not what it is |
 | Lifetime | Ends when the subtask finishes or the parent is unloaded |
 
 **A subagent is not a thread.** It has its own session record, its own tool-call history
-and its own context window. The parent sees only the result it returns.
+and its own context window. The parent sees the result it returns, and the session it
+returns to carries the path an auditor follows back.
+
+**A tool set narrows, it does not describe.** What a subagent may do is a property of the
+call that created it: a subset of the parent's tools, the material passed with the task,
+and nothing else. The deployment's identity — name, role, persona — stays the parent's,
+and the record of the work stays in the subagent's own session.
 
 ## Two implementations
 
