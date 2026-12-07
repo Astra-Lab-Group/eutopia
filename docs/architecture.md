@@ -269,10 +269,10 @@ not needs the constraints.
 
 ### Improvement layer
 
-| Component | Responsibility |
-|:--|:--|
-| `eutopia-rsi` | Observation, thresholds, requests, ledger, and the judge executable |
-| `eutopia-norma` | Layered delivery of working principles |
+| Component | Responsibility | Where it lives |
+|:--|:--|:--|
+| `eutopia-rsi` | Observation, thresholds, requests, ledger, and the judge executable | `eutopia-rsi` |
+| `eutopia-norma` | Layered delivery of working principles | the core repository, beside `eutopia-agent-instructions` |
 
 **`eutopia-rsi` ships two executables**: the agent-side component and the judge. They
 share a repository because they share the ledger's data shapes; they do not share an
@@ -480,8 +480,8 @@ its projection and its queries, a storage domain with the spill policy that empt
 
 **The rule is lifecycle, not topic.** Two components in the same layer do not share a
 repository because they are neighbours, and a component with its own program does not
-share one because it is small: `eutopia-norma` ships an executable and retires on its own
-schedule, so it stays separate from `eutopia-rsi` beside it.
+share one because it is small: `eutopia-rsi` ships an executable and retires on its own
+schedule, so the judge stays separate from the agent-side component in the same repository.
 
 ## Component identity
 
