@@ -56,7 +56,7 @@ assembled, who this deployment is, and how this deployment differs from the stan
 | Component | One row in `components` | Yes |
 | Bundle | A reusable group of rows | Yes |
 | Profile | An ordered list of bundles | Yes |
-| **Identity** | `(instance ...)` in this document | **No** |
+| **Ipsitas** | `(instance ...)` in this document | **No** |
 | Patch | `(patch ...)` in this document | **No** |
 
 **A bundle is a set of rows that belong together**: a shared core, an entry surface, a
@@ -80,9 +80,15 @@ distribution's own additions. A bundle is a file, and a profile names the bundle
       (config (personaPrefix "...")))))
 ```
 
-**Identity and patch live in the instance document and nowhere else, because they are
+**Ipsitas and patch live in the instance document and nowhere else, because they are
 facts about this deployment rather than about how components are assembled.** A profile
 named `acp` is used by every deployment that serves ACP; the name `eunomia` belongs to one.
+
+**Why `ipsitas`.** `identity` already means deciding whether two things are the same: a
+session id, a routing key, the check that this is the agent as before. The layer that
+answers *who this deployment is* does not ask that question, so it takes a word that does
+not carry it. `ipsitas` is Latin for the quality of being itself — the thing named rather
+than its sameness with anything else.
 
 **A patch is a targeted change to the assembled rows**: a component's configuration, a row
 enabled or disabled, a row added. It is not a second document A deployment points at; it
@@ -92,7 +98,7 @@ is part of what the deployment is.
 
 | Form | Required | Meaning |
 |:--|:--|:--|
-| `instance` | Yes | The deployment's identity and role |
+| `instance` | Yes | The deployment's ipsitas and role |
 | `components` | Yes, or `profile` | Which components to assemble; at least one |
 | `profile` | Yes, or `components` | The reusable assembly this deployment starts from |
 | `patch` | No | How this deployment differs from its profile |

@@ -23,7 +23,8 @@ Terms that carry a decision. Ordinary programming vocabulary is not listed.
 | ledger | 台账 | the append-only record of adopted and rejected candidates | a log, a changelog, or a metrics store |
 | observation | 观察 | a coarse failure signature: stage, class, subject | a transcript, a stack trace, or a session record |
 | signature | 签名 | the `stage × category × subject` triple that groups failures | a cryptographic signature, or a function signature |
-| role | 角色 | what an instance does: orchestrator, guardian, executor | the identity that authorises it to do so |
+| role | 角色 | what an instance does: orchestrator, guardian, executor | the ipsitas that authorises it to do so |
+| ipsitas | 自身性 | who a deployment is: its name, role and persona, taken together | an identity, meaning a session id or a routing key; also a persona on its own |
 | tier | 层级 | how often an instance meets the user: primary, secondary, relay | the role, or the trust level of its artefacts |
 | policy file | 策略文件 | the file that declares an instance's role and settings | a configuration directory, or a profile |
 | resolver | 解析器 | the component that turns a plugin's `name` into loadable source | a dependency solver |
