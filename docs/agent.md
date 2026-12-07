@@ -93,9 +93,23 @@ assembler reads from it.
 working agreement discovered partway through a task applies to the next request, not
 retroactively to the current one.
 
-**Norma delivers principles in layers rather than as one document.** A layer exists so that a
-principle can be replaced without restating the ones it depends on — the same reason a
-component is a component.
+**`eutopia-norma` is the tool; what it delivers is a body of working principles.** The
+name is the component's, not the content's — a principle is what reaches the context, and
+norma is what puts it there.
+
+**Norma delivers those principles in layers rather than as one document.** A layer exists so
+that a principle can be replaced without restating the ones it depends on — the same reason
+a component is a component.
+
+**Where a principle belongs is a question norma answers by layer, not by topic.** A layer is
+a unit of replacement: change one and the others are untouched. A document that mixes two
+subjects cannot be replaced without deciding what to keep, which is why norma does not
+deliver one.
+
+**A principle is not a step.** How to do something is a skill, and skills follow the
+community's own format rather than norma's. What to hold to while doing it is a principle,
+and that is what norma delivers. The two meet in the context and neither is assembled into
+the prompt by the other.
 
 **Neither component has a say in whether its text survives compaction.** Both are inputs to
 the context; what the context keeps when compacted is decided by [Session](session.md).
