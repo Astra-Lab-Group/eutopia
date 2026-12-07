@@ -225,7 +225,7 @@ which makes compaction, recovery and rewind the same operation.
 | `eutopia-tool-fs` | Reads and writes files |
 | `eutopia-tool-search` | Searches file contents |
 | `eutopia-tool-web` | Fetches and searches the web |
-| `eutopia-skill` | Loads skills and injects them on demand |
+| `eutopia-skill` | Loads skills — the community's own format — and injects them on demand |
 | `eutopia-tool-ask-user` | Asks the user a question mid-task |
 | `eutopia-tool-todo` | Tracks a todo list across a task |
 | `eutopia-tool-subagent` | Offers delegation to a model: start a subordinate agent and read its result |
@@ -272,7 +272,7 @@ not needs the constraints.
 | Component | Responsibility | Where it lives |
 |:--|:--|:--|
 | `eutopia-rsi` | Observation, thresholds, requests, ledger, and the judge executable | `eutopia-rsi` |
-| `eutopia-norma` | Layered delivery of working principles | the core repository, beside `eutopia-agent-instructions` |
+| `eutopia-norma` | Delivers working principles to the context, in layers | the core repository, beside `eutopia-agent-instructions` |
 
 **`eutopia-rsi` ships two executables**: the agent-side component and the judge. They
 share a repository because they share the ledger's data shapes; they do not share an
