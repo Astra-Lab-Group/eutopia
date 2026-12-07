@@ -12,6 +12,14 @@ structure, the three gates, the four objectives. It does not define how the judg
 scores — that is the [Judge contract](judge.md) — and it does not describe an
 implementation.
 
+**The four objectives presuppose a run that has not been placed.** `pass`, `tokens`,
+`latency-ms` and `violations` are measured by executing the candidate against the
+validation set, and every case starts an agent and calls a model. The judge holds
+neither, so the run belongs to a component outside this contract, and the answer it
+returns must still reach the judge without the judge gaining a way to reach it. Where
+that component sits, and whether a change to a skill can be measured at all by a run
+that was designed for code, is settled with the improvement layer rather than here.
+
 ## Observation
 
 One failure is recorded as one observation.

@@ -228,9 +228,16 @@ which makes compaction, recovery and rewind the same operation.
 | `eutopia-skill` | Loads skills and injects them on demand |
 | `eutopia-tool-ask-user` | Asks the user a question mid-task |
 | `eutopia-tool-todo` | Tracks a todo list across a task |
+| `eutopia-tool-subagent` | Offers delegation to a model: start a subordinate agent and read its result |
 
 **A tool orchestrates a capability; it does not implement one.** A terminal tool
 does not reimplement `rg`; it starts `rg`.
+
+**The tool is what the model calls; the component behind it is what runs the child.**
+`eutopia-tool-subagent` declares the call and returns the result; starting, seeding and
+reclaiming a child belong to `eutopia-subagent` in
+[Delegation](https://github.com/Astra-Lab-Group/eutopia-delegation). The split is the same
+one every other tool has: the declaration here, the capability there.
 
 ### Execution layer
 
@@ -378,7 +385,7 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 56 |
+| Components | 57 |
 | Repositories | 14 |
 
 **Every repository, and the components it holds.** A repository exports one package per
@@ -389,7 +396,7 @@ repository is only where its source lives.
 |:--|:--|
 | `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, goal, llm, norma, jobs |
 | `eutopia-cordis` | cordis |
-| `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, skill |
+| `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, skill |
 | `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, credentials, approval |
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, constellation |
