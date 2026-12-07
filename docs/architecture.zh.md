@@ -191,7 +191,7 @@ flowchart TD
 | `eutopia-tool-fs` | 读写文件 |
 | `eutopia-tool-search` | 搜索文件内容 |
 | `eutopia-tool-web` | 抓取与搜索网页 |
-| `eutopia-skill` | 技能的加载与按需注入 |
+| `eutopia-skill` | 装载技能（社区自己的格式）并按需注入 |
 | `eutopia-tool-ask-user` | 在任务进行中向用户提问 |
 | `eutopia-tool-todo` | 在一个任务内追踪待办清单 |
 
@@ -227,7 +227,7 @@ flowchart TD
 | 组件 | 职责 | 所在 |
 |:--|:--|:--|
 | `eutopia-rsi` | 观察、阈值、请求、台账，以及判官可执行文件 | `eutopia-rsi` |
-| `eutopia-norma` | 工作原则的分层交付 | 核心仓库，与 `eutopia-agent-instructions` 并列 |
+| `eutopia-norma` | 把工作原则分层交付给上下文 | 核心仓库，与 `eutopia-agent-instructions` 并列 |
 
 **`eutopia-rsi` 交付两个可执行文件**：智能体侧组件与判官。它们同属一个仓库，因为它们
 共享台账的数据形状；它们不共享地址空间，因为判官必须从提出改动的那个进程不可达。
