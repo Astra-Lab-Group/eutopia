@@ -5,7 +5,7 @@
 #   python3 scripts/verify-pairing.py --write
 /1:  # Architecture
   en: e29086a83562505a
-  zh: be8619a2305ffe35
+  zh: 5816ae2444a69d80
 /2/2:  # Architecture › Scope
   en: 1467b4a49fb76b13
   zh: aec16d9bcc776aa5
@@ -46,10 +46,10 @@
   en: baae62084a83b2a5
   zh: 8b621e9ebfa512fc
 /6/11/11:  # Architecture › Components › Tool layer
-  en: 2bc11ee14a215c6d
+  en: 9e32971b9977351f
   zh: 68f69e0cdbbeb45a
 /6/12/12:  # Architecture › Components › Execution layer
-  en: b1ab8842056dd436
+  en: 64110da2055e716d
   zh: d5b7f1be8ca33197
 /6/13/13:  # Architecture › Components › Improvement layer
   en: 5a549411b1d8959a
@@ -67,14 +67,17 @@
   en: 6cd77957c557e6f1
   zh: c465f1c69789caca
 /6/18/18:  # Architecture › Components › Security
-  en: 2e82dc0388056c48
-  zh: 0bbfcfc9abfd705e
+  en: 0d067806456c2f74
+  zh: e441e46a5580ccce
+/6/18/19/19:  # Architecture › Components › Security › Credentials have three domains, and one component serves each role
+  en: a0a8f7ca26cddb66
+  zh: 0f8ebc9dd3ddce1f
 /7/7:  # Architecture › L4 — Shell
   en: 5ff4be06a2b8c7de
   zh: f4befe83b8b363ab
 /8/8:  # Architecture › Component and repository
-  en: 6f567490154e805f
-  zh: 2859f5d26c541105
+  en: e0e42557b90d000d
+  zh: 1b1217708d9e2c27
 /9/9:  # Architecture › Component identity
   en: 8db4f089767dd34d
   zh: c79216685bf5cafd

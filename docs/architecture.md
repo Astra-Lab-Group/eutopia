@@ -229,6 +229,7 @@ which makes compaction, recovery and rewind the same operation.
 | `eutopia-tool-ask-user` | Asks the user a question mid-task |
 | `eutopia-tool-todo` | Tracks a todo list across a task |
 | `eutopia-tool-subagent` | Offers delegation to a model: start a subordinate agent and read its result |
+| `eutopia-tool-credential` | Finds a credential for a model: an agent asks this rather than searching its memory |
 
 **A tool orchestrates a capability; it does not implement one.** A terminal tool
 does not reimplement `rg`; it starts `rg`.
@@ -247,7 +248,6 @@ one every other tool has: the declaration here, the capability there.
 | `eutopia-sandbox` | Establishes the constraints a process runs under |
 | `eutopia-sandbox-policy` | Resolves what this session, in this workspace, is permitted to reach |
 | `eutopia-permission` | Decides whether one operation is permitted, before it starts |
-| `eutopia-credentials` | Resolves a credential reference to a value |
 | `eutopia-approval` | Asks a human before an operation with consequences |
 | `eutopia-jobs` | Background work: submit, query, cancel, collect |
 
@@ -347,24 +347,72 @@ with the harness.
 
 | Component | Responsibility |
 |:--|:--|
-| `eutopia-access` | Decides which peer may call which method, and by what identity |
-| `eutopia-authorization` | Obtains a credential no configuration can supply, because getting it needs a conversation with a person |
+| `eutopia-access` | Decides whether a peer may reach this instance, and under which account |
+| `eutopia-keyring` | Holds the harness's own credentials, which no other component may read |
 
-**The two directions of one question.** Access governs who may reach this instance; an
-authorization flow governs what identity this instance presents elsewhere. Both are trust
-boundaries and neither is a policy about what an agent may do — that is permission and
-approval, in the execution layer.
+**Two components, two directions.** Access governs who comes in; the keyring holds what
+the harness carries out. Neither is a policy about what an agent may do — that is
+permission and approval, in the execution layer.
 
-**This repository is the one place the design is deliberately open.** A reference
+**`access` is the whole admission system, not a filter in front of one.** A reference
 implementation withholds a method from peers and bolts a plugin in front of it to admit
 callers by locality and a bearer key; that plugin reads the request's claimed origin, and a
 version of it once admitted every remote caller that sent a loopback `Host` header. The
-boundary is a thing to design here, not a thing to patch in front of someone else's gate.
+account store, the login page, the rate limiter and the locality rule belong to one
+component because they are one decision: may this caller in. Patching a rule in front of
+another component's gate makes the gate's own rule unreachable, which is how the header
+came to be trusted.
 
-**What fills it is unsettled**: how a peer is identified, what a method grant contains, how
-a remote client authenticates, and whether the in- and outbound directions share one policy
-or two. The components above name the boundary; their contracts are written when this
-repository is built, which is not in any release before `0.3.0`.
+**Locality comes from the peer address, never from a header.** A caller writes its own
+headers; it does not write the address it connected from.
+
+**What fills `access` is settled in structure and open in rule**: the rule is a value of
+`config`, so a deployment admits by account, by locality, by key, or by any combination,
+without a component being replaced. What is not settled is which rules a deployment wants,
+and that is a configuration question rather than an architectural one.
+
+#### Credentials have three domains, and one component serves each role
+
+A credential store is not one pool. Three roles touch it, and they do not touch the same
+part of it:
+
+| Domain | Who writes | Who reads | Holds |
+|:--|:--|:--|:--|
+| Harness | the harness | the harness, alone | OAuth grants, upstream API keys |
+| Agent | agents | agents and the user | machine entries, agent identities, capability ranges |
+| User | the user | agents, read-only on the standard fields | website and application accounts |
+
+**`keyring` serves the harness domain and nothing else.** Its values are what the harness
+uses to reach a provider — a grant obtained through a conversation with a person, a key a
+deployment supplied — and no component that runs on behalf of a model may read them. The
+seam is deliberately narrow: resolve a reference, describe it without exposing it, write
+it, forget it.
+
+**`tool-credential` serves the agent domain, and works in the user domain.** An agent that
+needs a credential asks this component rather than searching its memory or guessing; the
+component finds it, and reports what it found. It may append to an entry in the user domain
+— a token for an account the user already holds belongs on that account's entry, not on a
+second one — but the standard fields of a user-domain entry are the user's to write.
+
+**The domains are paths, not databases.** A deployment may keep them in one store or in
+three; the component declares which paths it serves, and the store enforces what each path
+allows. What is recommended is separation: a harness credential that is synced to every
+machine that holds the store is a credential every one of those machines can read, so the
+harness domain belongs in a store that does not sync. A deployment that puts all three in
+one store gets a warning at load rather than a refusal, because the choice is the
+deployment's to make.
+
+**A store declares what it can do, and a component declares what it needs.** The two are
+checked against each other when the composition loads: a component that needs to append and
+a store that cannot append fails with both named, rather than failing later at the moment
+of the write. The declaration is per domain, because the same store may be writable in one
+domain and read-only in another.
+
+**What fills the keyring is settled in structure and open in implementation.** Which store
+a deployment uses — a password manager, an encrypted file, an encrypted directory, the
+system keyring — is a value of `config`. A third party writes its own store in its own
+repository and depends on `eutopia-keyring`; that is a distribution, not a component, and
+it adds no row.
 
 ## L4 — Shell
 
@@ -396,14 +444,14 @@ repository is only where its source lives.
 |:--|:--|
 | `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, goal, llm, norma, jobs |
 | `eutopia-cordis` | cordis |
-| `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, skill |
-| `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, credentials, approval |
+| `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, tool-credential, skill |
+| `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, approval |
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
 | `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
-| `eutopia-security` | access, authorization |
+| `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
 | `eutopia-web` | web |
