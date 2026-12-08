@@ -97,6 +97,12 @@ retroactively to the current one.
 name is the component's, not the content's — a principle is what reaches the context, and
 norma is what puts it there.
 
+**Its scope model is the one astra-norma already defines**, so a principle written for one
+harness is a principle the other can deliver: a single root, path-shaped nodes, a rule
+injected when its scope is one of the active scopes or an ancestor of one, and the root
+always active so an empty active set yields everything beneath it. The two differ in how
+active scopes are determined — that is each host's adapter — and in nothing else.
+
 **Norma delivers those principles in layers rather than as one document.** A layer exists so
 that a principle can be replaced without restating the ones it depends on — the same reason
 a component is a component.
