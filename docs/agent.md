@@ -106,10 +106,23 @@ a unit of replacement: change one and the others are untouched. A document that 
 subjects cannot be replaced without deciding what to keep, which is why norma does not
 deliver one.
 
-**A principle is not a step.** How to do something is a skill, and skills follow the
-community's own format rather than norma's. What to hold to while doing it is a principle,
-and that is what norma delivers. The two meet in the context and neither is assembled into
-the prompt by the other.
+**A principle is not a step, and neither is a fact.** Three kinds of text reach an agent,
+and each is read by a different mechanism:
+
+| Kind | Content | When it is needed | Mechanism |
+|:--|:--|:--|:--|
+| A principle | What must be followed | Always, within its scope | Delivered in layers by `eutopia-norma` |
+| A procedure | How to do something | Once the task is known | Loaded on demand as a skill |
+| A fact | What is true | When something prompts a lookup | Retrieved, not resident |
+
+**Putting a fact in the principle layer costs every turn's context and gains no
+retrieval. Putting a principle in the knowledge layer turns it into a suggestion, because
+retrieval is not guaranteed to happen.** The split runs where the reading mechanism
+changes, not where the subject matter changes.
+
+How to do something is a skill, and skills follow the community's own format rather than
+norma's. What to hold to while doing it is a principle, and that is what norma delivers.
+The two meet in the context and neither is assembled into the prompt by the other.
 
 **Neither component has a say in whether its text survives compaction.** Both are inputs to
 the context; what the context keeps when compacted is decided by [Session](session.md).
