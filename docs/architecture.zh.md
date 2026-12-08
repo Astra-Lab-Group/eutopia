@@ -177,7 +177,6 @@ flowchart TD
 | `eutopia-compaction` | 上下文超限时的压缩 |
 | `eutopia-token-meter` | 度量上下文的开销、判断是否必须压缩 |
 | `eutopia-session-query` | 按内容与时间查询多个会话 |
-| `eutopia-goal` | 跨多轮推进的目标，记录在会话里 |
 
 **记录是追加的，状态是投影出来的。** 会话不保存「当前状态」，只保存发生过的事；
 任何一个时刻的状态都由记录投影得到。这样压缩、恢复与回溯是同一个操作。
@@ -207,7 +206,6 @@ flowchart TD
 | `eutopia-permission` | 在一个操作开始之前判定它是否被允许 |
 | `eutopia-credentials` | 把一个凭证引用解析成一个值 |
 | `eutopia-approval` | 在有后果的操作之前询问人 |
-| `eutopia-jobs` | 后台工作：提交、查询、取消、收取结果 |
 
 **权限判定发生在启动之前。** 一个被拒绝的操作不产生进程；它不是「启动之后才发现
 不允许」。
@@ -227,7 +225,6 @@ flowchart TD
 | 组件 | 职责 | 所在 |
 |:--|:--|:--|
 | `eutopia-rsi` | 观察、阈值、请求、台账，以及判官可执行文件 | `eutopia-rsi` |
-| `eutopia-norma` | 把工作原则分层交付给上下文 | 核心仓库，与 `eutopia-agent-instructions` 并列 |
 
 **`eutopia-rsi` 交付两个可执行文件**：智能体侧组件与判官。它们同属一个仓库，因为它们
 共享台账的数据形状；它们不共享地址空间，因为判官必须从提出改动的那个进程不可达。
@@ -371,17 +368,17 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 计数 | 值 |
 |:--|--:|
 | 组件 | 58 |
-| 仓库 | 15 |
+| 仓库 | 16 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
 各自有版本、各自被替换；仓库只是它的源码所在。
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、goal、llm、norma、jobs |
+| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、tool-subagent、tool-credential、skill |
-| `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、approval |
+| `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、approval、jobs |
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
@@ -389,6 +386,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
 | `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |
+| `eutopia-agency` | norma、goal |
 | `eutopia-cli` | cli |
 | `eutopia-ui-server` | ui-server |
 | `eutopia-client` | client |
