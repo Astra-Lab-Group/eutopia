@@ -1,0 +1,271 @@
+;;; The core repository's components, as assertions.
+;;;
+;;; Every assertion below is written from a clause of one of the documents in docs/reference/:
+;;; assembly.md (loader, plugin-manager, hmr, config-editor), agent.md (agent, agent-loop,
+;;; system-prompt, agent-instructions), model.md (llm), session.md (session,
+;;; session-persistence, session-projection, session-query), tools.md (tools).
+;;;
+;;; Where an assertion and a document disagree, the document is right and the assertion is the
+;;; bug. The suite is written before the implementation exists: it states what a passing
+;;; implementation must do, so "not implemented yet" is a visible failure.
+
+(use-modules (srfi srfi-1)
+             (ice-9 format)
+             (ice-9 receive))
+
+(define passed 0)
+(define failed 0)
+(define reported '())
+
+(define (exports? module name)
+  (let ((m (resolve-module module #:ensure #f)))
+    (and m (module-variable m name) #t)))
+
+
+(define (need component module names)
+  "Fail once per component, naming every export it is missing."
+  (let ((missing (filter (lambda (n) (not (exports? module n))) names)))
+    (if (null? missing)
+        #t
+        (begin
+          (unless (memq component reported)
+            (set! reported (cons component reported))
+            (format #t "FAIL ~a is missing ~a~%" component
+                    (string-join (map symbol->string missing) ", "))
+            (set! failed (+ failed 1)))
+          #f))))
+
+;;; The keyword forms the contracts are written in.
+(define-syntax check-that
+  (syntax-rules ()
+    ((_ description expr)
+     (let ((result (catch #t
+                     (lambda () expr)
+                     (lambda (key . args) (cons 'raised (cons key args))))))
+       (if (eq? result #t)
+           (begin (format #t "ok   ~a~%" description) (set! passed (+ passed 1)))
+           (begin (format #t "FAIL ~a~%     got: ~s~%" description result)
+                  (set! failed (+ failed 1))))))))
+(define-syntax path
+  (syntax-rules () ((_ value) (list 'path value))))
+(define-syntax field
+  (syntax-rules () ((_ value) (list 'field value))))
+(define-syntax volatile?
+  (syntax-rules () ((_ value) (list 'volatile? value))))
+(define-syntax id
+  (syntax-rules () ((_ value) (list 'id value))))
+(define-syntax producer
+  (syntax-rules () ((_ value) (list 'producer value))))
+(define-syntax entry
+  (syntax-rules () ((_ rest ...) (list 'entry rest ...))))
+(define-syntax kind
+  (syntax-rules () ((_ value) (list 'kind value))))
+(define-syntax content
+  (syntax-rules () ((_ value) (list 'content value))))
+(define-syntax window
+  (syntax-rules () ((_ value) (list 'window value))))
+(define-syntax task
+  (syntax-rules () ((_ value) (list 'task value))))
+(define-syntax name
+  (syntax-rules () ((_ value) (list 'name value))))
+(define-syntax schema
+  (syntax-rules () ((_ value) (list 'schema value))))
+(define-syntax execute
+  (syntax-rules () ((_ value) (list 'execute value))))
+(define-syntax arguments
+  (syntax-rules () ((_ value) (list 'arguments value))))
+(define-syntax agent
+  (syntax-rules () ((_ rest ...) (list 'agent rest ...))))
+(define-syntax role
+  (syntax-rules () ((_ value) (list 'role value))))
+(define-syntax session
+  (syntax-rules () ((_ value) (list 'session value))))
+
+;;; ===========================================================================
+;;; assembly.md — a document becomes running components
+;;; ===========================================================================
+
+(define (assembly-ready?)
+  (need "eutopia-loader" '(eutopia loader) '(loader-read loader-resolve loader-graph)))
+
+;; assembly.md: "The loader stops at the graph. It does not decide activation order."
+(check-that "the loader yields entries and a graph, and nothing runnable"
+  (if (assembly-ready?)
+      (and (not (exports? '(eutopia loader) 'loader-activate))
+           (not (exports? '(eutopia loader) 'loader-load))
+           (not (exports? '(eutopia loader) 'loader-start)))
+      #f))
+
+;; assembly.md: "The whole graph is checked before any component activates. A missing provider
+;; is a construction failure, not a partial start."
+(check-that "a declared dependency with no provider is a construction failure"
+  (if (assembly-ready?)
+      (let* ((read (module-ref (resolve-module '(eutopia loader)) 'loader-read))
+             (resolve (module-ref (resolve-module '(eutopia loader)) 'loader-resolve))
+             (doc (read (path "/tmp/eutopia-missing-provider.scm")))
+             (outcome (catch #t
+                        (lambda () (resolve doc))
+                        (lambda (key . args) (cons key args)))))
+        ;; Either the document could not be read at all (no such file), which is also a
+        ;; construction failure, or resolution rejected the missing provider.
+        (pair? outcome))
+      #f))
+
+
+;; assembly.md: "A configuration field that the component declares as `volatile` is written
+;; back without a restart; any other configuration field restarts the component's fiber; a
+;; structural change rebuilds the entry. Three levels, not two."
+(check-that "a change is classified into one of three levels"
+  (if (need "eutopia-plugin-manager" '(eutopia plugin-manager) '(change-classify))
+      (let ((classify (module-ref (resolve-module '(eutopia plugin-manager)) 'change-classify)))
+        (and (eq? (classify (field 'config) (volatile? #t)) 'write-back)
+             (eq? (classify (field 'config) (volatile? #f)) 'restart)
+             (eq? (classify (field 'name) (volatile? #f)) 'rebuild)))
+      #f))
+
+
+;;; ===========================================================================
+;;; session.md — the record, and what is derived from it
+;;; ===========================================================================
+
+(define (session-ready?)
+  (need "eutopia-session" '(eutopia session)
+        '(session-open session-append session-entries)))
+
+;; session.md: "An entry is never modified once written. Compaction does not delete entries."
+(check-that "the record has no operation that modifies or removes an entry"
+  (if (session-ready?)
+      (and (not (exports? '(eutopia session) 'session-delete))
+           (not (exports? '(eutopia session) 'session-replace))
+           (not (exports? '(eutopia session) 'session-edit)))
+      #f))
+
+;; session.md: "Each entry carries an identifier, a time, a kind and its content."
+(check-that "an appended entry carries an identifier, a time, a kind and its content"
+  (if (session-ready?)
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (entries (module-ref (resolve-module '(eutopia session)) 'session-entries))
+             (record (open* (id "task-1") (producer 'user)))
+             (e (append* record (entry (kind 'task) (content "do the thing") (producer 'user)))))
+        (and (e (assq-ref e 'id)) (assq-ref e 'time)
+             (eq? (assq-ref e 'kind) 'task) (assq-ref e 'content)
+             (= 1 (length (entries record)))))
+      #f))
+
+;; session.md: "Projection is pure. The same records and the same options yield the same
+;; messages."
+(check-that "projecting the same record twice yields the same messages"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (record (open* (id "t") (producer 'user)))
+             (_ (append* record (entry (kind 'task) (content "x") (producer 'user))))
+             (a (project record (window 200000) (task "t")))
+             (b (project record (window 200000) (task "t"))))
+        (equal? a b))
+      #f))
+
+
+;;; ===========================================================================
+;;; tools.md — what the agent may call
+;;; ===========================================================================
+
+(define (tools-ready?)
+  (need "eutopia-tools" '(eutopia tools) '(tools-register tools-visible tools-call)))
+
+;; tools.md: "The visible set and the callable set are the same set."
+(check-that "a tool that is not visible cannot be called"
+  (if (tools-ready?)
+      (let* ((call (module-ref (resolve-module '(eutopia tools)) 'tools-call))
+             (outcome (catch #t
+                        (lambda () (call (name 'not-registered) (arguments '())))
+                        (lambda (key . args) (cons key args)))))
+        ;; Refused rather than run: either an error or an explicit denial.
+        (pair? outcome))
+      #f))
+
+;; tools.md: "Registering a name twice is an error rather than a replacement."
+(check-that "registering the same tool name twice is an error"
+  (if (tools-ready?)
+      (let* ((reg (module-ref (resolve-module '(eutopia tools)) 'tools-register))
+             (outcome (catch #t
+                        (lambda ()
+                          (reg (name 'twice) (schema '()) (execute (lambda (call) call)))
+                          (reg (name 'twice) (schema '()) (execute (lambda (call) call))))
+                        (lambda (key . args) (cons key args)))))
+        (pair? outcome))
+      #f))
+
+;; tools.md: "A refusal and a failure are different results."
+(check-that "a refusal is distinguishable from a tool that ran and failed"
+  (if (need "eutopia-tools" '(eutopia tools) '(tools-call denied? failed?))
+      (let* ((call (module-ref (resolve-module '(eutopia tools)) 'tools-call))
+             (denied? (module-ref (resolve-module '(eutopia tools)) 'denied?))
+             (failed? (module-ref (resolve-module '(eutopia tools)) 'failed?))
+             (r (call (name 'absent) (arguments '()))))
+        (and (denied? r) (not (failed? r))))
+      #f))
+
+
+;;; ===========================================================================
+;;; agent.md — the registry, the loop, and the text contributors
+;;; ===========================================================================
+
+;; agent.md: "The registry does not drive." and "A creation is a transaction."
+(check-that "the agent registry has no operation that drives, and creation is a transaction"
+  (if (need "eutopia-agent" '(eutopia agent) '(agent-register agent-create agent-lookup))
+      (and (not (exports? '(eutopia agent) 'agent-run))
+           (not (exports? '(eutopia agent) 'agent-loop))
+           (exports? '(eutopia agent-loop) 'agent-loop-start))
+      #f))
+
+;; agent.md: "An instance may hold several agents."
+(check-that "the registry holds several agents, not one"
+  (if (need "eutopia-agent" '(eutopia agent) '(agent-register agent-list))
+      (let* ((reg (module-ref (resolve-module '(eutopia agent)) 'agent-register))
+             (list* (module-ref (resolve-module '(eutopia agent)) 'agent-list)))
+        (reg (agent (id 'a) (session 's1) (role 'executor)))
+        (reg (agent (id 'b) (session 's2) (role 'orchestrator)))
+        (>= (length (list*)) 2))
+      #f))
+
+
+;; agent.md: "Contributing text is not assembling a prompt. Neither component builds the
+;; prompt... They add to the context; the assembler reads from it."
+(check-that "the text contributors do not assemble a prompt"
+  (if (need "eutopia-agent-instructions" '(eutopia agent-instructions)
+           '(agent-instructions-load agent-instructions-contribute))
+      (and (not (exports? '(eutopia agent-instructions) 'assemble-prompt))
+           (not (exports? '(eutopia agent-instructions) 'build-prompt))
+           (if (exports? '(eutopia system-prompt) 'system-prompt-assemble) #t #f))
+      #f))
+
+;;; ===========================================================================
+;;; model.md — the provider-neutral call
+;;; ===========================================================================
+
+;; model.md: "The model layer does not know tools exist. It returns a `tool-call-block`;
+;; interpreting it belongs to `agent-loop`."
+(check-that "the model layer returns a tool call as a value and does not dispatch it"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call tool-call-block))
+      (and (not (exports? '(eutopia llm) 'llm-execute-tool))
+           (not (exports? '(eutopia llm) 'llm-dispatch)))
+      #f))
+
+;; model.md: "An error is one of a closed set — refused, rate-limited, context-too-long,
+;; transport failure — never a provider's prose passed through."
+(check-that "a call reports one of a closed set of failures"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call failure-kind))
+      (let ((kind (module-ref (resolve-module '(eutopia llm)) 'failure-kind)))
+        (equal? (sort (map kind '(refused rate-limited context-too-long transport))
+                      (lambda (a b) (string<? (symbol->string a) (symbol->string b))))
+                (sort '(refused rate-limited context-too-long transport)
+                      (lambda (a b) (string<? (symbol->string a) (symbol->string b))))))
+      #f))
+
+;;; ===========================================================================
+
+(format #t "~%passed: ~a  failed: ~a~%" passed failed)
+(exit (if (zero? failed) 0 1))

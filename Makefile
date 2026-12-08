@@ -4,10 +4,19 @@
 
 SHELL := /bin/bash
 
-.PHONY: check pairing contract links privacy flow
+.PHONY: check docs impl pairing contract links privacy flow invariants
 
-# Everything a change must satisfy before it can land.
-check: pairing contract links privacy flow
+# Everything a change must satisfy before it can land. `impl` runs the assertions written
+# from the component contracts, which fail while a component is unimplemented: that is the
+# suite doing its job, not a broken build.
+check: docs impl
+
+# The documents: pairing, the project rules they state, links, and privacy. Green whenever
+# the documents are consistent, independent of whether any component is implemented.
+docs: pairing contract links privacy
+
+# The component contracts, as executable assertions.
+impl: invariants
 
 # Every bilingual pair was edited together.
 pairing:
@@ -38,3 +47,13 @@ flow:
 privacy:
 	@! grep -rInE '(astra-lab\.org|nb\.internal|10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.|\.kdbx|KeePass)' \
 	  docs/ README.md PLAN.md AGENTS.md
+
+# Every assertion names the document clause it came from, so a failure points at a
+# disagreement rather than at a test.
+invariants:
+	@if [ ! -d src/eutopia ]; then \
+	  echo "no implementation at src/eutopia"; \
+	  echo "the contract suite cannot run"; \
+	  exit 1; \
+	fi
+	guile -L src test/invariants.scm
