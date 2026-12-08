@@ -118,7 +118,8 @@
 `eutopia-agent-loop`、`eutopia-system-prompt`、`eutopia-llm`、`eutopia-session`、
 `eutopia-session-persistence`、`eutopia-session-projection`、`eutopia-compaction`、
 `eutopia-token-meter`、`eutopia-tools`、`eutopia-tool-terminal`、`eutopia-subprocess`、
-`eutopia-sandbox`、`eutopia-permission`、`eutopia-credentials`、`eutopia-cli`。
+`eutopia-sandbox`、`eutopia-permission`、`eutopia-keyring`、
+`eutopia-tool-credential`、`eutopia-cli`。
 
 **本版本内的建造顺序。** 版本选定集合，依赖关系给集合排序。四个批次，每一批在前一批
 存在之后即可建造：
@@ -126,7 +127,7 @@
 | 批次 | 组件 | 数量 |
 |:--|:--|--:|
 | 1 | `eutopia-cordis` | 1 |
-| 2 | agent、credentials、llm、loader、permission、session、subprocess、tools | 8 |
+| 2 | agent、keyring、llm、loader、permission、session、subprocess、tool-credential、tools | 9 |
 | 3 | agent-loop、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter | 7 |
 | 4 | cli、compaction、tool-terminal | 3 |
 
