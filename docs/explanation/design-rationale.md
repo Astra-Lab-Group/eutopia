@@ -14,7 +14,7 @@ makes.
 
 It does not cover thresholds, numeric calibration, scoring formulas or the
 verification protocol — those are finer-grained, and belong to the
-[RSI contract](rsi.md).
+[RSI contract](../reference/rsi.md).
 
 ## The position
 

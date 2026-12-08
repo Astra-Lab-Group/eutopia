@@ -11,7 +11,7 @@ This document fixes the component-and-boundary level: which components exist,
 their responsibilities, the direction of dependency between them, and the rules
 that govern crossing a boundary. It states no component's internal contract —
 those live in the components' own repositories — and it does not state which
-components each release contains; that is in [Plan](../PLAN.md).
+components each release contains; that is in [Plan](../../PLAN.md).
 
 ## What Eutopia is
 
@@ -277,7 +277,7 @@ not needs the constraints.
 **`eutopia-rsi` ships two executables**: the agent-side component and the judge. They
 share a repository because they share the ledger's data shapes; they do not share an
 address space, because the judge must be unreachable from the process that proposes a
-change. [Judge](judge.md) states the boundary.
+change. [Judge](../reference/judge.md) states the boundary.
 
 **The improvement layer modifies no component.** It produces a candidate and its
 evidence and hands them to the judge; the change reaches the running system by a commit

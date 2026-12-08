@@ -4,13 +4,13 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Eutopia
-  en: dfedcc6842025ebb
+  en: c6a8cc55074c6482
   zh: 0d4c26ab14c40651
 /2/2:  # Eutopia › What this project claims
-  en: f25aff41e099c987
+  en: b44cf957e57ee8a3
   zh: 2ea2066c5bc42b45
 /3/3:  # Eutopia › Documentation
-  en: 1d6de240238a1c73
+  en: d81bd655518641a6
   zh: 79a5d0f7ebee73b5
 /4/4:  # Eutopia › Working on it
   en: cea4115fc51578dc

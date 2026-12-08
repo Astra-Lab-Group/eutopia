@@ -211,10 +211,10 @@ the replacement relation between rows sharing an `id`.
 
 A development override does not create a second acquisition path. `(commit ...)` is
 another input to the same resolver, not an entry beside it. See
-[Distribution](distribution.md).
+[Distribution](../explanation/distribution.md).
 
 ## What this document does not decide
 
 - The shape of any component's `config`: in that component's own documentation.
-- How the resolver turns `name` and `version` into source: in [Distribution](distribution.md).
+- How the resolver turns `name` and `version` into source: in [Distribution](../explanation/distribution.md).
 - Threshold values and judgement formulas: in the [RSI contract](rsi.md).

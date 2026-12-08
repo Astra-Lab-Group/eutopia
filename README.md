@@ -17,12 +17,12 @@ it.
 
 **Scope: POSIX hosts.** Windows and macOS are not in the current delivery
 scope; the reasons and the conditions that would reopen the question are
-recorded in [Design rationale](docs/design-rationale.md).
+recorded in [Design rationale](docs/explanation/design-rationale.md).
 
 ## What this project claims
 
 Three claims, each with a condition under which it is wrong. They are stated in
-full — and only there — in [Design rationale](docs/design-rationale.md):
+full — and only there — in [Design rationale](docs/explanation/design-rationale.md):
 
 1. The judge is unreachable at the process boundary, not by convention: it does
    not exist in the proposer's address space, filesystem or credentials.
@@ -37,22 +37,22 @@ Claim 1 is the load-bearing one. If it fails, the project has no argument.
 
 | Document | Type | Answers |
 |:--|:--|:--|
-| [Architecture](docs/architecture.md) | reference | what the system is, and what may cross each boundary |
-| [Instance](docs/instance.md) | reference | what an instance document declares and what loading does |
-| [Isolation](docs/isolation.md) | reference | how the processes the harness starts are constrained |
-| [Protocol](docs/protocol.md) | reference | the outward interface: transport, sessions, capabilities |
-| [Session](docs/session.md) | reference | how a task is recorded, projected and compacted |
-| [Tools](docs/tools.md) | reference | how a capability is declared, called and returned |
-| [RSI](docs/rsi.md) | reference | observation, thresholds, requests and the ledger |
-| [Judge](docs/judge.md) | reference | the judging process, its interface and its boundary |
-| [Delegation](docs/delegation.md) | reference | subagents, teams and long-running goals |
-| [Interface](docs/interface.md) | reference | the web and desktop clients and their boundary |
-| [Distribution](docs/distribution.md) | reference | how a module is obtained, and why there is exactly one way |
-| [Installing](docs/installing.md) | how-to | obtain a running instance and verify it |
-| [Developing](docs/developing.md) | how-to | build, test and pin a module while iterating |
-| [Design rationale](docs/design-rationale.md) | explanation | why it is built this way, and what would falsify it |
-| [Naming](docs/naming.md) | explanation | why *Eutopia*, and what the name obliges |
-| [Terminology](docs/terminology.md) | appendix | the vocabulary, in three languages |
+| [Architecture](docs/explanation/architecture.md) | reference | what the system is, and what may cross each boundary |
+| [Instance](docs/reference/instance.md) | reference | what an instance document declares and what loading does |
+| [Isolation](docs/reference/isolation.md) | reference | how the processes the harness starts are constrained |
+| [Protocol](docs/reference/protocol.md) | reference | the outward interface: transport, sessions, capabilities |
+| [Session](docs/reference/session.md) | reference | how a task is recorded, projected and compacted |
+| [Tools](docs/reference/tools.md) | reference | how a capability is declared, called and returned |
+| [RSI](docs/reference/rsi.md) | reference | observation, thresholds, requests and the ledger |
+| [Judge](docs/reference/judge.md) | reference | the judging process, its interface and its boundary |
+| [Delegation](docs/reference/delegation.md) | reference | subagents, teams and long-running goals |
+| [Interface](docs/reference/interface.md) | reference | the web and desktop clients and their boundary |
+| [Distribution](docs/explanation/distribution.md) | reference | how a module is obtained, and why there is exactly one way |
+| [Installing](docs/howto/installing.md) | how-to | obtain a running instance and verify it |
+| [Developing](docs/howto/developing.md) | how-to | build, test and pin a module while iterating |
+| [Design rationale](docs/explanation/design-rationale.md) | explanation | why it is built this way, and what would falsify it |
+| [Naming](docs/explanation/naming.md) | explanation | why *Eutopia*, and what the name obliges |
+| [Terminology](docs/appendix/terminology.md) | appendix | the vocabulary, in three languages |
 
 ## Working on it
 

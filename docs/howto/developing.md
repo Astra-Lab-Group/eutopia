@@ -4,7 +4,7 @@ English | [中文](developing.zh.md)
 
 Build, test and pin a module while iterating on it. This is a how-to: it
 assumes a checkout and a Guix installation, and it does not explain why the
-constraints exist — [Distribution](distribution.md) does that.
+constraints exist — [Distribution](../explanation/distribution.md) does that.
 
 ## Scope
 
@@ -56,7 +56,7 @@ guix build --with-commit=eutopia-kernel=<sha> -f guix.scm
 ```
 
 The channel is untouched. This is the only sanctioned way to run a local or
-alternative source; see the rule it protects in [Distribution](distribution.md).
+alternative source; see the rule it protects in [Distribution](../explanation/distribution.md).
 
 ## Common failures
 

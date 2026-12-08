@@ -195,10 +195,10 @@ sequenceDiagram
 | 两份实例只差阈值 | 相同的 `components`，不同的 `policy` |
 
 **开发期的覆盖不产生第二个获取方式。** `(commit ...)` 是同一个解析器的另一种输入，
-不是绕过解析器的入口。见[分发](distribution.zh.md)。
+不是绕过解析器的入口。见[分发](../explanation/distribution.zh.md)。
 
 ## 本文不决定什么
 
 - 每个组件的 `config` 形状：在组件自己的文档。
-- 解析器如何把 `name` 与 `version` 变成源码：在[分发](distribution.zh.md)。
+- 解析器如何把 `name` 与 `version` 变成源码：在[分发](../explanation/distribution.zh.md)。
 - 阈值的数值与判定公式：在 [RSI 契约](rsi.zh.md)。

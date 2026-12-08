@@ -69,7 +69,7 @@ that derives one from the other.
 **Repositories do not line up with layers, and are not meant to.** A repository holds the
 components that are developed against one another — the harness core, the tools, the
 security boundary, the protocol surfaces, the extensions — and a single repository may
-supply components in more than one layer. Fourteen repositories in total; the mapping is in [Architecture](docs/architecture.md).
+supply components in more than one layer. Fourteen repositories in total; the mapping is in [Architecture](docs/explanation/architecture.md).
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
