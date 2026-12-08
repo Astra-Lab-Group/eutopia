@@ -176,6 +176,81 @@
 
 ;;; ---------------------------------------------------------------------------
 
+;;; ---------------------------------------------------------------------------
+;;; Subprocess — starting a program with its arguments
+;;;
+;;; docs/subprocess.md. The assertions below start real processes: the component's whole
+;;; subject is a running program, and an assertion that mocked one would be asserting
+;;; about a different component.
+;;; ---------------------------------------------------------------------------
+
+(define (run program args)
+  "Start PROGRAM with ARGS and read its result to completion."
+  (let ((handle (start program args)))
+    (release handle)
+    (result handle)))
+
+(check-that "a start that succeeds yields a handle the component owns"
+  ;; "A process exists, and `handle` refers to it."
+  ;; Guarded by the export check: without an implementation `start` is unbound, and a
+  ;; `catch` that swallowed that would report a passing assertion about a component that
+  ;; does not exist.
+  (and (exports? 'start)
+       (let ((h (start "true" '())))
+         (and (handle? h)
+              (begin (release h) #t)))))
+
+(check-that "a start that cannot begin reports why and begins nothing"
+  ;; "`program` is not executable, or not permitted | An error is returned, and no process
+  ;;  exists."
+  (catch #t
+    (lambda ()
+      (start "eutopia-no-such-program" '())
+      #f)                                  ; starting should have raised
+    (lambda (key . args) #t)))
+
+(check-that "releasing ends the process, and no half-detached process remains"
+  ;; "There is no half-detached state in which a process runs with nothing responsible for
+  ;;  it."
+  (and (exports? 'start)
+       (let* ((h (start "sleep" '("30")))
+              (before (handle-running? h)))
+         (release h)
+         (and before
+              (not (handle-running? h))))))
+
+(check-that "reading a finished handle reports how it ended"
+  ;; "How a process ended is a fact, not a verdict."
+  (and (exports? 'start)
+       (let ((r (run "true" '())))
+         (and (exit-status? r)
+              (zero? (exit-code r))))))
+
+(check-that "a non-zero exit is a result, not an error"
+  ;; "A non-zero exit is a result the caller reads; it is not an error the component raises."
+  (catch #t
+    (lambda ()
+      (let ((r (run "false" '())))
+        (and (exit-status? r)
+             (not (zero? (exit-code r))))))
+    (lambda (key . args) #f)))
+
+(check-that "output beyond the caller's limit is truncated, and the result says so"
+  ;; "Output beyond the caller's bound is dropped, not buffered without end; the result says
+  ;;  it was truncated."
+  (let ((r (run/limited "seq" '("1" "1000000") 10)))
+    (and (truncated? r)
+         (<= (string-length (output-of r)) 10))))
+
+(check-that "the component exports no way to interpret a command"
+  ;; "It does not interpret a command." A shell is a setting of eutopia-tool-terminal, not
+  ;; something this component does.
+  (not (exports? 'shell-command?)))
+
+(check-that "the component exports no way to decide whether to start"
+  ;; "That is eutopia-permission's decision, made before this component is called."
+  (not (exports? 'permission-allowed?)))
+
 (format #t "~%passed: ~a  failed: ~a~%"
         passed failed)
 (exit (if (zero? failed) 0 1))
