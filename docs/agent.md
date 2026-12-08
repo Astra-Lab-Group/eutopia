@@ -100,8 +100,31 @@ norma is what puts it there.
 **Its scope model is the one astra-norma already defines**, so a principle written for one
 harness is a principle the other can deliver: a single root, path-shaped nodes, a rule
 injected when its scope is one of the active scopes or an ancestor of one, and the root
-always active so an empty active set yields everything beneath it. The two differ in how
-active scopes are determined — that is each host's adapter — and in nothing else.
+always active so an empty active set yields everything beneath it.
+
+**Active scopes come from a declaration, not from observation.** Whether an agent is
+working on one repository or on a bare question cannot be derived from the working
+directory — the process directory survives across tasks and is often unrelated to the
+current one — nor from the files it read or wrote, nor from the shape of its tool calls.
+Each signal was measured against real session records and each fails. The one place that
+knowledge exists is the model's own understanding of what it is doing, so the protocol
+asks it to state that understanding in a form the assembler can read:
+
+```text
+[norma-scope: all/dev/lang/rust]
+[norma-scope: all/dev/lang/rust, all/dev/git]
+```
+
+**Norma never guesses.** It reads a declaration, validates it against the vocabulary, and
+records it. Where no declaration is known, the vocabulary tree is injected instead — small
+by construction, a scope path per line — and it disappears from injection once a
+declaration exists.
+
+**A declaration is accepted whole or refused whole.** A partial acceptance looks like
+success to the model, and the rules it silently lost are the ones nobody notices missing.
+A later declaration replaces the earlier one rather than merging with it: the model
+restating its scopes is usually correcting itself, and a merge would leave the old value
+behind with no way to remove it.
 
 **Norma delivers those principles in layers rather than as one document.** A layer exists so
 that a principle can be replaced without restating the ones it depends on — the same reason
