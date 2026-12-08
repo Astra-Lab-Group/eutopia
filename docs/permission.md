@@ -5,10 +5,11 @@ refused operation produces nothing at all.
 
 ## Scope
 
-This document fixes the permission component: what a decision covers, when it is made, and
-what a refusal means. It does not fix the policy that decides — the policy is a value the
-composition carries — and it does not fix how a human is asked, which is
-`eutopia-approval`'s. It does not cover sandboxing, which is [Isolation](isolation.md)'s.
+This document fixes the permission component: the shape of a decision, the shape of the
+policy it is made against, and the conditions under which each is reached. It does not fix
+the policy's content — that is a value the composition carries — nor how a human is asked,
+which is `eutopia-approval`'s. It does not cover what a started process may reach, which is
+`sandbox`'s, and it does not cover who may reach this instance, which is `access`'s.
 
 ## The decision happens before the start
 
@@ -19,25 +20,59 @@ process, no file, no network connection.
 inherited an environment, opened descriptors, and perhaps written something. Deciding
 first means none of that happens.
 
-## What a decision covers
+## What a decision is made of
 
-A decision is about one operation: the thing the caller asked to do, with the arguments it
-supplied.
+```scheme
+(permission operation policy) → decision
+```
 
-**The decision is made against the policy the composition carries.** Which operations are
-permitted, and under what conditions, is a value of configuration — not a rule this
-component invents, and not a rule it can be talked out of.
+| Part | Meaning |
+|:--|:--|
+| `operation` | What the caller asked to do, with the arguments it supplied |
+| `policy` | The rules that decide, carried by the composition |
+| `decision` | Whether the operation may start, and on what basis |
 
-**The decision is recorded.** A refusal says which operation was refused and on what
-basis, so a caller learns what the policy object to rather than only that it did.
+**An operation is a value, not a side effect.** It describes the action — the tool, the
+arguments, the session it belongs to — without performing any part of it. Two operations
+are equal when they describe the same action, so a decision can be recorded against the
+operation rather than against an attempt.
 
-## What a refusal is not
+**The policy is a value of configuration.** Which operations are permitted, and under what
+conditions, is carried by the composition; this component reads it and applies it. It does
+not invent a rule, and it cannot be talked out of one.
 
-A refusal is not an error in the operation. The operation never began.
+## The decision
 
-**A refusal is not a permission the caller may retry its way around.** The same operation
-under the same policy refuses again; there is no sequence of attempts that persuades the
-component.
+```scheme
+decision = (permitted basis) | (refused basis)
+```
+
+| Field | Meaning |
+|:--|:--|
+| `permitted` | The operation may start |
+| `refused` | The operation may not start, and nothing has begun |
+| `basis` | The rule that decided, named so a caller learns what the policy objects to |
+
+**A refusal names its basis.** A caller that is told only "no" learns nothing about how to
+come back with something the policy accepts; a caller told which rule refused learns what
+the policy is.
+
+**The decision is recorded, not inferred.** The same operation under the same policy
+decides the same way; a refusal is not a prompt for a retry, and no sequence of attempts
+persuades the component.
+
+## Preconditions and postconditions
+
+| Precondition | Postcondition |
+|:--|:--|
+| `operation` describes an action that has not begun | The decision is returned, and nothing about the operation has happened |
+| `policy` is the composition's current policy | The decision is made against that policy and no other |
+| The operation is permitted by `policy` | The decision is `(permitted, basis)`, and the caller may proceed |
+| The operation is not permitted by `policy` | The decision is `(refused, basis)`, and no process, file or connection exists |
+| The caller proceeds after a refusal | The same operation under the same policy refuses again |
+
+**Nothing about the operation happens as a side effect of deciding.** Reading the policy,
+matching the operation against it and constructing the decision leave the world as it was.
 
 ## What this component does not do
 
@@ -45,7 +80,10 @@ It does not decide what a human is asked. Whether an approval is needed, and of 
 `eutopia-approval`'s question; this component answers whether the operation may start.
 
 It does not constrain a process that has started. Once an operation is permitted and a
-process exists, what it may reach is the sandbox's — see [Isolation](isolation.md).
+process exists, what it may reach is `sandbox`'s.
+
+It does not decide who may reach this instance. That is `access`'s question, asked before
+any operation of this kind exists.
 
 It does not decide what a model may propose. The model's freedom to ask is the agent
 layer's; this component's freedom to refuse is its own.
