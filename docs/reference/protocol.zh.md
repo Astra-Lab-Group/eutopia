@@ -9,6 +9,35 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 本文固定到「对外接口面」这一层：传输、消息类别、会话生命周期、能力协商。它不规定
 内部如何实现这些消息；也不涉及客户端如何呈现。
 
+认证与授权是部署关切，不是协议。
+网关如何把 stdio 桥接到网络，属于网关组件。
+
+## 接口
+
+```scheme
+;; eutopia-protocol-host —— 映射，以及六个操作
+(protocol-session (protocol 'acp) (external "…"))      ;; => 内部 session-id | #f
+(protocol-ensure-session (protocol 'acp) (external "…") (options ...))
+;; => (session id) | (created id)
+(protocol-prompt (session id) (content ...))
+(protocol-cancel (session id))
+(protocol-close (session id))
+(protocol-list (protocol 'acp))
+(protocol-delete (session id))
+
+;; 线上的一条消息：方法、id，以及一个带类型的载荷
+(protocol-message (method "session/prompt") (id "7") (params ...))
+```
+
+**宿主对线格式没有意见。** 它把 `(协议, 外部 id)` 映射到一个内部会话，并在这个映射上提供
+六个操作。适配器把它自己的协议翻译成这些操作，仅此而已。
+
+**两个协议面，一份映射。** ACP 与 A2A 都触及同一个宿主，所以加第三个协议的成本是一个适配器，
+而不是第二条驱动会话的路。
+
+**映射比一个连接活得久。** 一个会话在它的客户端断开后仍然存在；这才让客户端可以续接而不是
+重启。
+
 ## 传输
 
 **stdio 上的 JSON-RPC 2.0。** 一条消息一行 JSON，UTF-8，以换行结束。
@@ -113,9 +142,3 @@ sequenceDiagram
 
 协议不带版本号。兼容性由方法集合保证：新增方法不破坏旧客户端；**已有方法的语义
 改变则是一次不兼容变更**，需要一个新的方法名，而不是修改原方法的含义。
-
-## 本文不决定什么
-
-- 消息的具体 JSON 形状：随第一个实现确定，确定后写入本节的附表。
-- 认证与授权：属于部署层，不在协议内。
-- 网关如何桥接 stdio 到网络：属于网关组件。

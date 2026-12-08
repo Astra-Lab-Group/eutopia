@@ -11,6 +11,32 @@ This document fixes the interface's position and contract: where it sits, what i
 to communicate, and which capabilities belong to it. It does not describe how an
 interface is implemented, and it does not cover visual design.
 
+The interface's visual design is in the interface project's own documentation.
+What the desktop shell is built with is not fixed here; this document fixes only what it must not do.
+
+## The interface
+
+```scheme
+;; eutopia-ui-server — the protocol messages the interface consumes
+(ui-sessions)                              ;; => ((id title state) ...)
+(ui-attach (session id) (on-event (lambda (event) ...)))   ;; => subscription
+(ui-prompt (session id) (text "…"))
+(ui-answer (question id) (selection ...))
+
+;; an event is one of: message, tool-call, result, question, done
+;; the interface renders what arrives; it infers nothing about what has not arrived
+```
+
+**The interface speaks protocol, in both directions.** It reads the same messages a command-line
+client reads and sends the same ones; that is what keeps it a client rather than a second
+harness.
+
+**Nothing is inferred outside the stream.** An indicator that says "thinking" when no event says
+so is the interface inventing a state, and a user reading it is reading something false.
+
+**A capability gap is a protocol gap.** If the interface needs something the protocol does not
+carry, the answer is to add a method — not to read the harness's state directly.
+
 ## An interface is a client
 
 **An interface is not inside the harness process.** It is a separate process that
@@ -96,9 +122,3 @@ A shell does three things:
 **A shell holds no business logic.** It does not parse the protocol, hold a session, or
 know what a tool call is. Replacing the shell — a different WebView, a different language,
 a plain launcher — does not affect the interface code.
-
-## What this document does not decide
-
-- The interface's visual design: in the interface project's own documentation.
-- How the server holds several sessions: settled with the first implementation.
-- What the desktop shell is built with: this document fixes only what it must not do.

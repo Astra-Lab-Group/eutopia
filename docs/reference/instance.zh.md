@@ -9,6 +9,10 @@
 本文固定到「实例文档的语法与语义」这一层。它不规定组件内部的配置形状——那是各组
 件自己的事；也不规定装载器的实现。
 
+任何组件的 `config` 形状在它自己的文档中。
+解析器如何把 `name` 与 `version` 变成源码，在[分发](../explanation/distribution.zh.md)中。
+阈值与判定公式在[RSI 契约](rsi.zh.md)中。
+
 ## 实例文档是什么
 
 一份实例文档是一段 Scheme 程序，描述一个运行中的 harness 实例：它的角色、它装配
@@ -196,9 +200,3 @@ sequenceDiagram
 
 **开发期的覆盖不产生第二个获取方式。** `(commit ...)` 是同一个解析器的另一种输入，
 不是绕过解析器的入口。见[分发](../explanation/distribution.zh.md)。
-
-## 本文不决定什么
-
-- 每个组件的 `config` 形状：在组件自己的文档。
-- 解析器如何把 `name` 与 `version` 变成源码：在[分发](../explanation/distribution.zh.md)。
-- 阈值的数值与判定公式：在 [RSI 契约](rsi.zh.md)。

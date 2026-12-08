@@ -12,6 +12,34 @@
 本文固定模型层的接口：一次调用接收什么、返回什么、流式如何表达，以及这一层刻意不理解
 什么。它不描述任何提供者的线格式，也不定义工具调用如何被执行。
 
+## 接口
+
+```scheme
+;; eutopia-llm —— 提供者中立的调用
+(llm-call (messages messages)
+          (tools tool-schemas)
+          (window 200000)
+          (on-event (lambda (event) ...)))
+;; => (result message) | (error 原因)
+
+;; 一条消息是内容块，而块集合是可扩展的
+(llm-message (role 'assistant)
+             (content (list (text-block "…")
+                            (tool-call-block (id "c1") (name "terminal") (arguments ...)))))
+
+;; 一个流事件是其中之一：文本、工具调用、用量、结束
+(llm-usage (prompt 1200) (completion 340))
+```
+
+**模型层不知道工具存在。** 它返回一个 `tool-call-block`；解释它是 `agent-loop` 的事。块是
+循环读取的值，不是这一层调用的函数。
+
+**一次调用给出一个事件流和一条最终消息。** 忽略流的调用者仍拿到消息；边到边渲染 token 的
+调用者用事件。
+
+**错误是封闭集合中的一种** —— 被拒、限流、上下文过长、传输失败 —— 绝不是把提供者的散文
+透传出去。
+
 ## 一套词汇
 
 **一段对话是一组消息，一条消息是一组内容块。** 词汇的全部就是这些，每一个提供者都被适配

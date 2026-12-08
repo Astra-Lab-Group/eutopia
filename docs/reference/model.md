@@ -15,6 +15,34 @@ This document fixes the model layer's interface: what a call takes, what it retu
 streaming is expressed, and what the layer deliberately does not understand. It does not
 describe any provider's wire format, and it does not define how a tool call is executed.
 
+## The interface
+
+```scheme
+;; eutopia-llm — the provider-neutral call
+(llm-call (messages messages)
+          (tools tool-schemas)
+          (window 200000)
+          (on-event (lambda (event) ...)))
+;; => (result message) | (error reason)
+
+;; a message is content blocks, and a block set is extensible
+(llm-message (role 'assistant)
+             (content (list (text-block "…")
+                            (tool-call-block (id "c1") (name "terminal") (arguments ...)))))
+
+;; a stream event is one of: text, tool-call, usage, done
+(llm-usage (prompt 1200) (completion 340))
+```
+
+**The model layer does not know tools exist.** It returns a `tool-call-block`; interpreting it
+belongs to `agent-loop`. The block is a value the loop reads, not a function this layer calls.
+
+**A call yields a stream of events and one final message.** A caller that ignores the stream
+still gets the message; a caller that renders tokens as they arrive uses the events.
+
+**An error is one of a closed set** — refused, rate-limited, context-too-long, transport
+failure — never a provider's prose passed through.
+
 ## One vocabulary
 
 **A conversation is a sequence of messages, and a message is a sequence of content blocks.**

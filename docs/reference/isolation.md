@@ -12,6 +12,35 @@ classes of constraint exist, and what happens when one is violated. It does not 
 a policy's syntax — that is a component's configuration — and it does not cover the
 judge process's isolation, which is in the [Judge contract](judge.md).
 
+The full policy syntax belongs to the component that needs it.
+The sandbox's concrete command belongs to the execution-layer component.
+The judge process's isolation is in the [Judge contract](judge.md).
+
+## The interface
+
+```scheme
+;; the constraints are declared, resolved once, and enforced by the host
+(isolation-policy (session session-id) (workspace "/workspace/project"))
+;; => (filesystem (root …) (read-only …) (writable …))
+;;    (network none)
+;;    (process isolated)
+;;    (resources ((memory . "2GiB")))
+
+;; enforcement is the execution layer's, and its shape is there:
+;;   eutopia-sandbox establishes, eutopia-permission decides
+```
+
+**Isolation is not a language feature.** No predicate in Scheme is a boundary: a value checked
+by a function is still in the same address space as the code that checked it. Every constraint
+here is established by the operating system before a process's first instruction.
+
+**One resolution, several enforcers.** A file tool, a terminal and a program-to-tool executor
+all read the same resolved policy; if each derived "outside the workspace" they would eventually
+disagree.
+
+**A failure to confine prevents the start.** "Could not be confined" and "ran anyway" are never
+the same outcome.
+
 ## Principle
 
 **Isolation lives in the operating system, never in the language.**
@@ -105,9 +134,3 @@ call, indistinguishable from a command that failed on its own.
 **The macOS mechanism is undetermined.** A harness on a macOS host provides no
 isolation guarantee until it is settled: the harness runs, but tool processes are
 constrained only by filesystem permission.
-
-## What this document does not decide
-
-- The full policy syntax: settled with the first component that needs it.
-- The sandbox's concrete command: belongs to the execution-layer component.
-- The judge process's isolation: in the [Judge contract](judge.md).

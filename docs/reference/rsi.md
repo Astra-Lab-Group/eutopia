@@ -20,6 +20,32 @@ returns must still reach the judge without the judge gaining a way to reach it. 
 that component sits, and whether a change to a skill can be measured at all by a run
 that was designed for code, is settled with the improvement layer rather than here.
 
+## The interface
+
+```scheme
+;; eutopia-rsi — observing, gating, and recording
+(rsi-observe (signature "tool:terminal") (task task-id) (outcome 'failed))
+(rsi-thresholds (count 5) (growth 3) (cooldown-hours 48))
+(rsi-gate (observation ...) (thresholds thresholds))   ;; => (passes) | (closed (reason 'growth))
+
+(rsi-request (signature "tool:terminal") (evidence (task ...)))
+(rsi-decide (request r) (reviewer 'policy))            ;; => (accepted) | (deferred) | (rejected)
+
+;; the ledger is appended, and read back
+(rsi-ledger-append (entry (change ...) (verdict 'adopted) (before ...) (after ...)))
+(rsi-history (target "tool:terminal"))                 ;; => ((at ...) (pass ...) ...)
+```
+
+**The ledger is read, not only written.** `rsi-history` answers "how good was this artefact at
+version 7" — an implementation that only appends has written an archive nobody consults.
+
+**A request names its evidence.** A request whose evidence cannot be re-read is not a request,
+it is an assertion.
+
+**Three gates, in order: count, growth, cooldown.** A signature must fail often enough, must be
+growing rather than flat, and must not have been addressed recently. Any one closing the gate
+ends the decision; the reason names which.
+
 ## Observation
 
 One failure is recorded as one observation.

@@ -9,21 +9,24 @@
 /2/2:  # Agent › Scope
   en: 0d4544ed5f827d7a
   zh: 456cd69ce507f577
-/3/3:  # Agent › The registry and the loop
+/3/3:  # Agent › The interface
+  en: ecb45c83b769191f
+  zh: 3b26f99c06d8a529
+/4/4:  # Agent › The registry and the loop
   en: a7fb2bc865d24d42
   zh: c225e51bf1d3c489
-/4/4:  # Agent › What a creation transaction covers
+/5/5:  # Agent › What a creation transaction covers
   en: 335ba222f59e9278
   zh: 199eef64193b63bd
-/5/5:  # Agent › The loop
+/6/6:  # Agent › The loop
   en: b42afa67cc8594cb
   zh: 081fc441caa8866a
-/6/6:  # Agent › Contributing text
+/7/7:  # Agent › Contributing text
   en: b1fcd70c8456154b
   zh: 685b537280130af3
-/7/7:  # Agent › The prompt assembler
+/8/8:  # Agent › The prompt assembler
   en: 2f0677891e5e2a2b
   zh: f854465e54334e55
-/8/8:  # Agent › What the agent layer guarantees
+/9/9:  # Agent › What the agent layer guarantees
   en: 8a59132d191075c6
   zh: 6c5ced9c8d43f68f

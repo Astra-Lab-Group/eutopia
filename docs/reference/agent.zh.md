@@ -10,6 +10,42 @@
 本文固定智能体层：注册表拥有什么、循环提供什么、以及一个文本贡献者可以做和不可以做什么。
 它不规定模型的接口（见[模型](model.zh.md)），也不定义工具调用协议（见[工具](tools.zh.md)）。
 
+## 接口
+
+```scheme
+;; eutopia-agent —— 拥有实例的注册表
+(agent-register (agent (id 'eunomia) (session session-id) (role 'orchestrator)))
+(agent-lookup (id 'eunomia))            ;; => agent | #f
+(agent-list)                            ;; => ((id ...) ...)
+(agent-remove (id 'eunomia))
+
+;; 一次创建是一个事务：要么给出一个运行中的智能体，要么什么也没有
+(agent-create (session session-id) (config ...))
+;; => (created agent) | (failed 原因)
+
+;; eutopia-agent-loop —— 循环本身
+(agent-loop-start agent (task task-id))
+(agent-loop-step agent)                 ;; => (continue) | (done 结论)
+(agent-loop-stop agent (reason 'cancelled))
+
+;; eutopia-system-prompt —— 有续的节，每次调用时组装
+(system-prompt-section (name 'environment) (position 10) (text "..."))
+(system-prompt-assemble (agent eunomia) (task task-id))   ;; => 字符串
+
+;; eutopia-agent-instructions —— 贡献文本，从不组装
+(agent-instructions-load (workspace "/workspace/project")) ;; => (instruction ...)
+(agent-instructions-contribute agent instructions)
+```
+
+**注册表不驱动。** `agent-create` 给出一个智能体；`agent-loop-start` 驱动它。一个实例可以
+持有多个智能体，所以注册表按标识寻址，而不是一个单槽。
+
+**一次创建是一个事务。** `agent-create` 要么返回一个运行中的智能体，要么报告它为何没有产出；
+它永不返回一个半构造的东西。
+
+**两个文本贡献者贡献；组装器组装。** `system-prompt-assemble` 是唯一构建提示的操作。
+`agent-instructions` 与 `eutopia-norma` 把文本加进上下文，然后停手。
+
 ## 注册表与循环
 
 | 组件 | 拥有 |

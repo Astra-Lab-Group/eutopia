@@ -20,6 +20,33 @@ both components share. It does not fix the keyring's interface, which is
 tool's, which is `eutopia-tool-credential`'s. It does not fix how a credential is obtained
 through a conversation with a person — that is a distribution's flow.
 
+## The interface
+
+```scheme
+;; eutopia-tool-credential — what a model may look up
+(credential-find (description "the fleet SSH key"))
+;; => ((entry-id "…") (domain agent) (fields ...))
+(credential-read (entry-id "…") (field 'private-key))   ;; => value | error
+(credential-list (domain 'agent))                        ;; => (entry ...)
+(credential-write (entry-id "…") (field 'pat) (value ...))
+;; => written | (refused reason)
+
+;; eutopia-keyring — the harness's own, which no model-facing component reads
+(keyring-resolve (ref "deepseek/api-key"))   ;; => (value revision) | error
+(keyring-describe (ref "deepseek/api-key"))  ;; => ((present . #t) (revision . 7))
+```
+
+**The two are separate components with separate stores.** A model reaching a keyring value is
+what the split exists to prevent: the keyring's references are the harness's own credentials —
+an OAuth grant, an upstream key — and no component running on behalf of a model reads them.
+
+**Describing never exposes a value.** `credential-describe` and `keyring-describe` answer
+whether a credential exists and which revision it is at, which is what a caller needs to report
+a problem without putting the secret in a log.
+
+**Writing appends to the entry that already holds the identity.** A PAT for a GitHub user whose
+entry exists belongs in that entry's attributes, not in a second entry beside it.
+
 ## A reference names a credential; it is not the value
 
 Configuration carries a name — an environment-variable-shaped identifier — and the value

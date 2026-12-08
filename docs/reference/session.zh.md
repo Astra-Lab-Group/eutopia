@@ -44,6 +44,45 @@
 **被压缩的表面仍然是一个投影。** 把记录按同一条压缩规则重放，复现同一个表面——这正是被压缩的
 会话可重放的原因。
 
+## 接口
+
+```scheme
+;; eutopia-session —— 记录本身，以及向它追加
+(session-open (id "task-7") (producer 'user))       ;; => 记录句柄
+(session-append record entry)                        ;; => 条目 id
+(session-entries record (since entry-id))            ;; => 条目列表
+
+;; 一个条目是一个值：种类、时间、内容、以及由谁产生
+(session-entry (kind 'tool-call)
+               (content '((tool . "terminal") (arguments . (("ls")))))
+               (producer 'model))
+;; => entry
+
+;; eutopia-session-persistence —— 持久性，不涉含义
+(session-store record (path "/var/lib/eutopia/sessions/task-7.sexp"))
+(session-load (path "/var/lib/eutopia/sessions/task-7.sexp"))  ;; => 记录 | 错误
+
+;; eutopia-session-projection —— 一个纯折叠
+(session-project record
+                 (window 200000)
+                 (task "task-7"))
+;; => (messages ...) —— 表面，每个条目点名它来自哪条记录
+
+;; eutopia-session-query —— 跨多个会话，不是活的那个
+(session-query (filter (lambda (entry) ...))
+               (across (path "/var/lib/eutopia/sessions")))
+;; => 匹配的条目及其会话 id
+```
+
+**一个记录句柄不是一个文件。** `session-open` 给出的是一条内存中的记录；把它写下去是
+`session-store`，读回来是 `session-load`。两者分开，记录才能在被持久化之前就存在，而这才
+让一个进行中的任务可被记录。
+
+**`session-project` 是纯的。** 它的结果只取决于记录与参数；对同一条记录调用两次得到相同的
+消息。压缩、恢复与回退是它的三种用法。
+
+**`session-query` 读的是已存记录，不是活会话。** 它的单位是多个会话。
+
 ## 记录的条目
 
 | 类别 | 内容 |
@@ -159,9 +198,3 @@ project(records, options) → messages
 
 **摘要是一条与其他条目一样的条目。** 它有生产者——模型——并受与其它一切相同的投影管辖。
 一个存放在带外的摘要，会对每一个读取记录的组件不可见。
-
-## 本文不决定什么
-
-- 存储格式：一行一记录还是整份文档，随第一个实现确定。
-- 压缩算法：由模型层提供，本文只规定压缩的语义与记录方式。
-- 记录在磁盘上的布局与分段：属于持久化组件。

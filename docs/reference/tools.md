@@ -11,6 +11,35 @@ This document fixes declaration and invocation. It does not define what each too
 that is each tool component's own documentation — and it does not describe how a sandbox
 constrains a process, which is in [Isolation](isolation.md).
 
+Each tool's parameter set is in its own component documentation.
+A skill's directory layout and naming belong to the skill component.
+
+## The interface
+
+```scheme
+;; eutopia-tools — the registry, and the call protocol
+(tools-register (name 'terminal) (schema schema) (execute (lambda (call) ...)))
+;; => disposer
+(tools-visible (agent eunomia) (step step-id))     ;; => (schema ...)
+(tools-call (name 'terminal) (arguments ...) (step step-id))
+;; => (result content) | (result error) | (denied reason)
+
+;; a call batch: prepare in order, dispatch may overlap
+(tools-call-batch (calls (call ...)))
+;; => ((call-id result) ...)
+```
+
+**Registration returns a disposer.** A tool exists while its disposer has not been called, and
+registering a name twice is an error rather than a replacement.
+
+**The visible set and the callable set are the same set.** `tools-visible` returns what the
+prompt will show; `tools-call` refuses a name that was not in it. A prompt that shows a tool
+the registry would refuse is the failure this prevents.
+
+**A refusal and a failure are different results.** `(denied reason)` comes from the policy;
+`(result error)` comes from the tool having run and failed. A model that cannot tell them apart
+retries the wrong one.
+
 ## What a tool is
 
 A tool is a named capability with a parameter set and a description. The agent sees those
@@ -145,9 +174,3 @@ executed; it is loaded into the prompt.
 
 **A skill does not change the tool set.** It changes what the model knows, not what the
 model can do.
-
-## What this document does not decide
-
-- Each tool's parameter set: in its own component documentation.
-- The concrete truncation limit: settled with the first implementation.
-- A skill's directory layout and naming: belongs to the skill component.

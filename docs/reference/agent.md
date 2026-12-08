@@ -12,6 +12,44 @@ what a text contributor may and may not do. It does not fix the model's interfac
 in [Model](model.md), and it does not define the tool call protocol, which is in
 [Tools](tools.md).
 
+## The interface
+
+```scheme
+;; eutopia-agent — the registry that owns instances
+(agent-register (agent (id 'eunomia) (session session-id) (role 'orchestrator)))
+(agent-lookup (id 'eunomia))            ;; => agent | #f
+(agent-list)                            ;; => ((id ...) ...)
+(agent-remove (id 'eunomia))
+
+;; a creation is a transaction: it either yields a running agent or nothing
+(agent-create (session session-id) (config ...))
+;; => (created agent) | (failed reason)
+
+;; eutopia-agent-loop — the loop itself
+(agent-loop-start agent (task task-id))
+(agent-loop-step agent)                 ;; => (continue) | (done conclusion)
+(agent-loop-stop agent (reason 'cancelled))
+
+;; eutopia-system-prompt — ordered sections, assembled per call
+(system-prompt-section (name 'environment) (position 10) (text "..."))
+(system-prompt-assemble (agent eunomia) (task task-id))   ;; => string
+
+;; eutopia-agent-instructions — text contributed, never assembled
+(agent-instructions-load (workspace "/workspace/project")) ;; => (instruction ...)
+(agent-instructions-contribute agent instructions)
+```
+
+**The registry does not drive.** `agent-create` yields an agent; `agent-loop-start` drives it.
+An instance may hold several agents, which is why the registry keys by identity rather than
+being a single slot.
+
+**A creation is a transaction.** `agent-create` either returns a running agent or reports why
+it produced none; it never returns a half-constructed one.
+
+**The two text contributors contribute; the assembler assembles.** `system-prompt-assemble` is
+the only operation that builds a prompt. `agent-instructions` and `eutopia-norma` add text to
+the context and stop there.
+
 ## The registry and the loop
 
 | Component | Owns |

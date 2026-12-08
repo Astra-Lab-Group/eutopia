@@ -11,6 +11,10 @@ This document fixes the judge process's interface and boundary. It does not defi
 the four objectives are computed — that is the judge's implementation — and it does not
 restate the ledger rules in the [RSI contract](rsi.md).
 
+How the four objectives are computed and where their thresholds come from is in the [RSI contract](rsi.md).
+How the judge is deployed — which user, which machine — is a deployment concern.
+The candidate's representation is produced by the improvement layer; this document requires only that it is an S-expression tree.
+
 ## Why it is a process
 
 **The judge is not in the harness's address space.**
@@ -120,11 +124,3 @@ sequenceDiagram
 
 The harness side writes the ledger and nothing else. What the judge returns is what the
 ledger records.
-
-## What this document does not decide
-
-- How the four objectives are computed and where their thresholds come from: in the
-  [RSI contract](rsi.md).
-- How the judge is deployed — which user, which machine: a deployment concern.
-- The candidate's representation: produced by the improvement layer; this document
-  requires only that it is an S-expression tree.

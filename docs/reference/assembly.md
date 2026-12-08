@@ -28,6 +28,39 @@ component activates when its dependencies are available and deactivates when one
 
 **The loader has no notion of a running component at all.**
 
+## The interface
+
+```scheme
+;; eutopia-loader — a document becomes entries and a graph
+(loader-read (path "/etc/eutopia/instance.scm"))     ;; => (document ...) | error
+(loader-resolve document)                             ;; => (entries ...) | error
+;; the graph is what the loader hands on; it never activates anything
+(loader-graph entries)                                ;; => (graph (entry ...) (edge ...))
+
+;; eutopia-plugin-manager — changing the set while the instance runs
+(plugin-manager-add entry)
+(plugin-manager-remove (id 'tool-web))
+(plugin-manager-replace (id 'llm) (config ...))
+
+;; eutopia-hmr — watching and reloading
+(hmr-watch (paths '("src" "config")) (on-change (lambda (path) ...)))
+
+;; eutopia-config-editor — the document as data
+(config-editor-read (path "/etc/eutopia/instance.scm"))    ;; => document value
+(config-editor-write document (path "/etc/eutopia/instance.scm"))
+```
+
+**The loader stops at the graph.** `loader-graph` returns entries and the edges between them;
+it does not return anything runnable. Activation belongs to `eutopia-cordis`, which takes the
+entries and applies them.
+
+**`config-editor-write` applies nothing.** It writes the document; the change reaches the
+running instance only if something loads it, which is `eutopia-hmr`'s job or the operator's.
+
+**The plugin manager changes entries, not processes.** Removing an entry causes the kernel to
+unload the component, which is an effect of the change rather than an action the manager
+performs.
+
 ## Reading a document
 
 ```mermaid
