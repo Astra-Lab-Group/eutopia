@@ -7,20 +7,26 @@
   en: 68df4d9dc48b0efb
   zh: 1f247ddccba59761
 /2/2:  # Subprocess › Scope
-  en: 559755268d80d1c8
-  zh: 757c0067acef6f16
+  en: 5c60d3ac8f7f00b4
+  zh: 4ed941d78100c1a0
 /3/3:  # Subprocess › A start carries a program and its arguments
-  en: bc6dbdafd62ff591
-  zh: f5ab0f53393091ba
+  en: 684fd6b973696ca3
+  zh: 26c504c69db599c0
 /4/4:  # Subprocess › The component owns the process's lifetime
-  en: c130f978db4caaf2
-  zh: a44ed0f018a416ed
-/5/5:  # Subprocess › What the component does not decide
+  en: bf562e91a9e57afc
+  zh: c826d531eb7ea81f
+/5/5:  # Subprocess › What a result reports
+  en: 14d085f6a4bd5ddd
+  zh: b4f04916bef96e95
+/6/6:  # Subprocess › Preconditions and postconditions
+  en: e9eb933ef1c651a9
+  zh: 67edbb6228012c50
+/7/7:  # Subprocess › What this component does not decide
   en: f2d2d6847f3edce0
-  zh: 78d4a7325d2de347
-/6/6:  # Subprocess › Composition
+  zh: e9c5b2fe21b0989e
+/8/8:  # Subprocess › Composition
   en: c47b7528bc0a0d12
   zh: aaaf5018133e7b47
-/7/7:  # Subprocess › The obligation it carries
+/9/9:  # Subprocess › The obligation it carries
   en: f1f940371b0076cb
   zh: bf02c11c26708873
