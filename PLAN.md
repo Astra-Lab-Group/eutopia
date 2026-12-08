@@ -132,7 +132,8 @@ is not in this release.
 `eutopia-agent-loop`, `eutopia-system-prompt`, `eutopia-llm`, `eutopia-session`,
 `eutopia-session-persistence`, `eutopia-session-projection`, `eutopia-compaction`,
 `eutopia-token-meter`, `eutopia-tools`, `eutopia-tool-terminal`, `eutopia-subprocess`,
-`eutopia-sandbox`, `eutopia-permission`, `eutopia-credentials`, `eutopia-cli`.
+`eutopia-sandbox`, `eutopia-permission`, `eutopia-keyring`,
+`eutopia-tool-credential`, `eutopia-cli`.
 
 **Build order within this release.** The release chooses the set; dependencies order it.
 Four batches, each buildable once the batch before it exists:
@@ -140,7 +141,7 @@ Four batches, each buildable once the batch before it exists:
 | Batch | Components | Count |
 |:--|:--|--:|
 | 1 | `eutopia-cordis` | 1 |
-| 2 | agent, credentials, llm, loader, permission, session, subprocess, tools | 8 |
+| 2 | agent, keyring, llm, loader, permission, session, subprocess, tool-credential, tools | 9 |
 | 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 |
 | 4 | cli, compaction, tool-terminal | 3 |
 

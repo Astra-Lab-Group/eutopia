@@ -1,0 +1,26 @@
+# Bilingual-pair consistency record for subprocess.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Subprocess
+  en: 68df4d9dc48b0efb
+  zh: 1f247ddccba59761
+/2/2:  # Subprocess › Scope
+  en: 559755268d80d1c8
+  zh: 757c0067acef6f16
+/3/3:  # Subprocess › A start carries a program and its arguments
+  en: bc6dbdafd62ff591
+  zh: f5ab0f53393091ba
+/4/4:  # Subprocess › The component owns the process's lifetime
+  en: c130f978db4caaf2
+  zh: a44ed0f018a416ed
+/5/5:  # Subprocess › What the component does not decide
+  en: f2d2d6847f3edce0
+  zh: 78d4a7325d2de347
+/6/6:  # Subprocess › Composition
+  en: c47b7528bc0a0d12
+  zh: aaaf5018133e7b47
+/7/7:  # Subprocess › The obligation it carries
+  en: f1f940371b0076cb
+  zh: bf02c11c26708873
