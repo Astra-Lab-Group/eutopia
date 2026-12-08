@@ -48,17 +48,15 @@
 ;;; (eutopia permission); they are part of the module under test, not of this file.
 ;;; ---------------------------------------------------------------------------
 
-;; A policy that permits reading a host file and refuses writing one.
-(define (test-policy) (cons 'test-policy '()))
+;; A policy that permits reading and refuses writing: the two kinds of decision the
+;; assertions below need. Both are built with the module's own constructor, so a test
+;; never constructs a value the implementation would reject.
+(define (test-policy) (make-policy 'test-policy
+                                   (lambda (op) (eq? (operation-kind op) 'read))))
 
-(define (test-policy-permitting-all) (cons 'permit-all '()))
+(define (test-policy-permitting-all) (policy-permit-all))
 
-(define (test-operation kind target)
-  (list 'operation kind target))
-
-(define (permitted? decision) (eq? (car decision) 'permitted))
-(define (refused? decision) (eq? (car decision) 'refused))
-(define (decision-basis decision) (cadr decision))
+(define (test-operation kind target) (make-operation kind target))
 
 ;; What the world looks like before and after deciding, so "deciding does not begin the
 ;; operation" can be asserted rather than asserted about.
@@ -150,23 +148,31 @@
 ;;;  started." / "It does not decide who may reach this instance."
 ;;; ---------------------------------------------------------------------------
 
-(check-that "the component has no say in whether a human is asked"
-  ;; approval is a different component's question; permission answers only "may it start".
-  (not (procedure? approval-required?)))
+;; "It does not decide what a human is asked." / "It does not decide who may reach this
+;; instance." / "a deployment that permits nothing names no operations, rather than
+;; switching the component off."
+;;
+;; These are absences, and an absence is asserted against what the module exports: a
+;; component that exported a way to ask a human, to admit a peer, or to switch itself off
+;; would have made a decision this document says it does not make.
 
-(check-that "the component has no say in who reaches the instance"
-  ;; access is a different component's question.
-  (not (procedure? access-admit?)))
+(define (exports? name)
+  (let ((m (resolve-module '(eutopia permission))))
+    (and (module-defined? m name)
+         (procedure? (module-ref m name)))))
 
-;;; ---------------------------------------------------------------------------
-;;; Composition
-;;;
-;;; "a deployment that permits nothing names no operations, rather than switching the
-;;;  component off."
-;;; ---------------------------------------------------------------------------
+(check-that "the component exports no way to ask a human"
+  ;; eutopia-approval's question, not this component's.
+  (not (exports? 'approval-required?)))
 
-(check-that "the component has no disabled configuration"
-  (not (procedure? permission-disabled?)))
+(check-that "the component exports no way to admit a peer"
+  ;; eutopia-access's question, asked before any operation of this kind exists.
+  (not (exports? 'access-admit?)))
+
+(check-that "the component exports no way to switch itself off"
+  ;; A deployment that permits nothing names no operations, rather than turning the
+  ;; component off — so there is nothing here to turn off.
+  (not (exports? 'permission-disabled?)))
 
 ;;; ---------------------------------------------------------------------------
 
