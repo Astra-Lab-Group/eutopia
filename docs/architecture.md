@@ -420,8 +420,9 @@ it adds no row.
 |:--|:--|
 | `eutopia-cli` | One task, one run, one output |
 | `eutopia-acp-app` | The process an ACP client starts; it hosts `eutopia-protocol-acp` |
-| `eutopia-web` | Server-side rendering plus a real-time channel |
-| `eutopia-desktop` | A window carrying the web client |
+| `eutopia-ui-server` | Turns protocol messages into interface state, and pushes streaming updates |
+| `eutopia-client` | The interface itself: what the user sees and what the user does |
+| `eutopia-desktop` | A window carrying the client |
 
 **A shell contains no harness logic.** It translates, forwards and renders; a feature that
 needs the harness's internal state means the protocol is missing a capability.
@@ -433,8 +434,8 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 57 |
-| Repositories | 14 |
+| Components | 58 |
+| Repositories | 15 |
 
 **Every repository, and the components it holds.** A repository exports one package per
 component it holds, so a component is installed, versioned and replaced on its own; the
@@ -454,7 +455,8 @@ repository is only where its source lives.
 | `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
-| `eutopia-web` | web |
+| `eutopia-ui-server` | ui-server |
+| `eutopia-client` | client |
 | `eutopia-desktop` | desktop |
 
 **What the core repository is for.** `eutopia` holds the components that connect and drive
