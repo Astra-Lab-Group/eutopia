@@ -108,12 +108,14 @@ the components they are written against.
 | 6 | `eutopia-context` | eutopia | 2 |
 | 7 | `eutopia-delegation` | eutopia, execution | 4 |
 | 8 | `eutopia-protocol` | eutopia | 4 |
-| 9 | `eutopia-rsi` | eutopia | 1 |
-| 10 | `eutopia-cli` | eutopia | 1 |
-| 11 | `eutopia-security` | protocol | 2 |
-| 12 | `eutopia-extensions` | eutopia, tools, execution, delegation | 7 |
-| 13 | `eutopia-web` | protocol | 1 |
-| 14 | `eutopia-desktop` | web | 1 |
+| 9 | `eutopia-agency` | eutopia | 2 |
+| 10 | `eutopia-rsi` | eutopia | 1 |
+| 11 | `eutopia-cli` | eutopia | 1 |
+| 12 | `eutopia-security` | protocol | 2 |
+| 13 | `eutopia-extensions` | eutopia, tools, execution, delegation | 7 |
+| 14 | `eutopia-ui-server` | protocol | 1 |
+| 15 | `eutopia-desktop` | ui-server | 1 |
+
 
 `eutopia-cordis` is already built and is not rebuilt here; it is the first row because
 everything below it is written against it.
