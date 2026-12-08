@@ -226,6 +226,18 @@
          (and (exit-status? r)
               (zero? (exit-code r))))))
 
+(check-that "reading a handle whose process is still running waits"
+  ;; "| The caller reads a handle whose process is still running | Nothing yet: the read
+  ;;  waits | A handle that has not finished yields nothing yet; it does not yield a partial
+  ;;  result that would be mistaken for the whole."
+  (and (exports? 'start)
+       (let* ((h (start "sleep" '("2")))
+              (started (handle-running? h))
+              (r (result h)))               ; blocks until the process ends
+         (and started
+              (not (handle-running? h))
+              (exit-status? r)))))
+
 (check-that "a non-zero exit is a result, not an error"
   ;; "A non-zero exit is a result the caller reads; it is not an error the component raises."
   (catch #t
