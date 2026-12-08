@@ -7,29 +7,29 @@
   en: 03c9ab0d0277bdcb
   zh: 7e0c971a151bf4b6
 /2/2:  # Protocol › Scope
-  en: 177d535a288c4aff
-  zh: b3e1947218ed46bf
-/3/3:  # Protocol › Transport
+  en: 7cf06ac37988baa2
+  zh: df5deb38eaaaf988
+/3/3:  # Protocol › The interface
+  en: 9d1e4427f3c35417
+  zh: 4c6b3fd09505fe5a
+/4/4:  # Protocol › Transport
   en: f5ea45dc7c8915af
   zh: 2c9cb470eaea322c
-/4/4:  # Protocol › Session
+/5/5:  # Protocol › Session
   en: c3ac46190d068138
   zh: 17a67d56a99a42a2
-/5/5:  # Protocol › Message classes
+/6/6:  # Protocol › Message classes
   en: 4ff93cc7662188ce
   zh: 69b8da9adeeef1af
-/6/6:  # Protocol › Capability discovery
+/7/7:  # Protocol › Capability discovery
   en: d94f3e333227e22b
   zh: 577ce686eacbd28c
-/7/7:  # Protocol › One task
+/8/8:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
-/8/8:  # Protocol › Errors
+/9/9:  # Protocol › Errors
   en: 04cf8ef4ed0f641a
   zh: 0105b06947b2e603
-/9/9:  # Protocol › Versioning
+/10/10:  # Protocol › Versioning
   en: 1df4b39fddc98889
   zh: f541057b3f84e160
-/10/10:  # Protocol › What this document does not decide
-  en: 372353bee8ef5b5e
-  zh: 6582f3952dd175fc

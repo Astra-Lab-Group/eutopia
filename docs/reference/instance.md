@@ -11,6 +11,10 @@ This document fixes the syntax and semantics of an instance document. It does no
 define any component's configuration shape — that belongs to the component — and it
 does not describe the loader's implementation.
 
+The shape of any component's `config` is in that component's own documentation.
+How the resolver turns `name` and `version` into source is in [Distribution](../explanation/distribution.md).
+Threshold values and judgement formulas are in the [RSI contract](rsi.md).
+
 ## What an instance document is
 
 An instance document is a Scheme program describing a running harness instance: its
@@ -212,9 +216,3 @@ the replacement relation between rows sharing an `id`.
 A development override does not create a second acquisition path. `(commit ...)` is
 another input to the same resolver, not an entry beside it. See
 [Distribution](../explanation/distribution.md).
-
-## What this document does not decide
-
-- The shape of any component's `config`: in that component's own documentation.
-- How the resolver turns `name` and `version` into source: in [Distribution](../explanation/distribution.md).
-- Threshold values and judgement formulas: in the [RSI contract](rsi.md).

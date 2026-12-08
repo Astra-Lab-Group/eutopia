@@ -7,26 +7,26 @@
   en: 78fa1e3aed75716b
   zh: 983af27213c1a769
 /2/2:  # Isolation › Scope
-  en: 2cab23bfedd0ba85
-  zh: 965b83b7635f89c4
-/3/3:  # Isolation › Principle
+  en: 3eb7f783fe177b4a
+  zh: 3f2e35c0fe1e8ff5
+/3/3:  # Isolation › The interface
+  en: c0cd403962bb0b8e
+  zh: dacf2deadd104227
+/4/4:  # Isolation › Principle
   en: 22bb98653fd439df
   zh: 94b5df11192e4be8
-/4/4:  # Isolation › Four classes of constraint
+/5/5:  # Isolation › Four classes of constraint
   en: 7815375789cb9505
   zh: 5f77caeacfbd269b
-/5/5:  # Isolation › Policy
+/6/6:  # Isolation › Policy
   en: 8195d8911dd8690a
   zh: cbb83b43dcad9a86
-/6/6:  # Isolation › The decision precedes the start
+/7/7:  # Isolation › The decision precedes the start
   en: 3135953f80268b1b
   zh: 60305a6dbc803c17
-/7/7:  # Isolation › When a constraint is violated
+/8/8:  # Isolation › When a constraint is violated
   en: 9927cd5479661b8e
   zh: 4dac1a046cee9714
-/8/8:  # Isolation › Platform differences
+/9/9:  # Isolation › Platform differences
   en: 5583558e897f7aa9
   zh: 6ead5c2e7eac8b12
-/9/9:  # Isolation › What this document does not decide
-  en: a9794d3c690c48d7
-  zh: 944a727d9401180b

@@ -24,6 +24,37 @@
 
 **装载器对「正在运行的组件」没有任何概念。**
 
+## 接口
+
+```scheme
+;; eutopia-loader —— 一份文档变成条目与一张图
+(loader-read (path "/etc/eutopia/instance.scm"))     ;; => (document ...) | 错误
+(loader-resolve document)                             ;; => (entries ...) | 错误
+;; 图是装载器交出去的东西；它从不激活任何东西
+(loader-graph entries)                                ;; => (graph (entry ...) (edge ...))
+
+;; eutopia-plugin-manager —— 在实例运行时改变集合
+(plugin-manager-add entry)
+(plugin-manager-remove (id 'tool-web))
+(plugin-manager-replace (id 'llm) (config ...))
+
+;; eutopia-hmr —— 监视与重载
+(hmr-watch (paths '("src" "config")) (on-change (lambda (path) ...)))
+
+;; eutopia-config-editor —— 文档作为数据
+(config-editor-read (path "/etc/eutopia/instance.scm"))    ;; => 文档值
+(config-editor-write document (path "/etc/eutopia/instance.scm"))
+```
+
+**装载器止于图。** `loader-graph` 返回条目与它们之间的边；它不返回任何可运行的东西。激活
+属于 `eutopia-cordis`，由它取走条目并施加。
+
+**`config-editor-write` 不施加任何东西。** 它写文档；改动只有在某样东西装载它之后才抵达运行
+中的实例，那是 `eutopia-hmr` 或操作员的事。
+
+**插件管理器改变条目，不改变进程。** 移除一个条目导致内核卸载该组件，那是改动的一个效果而
+不是管理器执行的动作。
+
 ## 读取文档
 
 ```mermaid

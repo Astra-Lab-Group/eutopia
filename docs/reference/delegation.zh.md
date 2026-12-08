@@ -10,6 +10,33 @@
 本文固定到「委派的边界与生命周期」这一层。它不规定子智能体内部的智能体逻辑——
 那与主智能体相同；也不规定并行调度的实现。
 
+并行调度如何实现属于智能体层组件。
+一个团队的大小上限由资源策略决定。
+
+## 接口
+
+```scheme
+;; eutopia-subagent —— 提供者注册表，以及启动调用
+(subagent-register-provider (name 'spawn) (start (lambda (request) ...)))
+(subagent-start (parent agent) (task task-id) (provider 'spawn) (tools (name ...)))
+;; => (started (agent 子) (session session-id)) | (failed 原因)
+
+;; eutopia-constellation —— 有哪些实例，以及它们的角色
+(constellation-register (name "eunomia") (role 'orchestrator) (endpoint "…"))
+(constellation-lookup (name "eunomia"))    ;; => (endpoint ...) | #f
+(constellation-list)
+```
+
+**一个提供者是 `config` 的一个值，不是一个组件。** `spawn` 与 `fork` 实现同一份契约；一个部署
+用哪个是一个配置字段。它们表达的差别是子智能体继承父的多少东西，而不是子智能体是什么种类
+的东西。
+
+**一次启动返回一个子智能体，或报告它为何没有产出。** 它不返回一个半创建的子智能体；创建
+失败的子智能体不留任何需要回收的东西。
+
+**星座记录；它不授予。** 角色是对一个实例做什么的描述，不是它持有的权限。它能做什么由它
+自己的配置决定。
+
 ## 子智能体是什么
 
 **子智能体是一种工具。** 它是一个由父创建的智能体实例：父把子任务交给它，读它的回答，
@@ -100,9 +127,3 @@ sequenceDiagram
 
 **每一轮的结论进台账。** 一个跨越很多轮的目标，其历史是可读的，不是一串没有标注的
 模型调用。
-
-## 本文不决定什么
-
-- 并行调度的实现：属于智能体层组件。
-- 子智能体的上下文如何初始化：随第一个实现确定。
-- 团队的规模上限：由资源策略决定，不在本文。

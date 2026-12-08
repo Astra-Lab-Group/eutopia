@@ -50,6 +50,46 @@ cites it; what changed is which positions the surface shows.
 compaction rule reproduces the same surface, which is what makes a compacted session
 replayable.
 
+## The interface
+
+```scheme
+;; eutopia-session — the record, and appending to it
+(session-open (id "task-7") (producer 'user))       ;; => record handle
+(session-append record entry)                        ;; => entry-id
+(session-entries record (since entry-id))            ;; => list of entries
+
+;; an entry is a value: kind, time, content, and what produced it
+(session-entry (kind 'tool-call)
+               (content '((tool . "terminal") (arguments . (("ls")))))
+               (producer 'model))
+;; => entry
+
+;; eutopia-session-persistence — durability, and nothing about meaning
+(session-store record (path "/var/lib/eutopia/sessions/task-7.sexp"))
+(session-load (path "/var/lib/eutopia/sessions/task-7.sexp"))  ;; => record | error
+
+;; eutopia-session-projection — a pure fold
+(session-project record
+                 (window 200000)
+                 (task "task-7"))
+;; => (messages ...) — the surface, each entry naming the record entry it came from
+
+;; eutopia-session-query — many sessions, not the live one
+(session-query (filter (lambda (entry) ...))
+               (across (path "/var/lib/eutopia/sessions")))
+;; => matching entries with their session ids
+```
+
+**A record handle is not a file.** `session-open` gives an in-memory record; writing it is
+`session-store`, and reading one back is `session-load`. The two are separate so that a
+record can exist before it is persisted, which is what makes an in-flight task recordable.
+
+**`session-project` is pure.** Its result depends only on the record and the arguments;
+calling it twice on the same record yields the same messages. Compaction, recovery and
+rewind are three uses of it.
+
+**`session-query` reads stored records, not the live session.** Its unit is many sessions.
+
 ## Record entries
 
 | Kind | Content |
@@ -171,11 +211,3 @@ every message, so an operation that compacted can be revisited with a different 
 
 **A summary is an entry like any other.** It has a producer — the model — and is subject to
 the same projection as everything else.
-
-## What this document does not decide
-
-- The storage format: one entry per line or a whole document, settled with the first
-  implementation.
-- The compaction algorithm: provided by the model layer; this document fixes only its
-  semantics and how it is recorded.
-- On-disk layout and segmentation: belongs to the persistence component.

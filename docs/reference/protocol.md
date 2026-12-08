@@ -11,6 +11,36 @@ This document fixes the outward interface: transport, message classes, session
 lifecycle, capability discovery. It does not describe how those messages are
 implemented internally, and it does not cover how a client presents them.
 
+Authentication and authorisation are deployment concerns, not protocol.
+How a gateway bridges stdio to the network belongs to the gateway component.
+
+## The interface
+
+```scheme
+;; eutopia-protocol-host — the mapping, and the six operations
+(protocol-session (protocol 'acp) (external "…"))      ;; => internal session-id | #f
+(protocol-ensure-session (protocol 'acp) (external "…") (options ...))
+;; => (session id) | (created id)
+(protocol-prompt (session id) (content ...))
+(protocol-cancel (session id))
+(protocol-close (session id))
+(protocol-list (protocol 'acp))
+(protocol-delete (session id))
+
+;; a message on the wire: method, id, and a typed payload
+(protocol-message (method "session/prompt") (id "7") (params ...))
+```
+
+**The host has no opinion about wire format.** It maps `(protocol, external id)` to one internal
+session, and offers six operations over that mapping. An adapter translates its own protocol
+into these operations and nothing more.
+
+**Two protocol surfaces, one mapping.** ACP and A2A both reach the same host, so adding a third
+protocol costs an adapter rather than a second way to drive a session.
+
+**The mapping outlives a connection.** A session survives its client disconnecting; that is what
+lets a client resume rather than restart.
+
 ## Transport
 
 **JSON-RPC 2.0 over stdio.** One JSON message per line, UTF-8, terminated by a newline.
@@ -122,10 +152,3 @@ The protocol carries no version number. Compatibility is guaranteed by the metho
 adding a method does not break an existing client; **changing the meaning of an existing
 method is an incompatible change**, and needs a new method name rather than a redefined
 one.
-
-## What this document does not decide
-
-- The concrete JSON shape of each message: settled with the first implementation, then
-  recorded in this section.
-- Authentication and authorisation: deployment concerns, not protocol.
-- How a gateway bridges stdio to the network: belongs to the gateway component.

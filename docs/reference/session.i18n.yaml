@@ -15,30 +15,30 @@
 /4/4:  # Session › The record and the surface
   en: f45babb20471378f
   zh: 6f26ed76a1e2934e
-/5/5:  # Session › Record entries
+/5/5:  # Session › The interface
+  en: 5a37decc477ac988
+  zh: 2b86d25704f69c47
+/6/6:  # Session › Record entries
   en: d171c306035ae288
   zh: b6489fefba270425
-/6/6:  # Session › Projection
+/7/7:  # Session › Projection
   en: c27c2e1d7a31c9e0
   zh: 3dd95b3bfd59b91b
-/7/7:  # Session › Compaction
+/8/8:  # Session › Compaction
   en: d90f044ad9d865e6
   zh: 6f5d37dc7f7da6c0
-/8/8:  # Session › State
+/9/9:  # Session › State
   en: 5b06cb272101f446
   zh: 6f543236cc6d60dc
-/9/9:  # Session › Recovery
+/10/10:  # Session › Recovery
   en: a7041fd69eddaa28
   zh: 4877edb01ce4732f
-/10/10:  # Session › Relation to observations
+/11/11:  # Session › Relation to observations
   en: 51460e5985a867d4
   zh: 518b7564d7db18d8
-/11/11:  # Session › The four components
+/12/12:  # Session › The four components
   en: ca7193094d925f9a
   zh: bce8d89fd6e2808f
-/12/12:  # Session › What compaction preserves
+/13/13:  # Session › What compaction preserves
   en: 038d7ac92e130a61
   zh: 99985cd7e9e86127
-/13/13:  # Session › What this document does not decide
-  en: 6704e084cde1c49e
-  zh: 4267681ee4643317

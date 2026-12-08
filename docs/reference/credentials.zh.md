@@ -17,6 +17,32 @@
 的契约），**也不固定那个工具的接口**（那是 `eutopia-tool-credential` 的）。
 **它不固定凭据如何通过与人对话取得**——那是一个分发的流程。
 
+## 接口
+
+```scheme
+;; eutopia-tool-credential —— 模型可以查找的东西
+(credential-find (description "the fleet SSH key"))
+;; => ((entry-id "…") (domain agent) (fields ...))
+(credential-read (entry-id "…") (field 'private-key))   ;; => 值 | 错误
+(credential-list (domain 'agent))                        ;; => (entry ...)
+(credential-write (entry-id "…") (field 'pat) (value ...))
+;; => written | (refused 原因)
+
+;; eutopia-keyring —— harness 自己的，任何面向模型的组件都读不到
+(keyring-resolve (ref "deepseek/api-key"))   ;; => (值 修订号) | 错误
+(keyring-describe (ref "deepseek/api-key"))  ;; => ((present . #t) (revision . 7))
+```
+
+**两者是分开的组件，有分开的存储。** 模型够得到 keyring 的值，正是这次拆分要防的事：
+keyring 的引用是 harness 自己的凭据——一个 OAuth 授权、一个上游密钥——而任何代表模型运行的
+组件都读不到它们。
+
+**描述从不暴露值。** `credential-describe` 与 `keyring-describe` 回答一条凭据是否存在、处于
+哪个修订号，这是调用者在报告问题时需要的东西，而不必把秘密写进日志。
+
+**写入追加到已经持有该身份的那个条目。** 一个已有条目的 GitHub 用户的 PAT，属于那个条目的
+属性，而不是它旁边的第二个条目。
+
 ## 引用点名一条凭据；它不是那个值
 
 配置携带一个名字——一个环境变量形状的标识符——**它背后的值在被使用时读取。**

@@ -7,35 +7,35 @@
   en: ba56be5eb2f45de3
   zh: 1bee58af165cc68b
 /2/2:  # Tools › Scope
-  en: 432526e9c4cfa808
-  zh: a57577ca437e8d64
-/3/3:  # Tools › What a tool is
+  en: 838a4786e79d468b
+  zh: 7f562eba418b7fb4
+/3/3:  # Tools › The interface
+  en: 7c412b4320e423ae
+  zh: 275db52309a5b2da
+/4/4:  # Tools › What a tool is
   en: 0a5df8444da440f9
   zh: 84cc140e6d648f8f
-/4/4:  # Tools › Declaration
+/5/5:  # Tools › Declaration
   en: c45277c08800281c
   zh: ac7e5bedfc60327b
-/5/5:  # Tools › Invocation
+/6/6:  # Tools › Invocation
   en: 51d514ecf272f229
   zh: da85e299360e73ed
-/6/6:  # Tools › Results
+/7/7:  # Tools › Results
   en: 986442a58e1e1567
   zh: f204726e445405cf
-/6/7/7:  # Tools › Results › Question results
+/7/8/8:  # Tools › Results › Question results
   en: cb971afc607d456a
   zh: b4fc9d827135a0d4
-/6/8/8:  # Tools › Results › Two kinds of timeout
+/7/9/9:  # Tools › Results › Two kinds of timeout
   en: d3d57f9a7b8eea9a
   zh: 8f93d0c2a50f0d93
-/7/7:  # Tools › Truncation
+/8/8:  # Tools › Truncation
   en: f18fb9142d6516bf
   zh: 353312478af6dee8
-/8/8:  # Tools › Built-in tools
+/9/9:  # Tools › Built-in tools
   en: a393515ac7757efc
   zh: cd8846a9618b9fa3
-/9/9:  # Tools › Skills
+/10/10:  # Tools › Skills
   en: 0696490f9d333c11
   zh: a51510666ec14ac3
-/10/10:  # Tools › What this document does not decide
-  en: 8de5930141127ab6
-  zh: d0265f3cc86481f5

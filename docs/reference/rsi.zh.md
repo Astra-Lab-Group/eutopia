@@ -16,6 +16,30 @@
 判官，同时判官不得因此获得一条通往它的路径。那个组件放在哪里，以及为代码设计的一
 次运行能否衡量对技能的改动，都随改进层一起确定，不在本文。
 
+## 接口
+
+```scheme
+;; eutopia-rsi —— 观察、闸门、记录
+(rsi-observe (signature "tool:terminal") (task task-id) (outcome 'failed))
+(rsi-thresholds (count 5) (growth 3) (cooldown-hours 48))
+(rsi-gate (observation ...) (thresholds thresholds))   ;; => (passes) | (closed (原因 'growth))
+
+(rsi-request (signature "tool:terminal") (evidence (task ...)))
+(rsi-decide (request r) (reviewer 'policy))            ;; => (accepted) | (deferred) | (rejected)
+
+;; 台账是追加的，并且被读回
+(rsi-ledger-append (entry (change ...) (verdict 'adopted) (before ...) (after ...)))
+(rsi-history (target "tool:terminal"))                 ;; => ((at ...) (pass ...) ...)
+```
+
+**台账是被读的，不只是被写的。** `rsi-history` 回答「这个工件在第 7 版时有多好」——一个只会
+追加的实现，写下的是一份没人查阅的档案。
+
+**一个请求点名它的证据。** 证据无法被重读的请求不是一个请求，是一个断言。
+
+**三道闸，按序：计数、增长、冷却。** 一个签名必须失败得足够频繁、必须是增长而不是平的、
+且近期没有被处理过。任何一道闸关闭就结束判定；原因点名是哪一道。
+
 ## 观察
 
 一次失败被记录为一条观测。

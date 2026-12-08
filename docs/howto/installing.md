@@ -9,6 +9,10 @@ How to obtain a running Eutopia instance, and how to verify it is working.
 This is a how-to. It assumes a POSIX host with a working Guix. It does not explain why
 there is only one acquisition path — that is in [Distribution](../explanation/distribution.md).
 
+Deploying to several machines is an operations concern, not this document. Installing and
+placing the judge is in [Judge](../reference/judge.md). Installing an interface is a separate
+client.
+
 ## Prerequisites
 
 | Item | Requirement |
@@ -87,9 +91,3 @@ entirely normal until it needs to prevent something.
 | Loading fails, reporting a missing `role` | The instance document has no role field | Add `(role …)`; do not expect a default |
 | Every tool call is refused | The sandbox policy is too narrow | Check the policy declared in the instance document |
 | A session cannot be recovered | The last record entry is incomplete | Discard that entry; this is the normal result of an interrupted write |
-
-## What this document does not decide
-
-- Deploying to several machines: an operations concern, not this document.
-- Installing and placing the judge: see [Judge](../reference/judge.md).
-- Installing an interface: an interface is a separate client.

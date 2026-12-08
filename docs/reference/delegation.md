@@ -11,6 +11,33 @@ This document fixes the boundary and lifecycle of delegation. It does not descri
 subagent's internal agent logic — that is the same as the main agent's — and it does not
 describe how parallel scheduling is implemented.
 
+How parallel scheduling is implemented belongs to the agent-layer component.
+The size limit of a team is determined by the resource policy.
+
+## The interface
+
+```scheme
+;; eutopia-subagent — the registry of providers, and the start call
+(subagent-register-provider (name 'spawn) (start (lambda (request) ...)))
+(subagent-start (parent agent) (task task-id) (provider 'spawn) (tools (name ...)))
+;; => (started (agent child) (session session-id)) | (failed reason)
+
+;; eutopia-constellation — which instances exist, and their roles
+(constellation-register (name "eunomia") (role 'orchestrator) (endpoint "…"))
+(constellation-lookup (name "eunomia"))    ;; => (endpoint ...) | #f
+(constellation-list)
+```
+
+**A provider is a value of `config`, not a component.** `spawn` and `fork` implement the same
+contract; which one a deployment uses is a configuration field. The difference they express is
+how much of the parent a child inherits, not what kind of thing a child is.
+
+**A start returns a child, or reports why it produced none.** It does not return a
+half-created child; a child whose creation failed leaves nothing to reclaim.
+
+**The constellation records; it does not grant.** A role is a description of what an instance
+does, not a permission it holds. What it may do is decided by its own configuration.
+
 ## What a subagent is
 
 **A subagent is a tool.** It is an agent instance that a parent creates, runs against a
@@ -106,9 +133,3 @@ A goal spanning several rounds is advanced by a goal driver:
 
 **Each round's conclusion enters the ledger.** A goal spanning many rounds has a readable
 history rather than an unlabelled sequence of model calls.
-
-## What this document does not decide
-
-- How parallel scheduling is implemented: belongs to the agent-layer component.
-- How a subagent's context is initialised: settled with the first implementation.
-- The size limit of a team: determined by the resource policy, not by this document.
