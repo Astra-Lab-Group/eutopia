@@ -357,8 +357,9 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 |:--|:--|
 | `eutopia-cli` | 一个任务、一次运行、一份输出 |
 | `eutopia-acp-app` | 一个 ACP 客户端启动的进程；它承载 `eutopia-protocol-acp` |
-| `eutopia-web` | 服务端渲染加实时通道 |
-| `eutopia-desktop` | 承载 Web 客户端的窗口 |
+| `eutopia-ui-server` | 把协议消息转成界面状态，并推送流式更新 |
+| `eutopia-client` | 界面本身：用户看到什么、用户做什么 |
+| `eutopia-desktop` | 承载客户端的窗口 |
 
 **外壳不含 harness 逻辑。** 它翻译、转发与呈现；一个需要 harness 内部状态的功能，说明
 协议缺一项能力。
@@ -369,8 +370,8 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 57 |
-| 仓库 | 14 |
+| 组件 | 58 |
+| 仓库 | 15 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
 各自有版本、各自被替换；仓库只是它的源码所在。
@@ -389,7 +390,8 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |
 | `eutopia-cli` | cli |
-| `eutopia-web` | web |
+| `eutopia-ui-server` | ui-server |
+| `eutopia-client` | client |
 | `eutopia-desktop` | desktop |
 
 **核心仓库是做什么的。** `eutopia` 承载那些连接并驱动其余组件的组件：装配、把它们组合成
