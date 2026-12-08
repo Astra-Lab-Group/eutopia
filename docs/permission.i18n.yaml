@@ -7,23 +7,26 @@
   en: 74ce059d8a6d5c4b
   zh: 8abd3563332a770a
 /2/2:  # Permission › Scope
-  en: 7723e98e507254c4
-  zh: 20f9fc064ae16d59
+  en: ba3560a1f52e8907
+  zh: 123dd11699d5a250
 /3/3:  # Permission › The decision happens before the start
   en: ed2a38401e27d0f7
   zh: a95fd43a60bc88ff
-/4/4:  # Permission › What a decision covers
-  en: e144615b1e5bc393
-  zh: a023b76f9facb4ef
-/5/5:  # Permission › What a refusal is not
-  en: 0eee31e8c71dd7b3
-  zh: cc1a48ce826c9c3e
-/6/6:  # Permission › What this component does not do
-  en: 8a8759c027cf9103
-  zh: fea1a213309a2b98
-/7/7:  # Permission › Composition
+/4/4:  # Permission › What a decision is made of
+  en: a0a6c3ddf0783487
+  zh: 6f535d118390ac6e
+/5/5:  # Permission › The decision
+  en: 3d235524a3000f35
+  zh: f183eda0f9b1f155
+/6/6:  # Permission › Preconditions and postconditions
+  en: 521d5b368343117b
+  zh: c8132b93203f7d62
+/7/7:  # Permission › What this component does not do
+  en: c407a58ff20adc60
+  zh: 0fe22b9b40eaccd9
+/8/8:  # Permission › Composition
   en: de77ae5aa8d81858
   zh: dff05b784e9bf740
-/8/8:  # Permission › The obligation it carries
+/9/9:  # Permission › The obligation it carries
   en: 10a54b53d6f28bb6
   zh: c2509a649451fbbf
