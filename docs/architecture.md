@@ -272,7 +272,7 @@ not needs the constraints.
 | Component | Responsibility | Where it lives |
 |:--|:--|:--|
 | `eutopia-rsi` | Observation, thresholds, requests, ledger, and the judge executable | `eutopia-rsi` |
-| `eutopia-norma` | Delivers working principles to the context, in layers | the core repository, beside `eutopia-agent-instructions` |
+| `eutopia-norma` | Delivers working principles to the context, in layers | `eutopia-agency` |
 
 **`eutopia-rsi` ships two executables**: the agent-side component and the judge. They
 share a repository because they share the ledger's data shapes; they do not share an
@@ -435,7 +435,7 @@ that change, release and retire together.
 | Count | Value |
 |:--|--:|
 | Components | 58 |
-| Repositories | 15 |
+| Repositories | 16 |
 
 **Every repository, and the components it holds.** A repository exports one package per
 component it holds, so a component is installed, versioned and replaced on its own; the
@@ -443,10 +443,10 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, goal, llm, norma, jobs |
+| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, tool-credential, skill |
-| `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, approval |
+| `eutopia-execution` | subprocess, sandbox, sandbox-policy, permission, approval, jobs |
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
@@ -454,6 +454,7 @@ repository is only where its source lives.
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
 | `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |
+| `eutopia-agency` | norma, goal |
 | `eutopia-cli` | cli |
 | `eutopia-ui-server` | ui-server |
 | `eutopia-client` | client |
