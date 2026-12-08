@@ -7,7 +7,7 @@ How to obtain a running Eutopia instance, and how to verify it is working.
 ## Scope
 
 This is a how-to. It assumes a POSIX host with a working Guix. It does not explain why
-there is only one acquisition path — that is in [Distribution](distribution.md).
+there is only one acquisition path — that is in [Distribution](../explanation/distribution.md).
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ there is only one acquisition path — that is in [Distribution](distribution.md
 | Guix | A working installation that can run `guix pull` |
 | Guile | 3.0 or newer, provided by Guix |
 
-**Windows and macOS are out of scope.** See [Design rationale](design-rationale.md).
+**Windows and macOS are out of scope.** See [Design rationale](../explanation/design-rationale.md).
 
 ## Add the channel
 
@@ -55,7 +55,7 @@ The smallest running instance:
                (inject sandbox subprocess))))
 ```
 
-Structure is in [Instance](instance.md). **`role` is mandatory.** Loading fails without it;
+Structure is in [Instance](../reference/instance.md). **`role` is mandatory.** Loading fails without it;
 there is no default role.
 
 ## Run
@@ -91,5 +91,5 @@ entirely normal until it needs to prevent something.
 ## What this document does not decide
 
 - Deploying to several machines: an operations concern, not this document.
-- Installing and placing the judge: see [Judge](judge.md).
+- Installing and placing the judge: see [Judge](../reference/judge.md).
 - Installing an interface: an interface is a separate client.

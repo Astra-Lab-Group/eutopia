@@ -7,7 +7,7 @@
 ## 范围
 
 这是一篇 how-to：它假设读者有一台 POSIX 主机与一个可用的 Guix。它不解释为什么
-只有一种获取方式——那在[分发](distribution.zh.md)。
+只有一种获取方式——那在[分发](../explanation/distribution.zh.md)。
 
 ## 前提
 
@@ -17,7 +17,7 @@
 | Guix | 一个可用的安装，能执行 `guix pull` |
 | Guile | 3.0 或更新，由 Guix 提供 |
 
-**Windows 与 macOS 不在当前范围。** 理由见[设计理由](design-rationale.zh.md)。
+**Windows 与 macOS 不在当前范围。** 理由见[设计理由](../explanation/design-rationale.zh.md)。
 
 ## 加入 channel
 
@@ -55,7 +55,7 @@ guix describe          # astra-guix 必须带着一个 commit 出现
                (inject sandbox subprocess))))
 ```
 
-结构见[实例](instance.zh.md)。**`role` 必须写。** 缺角色时装载失败，不存在默认角色。
+结构见[实例](../reference/instance.zh.md)。**`role` 必须写。** 缺角色时装载失败，不存在默认角色。
 
 ## 运行
 
@@ -89,5 +89,5 @@ eutopia --instance ./local.scm "列出当前目录下的文件"
 ## 本文不决定什么
 
 - 部署到多台机器的方式：属于运维，不在本文。
-- 判官的安装与放置：见[判官](judge.zh.md)。
+- 判官的安装与放置：见[判官](../reference/judge.zh.md)。
 - 界面的安装：界面是一个独立客户端。

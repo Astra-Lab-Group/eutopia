@@ -3,7 +3,7 @@
 [English](developing.md) | 中文
 
 在迭代中构建、测试并钉住一个模块。这是一篇 how-to：它假定你已有一份 checkout
-和一套 Guix，并且不解释这些约束为什么存在——那由[分发](distribution.zh.md)说明。
+和一套 Guix，并且不解释这些约束为什么存在——那由[分发](../explanation/distribution.zh.md)说明。
 
 ## 范围
 
@@ -52,7 +52,7 @@ guix build --with-commit=eutopia-kernel=<sha> -f guix.scm
 ```
 
 channel 不受影响。这是运行本地或替代源码的唯一被许可方式；它保护的规则见
-[分发](distribution.zh.md)。
+[分发](../explanation/distribution.zh.md)。
 
 ## 常见故障
 

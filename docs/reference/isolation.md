@@ -100,7 +100,7 @@ call, indistinguishable from a command that failed on its own.
 |:--|:--|:--|
 | Linux | Namespaces + cgroup + seccomp | Target platform |
 | macOS | Undetermined; `sandbox-exec` is deprecated | Not verified |
-| Windows | Out of scope | See [Design rationale](design-rationale.md) |
+| Windows | Out of scope | See [Design rationale](../explanation/design-rationale.md) |
 
 **The macOS mechanism is undetermined.** A harness on a macOS host provides no
 isolation guarantee until it is settled: the harness runs, but tool processes are

@@ -96,7 +96,7 @@ sequenceDiagram
 |:--|:--|:--|
 | Linux | 命名空间 + cgroup + seccomp | 目标平台 |
 | macOS | 待定；`sandbox-exec` 已废弃 | 未验证 |
-| Windows | 不在范围内 | 见[设计理由](design-rationale.zh.md) |
+| Windows | 不在范围内 | 见[设计理由](../explanation/design-rationale.zh.md) |
 
 **macOS 的机制未定，这是本版本的一个已知空缺。** 一台 macOS 主机上的 harness 在
 机制确定之前不提供隔离保证——它仍然运行，但工具进程只受文件系统权限约束。
