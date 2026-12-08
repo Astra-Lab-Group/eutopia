@@ -294,6 +294,23 @@ def test_no_release_declares_a_one_point_oh() -> None:
 
 # ---------------------------------------------------------------------------
 
+def test_every_component_has_a_document() -> None:
+    """Every component the tables name has a document that names it.
+
+    The architecture table lists a component in one sentence. A component whose name
+    appears only there has no contract: nothing states what it may and may not do, and
+    the assertions that would hold an implementation to it have nothing to be written
+    from. The table is where a component is *declared*; a document is where it is
+    *described*, and the two are different jobs.
+    """
+    texts = {doc.name: read(doc) for doc in en_docs()}
+    missing = []
+    for component in sorted(COMPONENTS):
+        if not any(component in text for text in texts.values()):
+            missing.append(component)
+    check("every component has a document that names it", not missing, ", ".join(missing))
+
+
 def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

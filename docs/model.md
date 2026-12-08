@@ -5,6 +5,10 @@ English | [中文](model.zh.md)
 The provider-neutral vocabulary a conversation is written in, and the boundary between what
 this layer knows and what the agent layer interprets.
 
+`eutopia-llm` is the component this layer ships: the model abstraction — one conversation,
+streamed, with usage accounting. Which provider, which model and which account are values it
+reads, not branches it takes.
+
 ## Scope
 
 This document fixes the model layer's interface: what a call takes, what it returns, how
