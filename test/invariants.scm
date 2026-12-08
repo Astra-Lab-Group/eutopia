@@ -13,8 +13,10 @@
 (use-modules (srfi srfi-1)
              (ice-9 format))
 
-;;; The module under test. An implementation provides it at (eutopia permission).
-(use-modules (eutopia permission))
+;;; The modules under test. Implementations provide them at (eutopia permission) and
+;;; (eutopia subprocess).
+(use-modules (eutopia permission)
+             (eutopia subprocess))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Harness
@@ -156,10 +158,15 @@
 ;; component that exported a way to ask a human, to admit a peer, or to switch itself off
 ;; would have made a decision this document says it does not make.
 
-(define (exports? name)
-  (let ((m (resolve-module '(eutopia permission))))
-    (and (module-defined? m name)
-         (procedure? (module-ref m name)))))
+;; A module exports a name when it has a variable bound to it. `module-defined?` reports
+;; whether a variable exists; a srfi-9 predicate is a macro, so `procedure?` on its
+;; reference is not the test — the variable's existence is.
+(define (module-exports? module-name name)
+  (let ((m (resolve-module module-name)))
+    (and (module-variable m name) #t)))
+
+(define (exports? name) (module-exports? '(eutopia permission) name))
+(define (subprocess-exports? name) (module-exports? '(eutopia subprocess) name))
 
 (check-that "the component exports no way to ask a human"
   ;; eutopia-approval's question, not this component's.
@@ -185,17 +192,17 @@
 ;;; ---------------------------------------------------------------------------
 
 (define (run program args)
-  "Start PROGRAM with ARGS and read its result to completion."
-  (let ((handle (start program args)))
-    (release handle)
-    (result handle)))
+  "Start PROGRAM with ARGS and read its result to completion.
+The read waits for the process to end; `release` is for stopping a process early, not for
+finishing one."
+  (result (start program args)))
 
 (check-that "a start that succeeds yields a handle the component owns"
   ;; "A process exists, and `handle` refers to it."
   ;; Guarded by the export check: without an implementation `start` is unbound, and a
   ;; `catch` that swallowed that would report a passing assertion about a component that
   ;; does not exist.
-  (and (exports? 'start)
+  (and (subprocess-exports? 'start)
        (let ((h (start "true" '())))
          (and (handle? h)
               (begin (release h) #t)))))
@@ -212,7 +219,7 @@
 (check-that "releasing ends the process, and no half-detached process remains"
   ;; "There is no half-detached state in which a process runs with nothing responsible for
   ;;  it."
-  (and (exports? 'start)
+  (and (subprocess-exports? 'start)
        (let* ((h (start "sleep" '("30")))
               (before (handle-running? h)))
          (release h)
@@ -221,7 +228,7 @@
 
 (check-that "reading a finished handle reports how it ended"
   ;; "How a process ended is a fact, not a verdict."
-  (and (exports? 'start)
+  (and (subprocess-exports? 'start)
        (let ((r (run "true" '())))
          (and (exit-status? r)
               (zero? (exit-code r))))))
@@ -230,7 +237,7 @@
   ;; "| The caller reads a handle whose process is still running | Nothing yet: the read
   ;;  waits | A handle that has not finished yields nothing yet; it does not yield a partial
   ;;  result that would be mistaken for the whole."
-  (and (exports? 'start)
+  (and (subprocess-exports? 'start)
        (let* ((h (start "sleep" '("2")))
               (started (handle-running? h))
               (r (result h)))               ; blocks until the process ends
@@ -247,6 +254,11 @@
              (not (zero? (exit-code r))))))
     (lambda (key . args) #f)))
 
+(define (run/limited program args limit)
+  "Like `run`, but with the caller's output bound set to LIMIT."
+  (let ((h (start/limited program args limit)))
+    (result h)))
+
 (check-that "output beyond the caller's limit is truncated, and the result says so"
   ;; "Output beyond the caller's bound is dropped, not buffered without end; the result says
   ;;  it was truncated."
@@ -257,11 +269,11 @@
 (check-that "the component exports no way to interpret a command"
   ;; "It does not interpret a command." A shell is a setting of eutopia-tool-terminal, not
   ;; something this component does.
-  (not (exports? 'shell-command?)))
+  (not (subprocess-exports? 'shell-command?)))
 
 (check-that "the component exports no way to decide whether to start"
   ;; "That is eutopia-permission's decision, made before this component is called."
-  (not (exports? 'permission-allowed?)))
+  (not (subprocess-exports? 'permission-allowed?)))
 
 (format #t "~%passed: ~a  failed: ~a~%"
         passed failed)
