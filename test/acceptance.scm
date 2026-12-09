@@ -372,6 +372,53 @@
                            (string-contains (message-text m) "from the first run")))
                     sent)))))))
 
+;; PLAN.md §0.1.0, acceptance 1: "One command completes a task that needs several
+;; tool calls."
+;;
+;; The first check drives one tool call and a conclusion, which is the loop working — not
+;; this condition. This one needs the task to *require* several calls: the model asks for a
+;; tool, gets its result, asks again from what it learned, and only then concludes. Each
+;; answer is visible in the next request, so a loop that dropped a tool result or concluded
+;; after the first call would fail here rather than pass quietly.
+(check-that "a task that needs several tool calls runs to a conclusion"
+  (let* ((record (open-record "task-many"))
+         (box (make-recorder))
+         (provider (make-provider box
+                    (list (call-reply "m1" 'echo (list (cons 'text "first")))
+                          (call-reply "m2" 'echo (list (cons 'text "second")))
+                          (call-reply "m3" 'echo (list (cons 'text "third")))
+                          (text-reply "three calls, one conclusion"))))
+         (surface (make-surface
+                   (list (cons 'echo (list (cons 'description "Echo the text back.")
+                                           (cons 'parameters '(object (text string)))
+                                           (cons 'execute (lambda (args)
+                                                            (let ((p (assq 'text args)))
+                                                              (and p (cdr p))))))))))
+         (agent-entry (make-agent 'a-many record)))
+    (agent-loop-configure! (list 'provider provider) (list 'tools surface) (list 'window 200000))
+    (agent-loop-start agent-entry (task "say three things, one at a time"))
+    (let* ((steps (let loop ((n 0) (acc '()))
+                    (if (> n 10)
+                        (reverse acc)
+                        (let* ((s (agent-loop-step agent-entry))
+                               (next (cons s acc)))
+                          (if (eq? (car s) 'continue)
+                              (loop (+ n 1) next)
+                              (reverse next))))))
+           ;; The loop accumulates newest first, so reversed the steps read oldest first and
+           ;; the run's last step is the last element.
+           (last-step (car (reverse steps)))
+           (calls (length (filter (lambda (r) (assq 'tools r)) (recorded box))))
+           (tool-results (filter (lambda (e) (eq? (entry-kind-of e) 'tool-result))
+                                 (session-entries record))))
+      (and (eq? (car last-step) 'done)
+           (equal? (cadr last-step) '(concluded "three calls, one conclusion"))
+           ;; Three model turns each asked for a tool, and three results came back. The
+           ;; fourth request is the one that concluded without asking.
+           (>= calls 3)
+           (>= (length tool-results) 3)
+           (equal? (length (recorded box)) 4)))))
+
 ;; ---------------------------------------------------------------------------
 ;; The result
 ;; ---------------------------------------------------------------------------

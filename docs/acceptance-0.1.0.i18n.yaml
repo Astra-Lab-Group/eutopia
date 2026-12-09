@@ -1,0 +1,23 @@
+# Bilingual-pair consistency record for acceptance-0.1.0.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # 0.1.0 acceptance
+  en: 921aed892a82e5f6
+  zh: 88c6e8aa483eb674
+/2/2:  # 0.1.0 acceptance › Scope
+  en: aef54f76b66c5334
+  zh: a6fd803c69a8f72d
+/3/3:  # 0.1.0 acceptance › The block, verbatim
+  en: 5304b2ab616370fa
+  zh: 2d51f44d35a0b1a8
+/4/4:  # 0.1.0 acceptance › Evidence
+  en: c1e84e9324f9fadd
+  zh: 55b8dc5935b31602
+/5/5:  # 0.1.0 acceptance › Gap: acceptance 3
+  en: 30815a9e79a61eca
+  zh: 69448405b4a48f46
+/6/6:  # 0.1.0 acceptance › Also observed, not an acceptance condition
+  en: 6594cc2ebf366947
+  zh: a24999044d96a03b
