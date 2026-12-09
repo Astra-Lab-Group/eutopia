@@ -230,6 +230,18 @@ to ten megabytes over a long task, and an append costs the same at the end as at
 reads the entries after it and continues the fold. A restart costs the entries written since
 the last watermark, not the whole record.
 
+**A resumed task continues the conversation, it does not restart it.** The record is the only
+transcript: an agent that starts on a record it did not create reads the task, the replies and
+the tool results before it sends its first message to the model. Nothing the conversation needs
+lives in the process, so a task interrupted at any point can be picked up by a process that
+never saw its beginning — and produces the same next message it would have produced had it
+never stopped.
+
+**An interrupted turn is a turn that did not happen.** An entry that was being written when
+the process stopped is discarded on load; the record keeps only whole entries. The task then
+resumes from the last completed turn, which may repeat a model call — a repeated call is a
+cost, and a half-written entry folded into the conversation would be a wrong answer.
+
 ## Privacy
 
 **A record holds what a task did**: paths, command lines, file contents a tool read, and the
