@@ -69,4 +69,9 @@ acceptance:
 	  echo "the assembled run cannot happen"; \
 	  exit 1; \
 	fi
+# Guile caches compiled modules beside their source and will happily run a stale
+# `.go` whose source no longer matches it: a failed assertion edited in by hand
+# still reported `passed: 8 failed: 0`. Clearing the cache before the run is the
+# difference between testing the source and testing last week's build.
+	rm -f test/acceptance.scm.go
 	guile -L src test/acceptance.scm
