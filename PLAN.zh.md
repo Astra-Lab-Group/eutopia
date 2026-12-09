@@ -173,15 +173,25 @@
 这是一个独立项目，不是本仓里的一个文件：它需要名字、发布线与自己的文档，而且服务这里每一个
 Scheme 仓，不只这一个。只记录，未开始。
 
+**社区工具是风格检查器，而语义的那一半 Guile 自带。** 在一个含未绑定名字与错误参数数量的文件上
+实测：`sift lint` 报 0 warnings、0 errors，而 `guild compile -W3` 两个都报。`scm-checker` 是
+风格 linter，`skint` 是解释器，而 Guix 的 210 个 Guile 包里没有任何 Scheme linter。所以语义
+检查就是 `guild compile -W3`（已经是 `make compile` 关卡），这里没有需要自写的东西。
+
+**剩下的是 `sift`，而它现在是一个带修复的 fork，不是一个依赖。** 它的 111 条规则是它做得好的
+风格检查；它的编译器集成本来就存在，但只有语言服务器在用。这个 fork 给 `lint` 与 `ci` 加上了
+`--compiler`，补丁在 `https://github.com/jjba23/sift/pull/36`。
+
 **它打包在 `capsa`，不是 `astra-guix`。** Capsa 是发布本项目自有工具的那个 channel——`gradus`
 已经在那里，带一个把 store 路径烘进去的启动器——而 `astra-guix` 承载的是舰队运行所依赖的基础
-设施。贡献者为了检查自己的工作而安装的工具属于前者。
+设施。贡献者为了检查自己的工作而安装的工具属于前者。打包**这个 fork**而不是上游包是刻意的：
+上游只有一个作者、五周大，而且 `sift` 不在 Guix 里，为它写包就会钉住一个我们无法控制的提交。
 
-| # | 工作 | 为什么不是一条 Makefile 规则 |
+| # | 工作 | 状态 |
 |--:|:--|:--|
-| 1 | 一个命令，对一组文件先跑 reader 再跑编译器 | 按顺序跑两次是一个约定；一个命令是一个事实 |
-| 2 | 一份报告，按文件与位置排序，语法失败在前 | 对一段读不出来的表单报语义警告是噪声 |
-| 3 | 一个 `capsa` 包，照 `capsa/packages/gradus.scm` 的样式：树放在 `share/`，启动器把 store 路径烘进去 | 不 vendor 副本的仓库也会需要它 |
+| 1 | `lint` 与 `ci` 上的 `--compiler` | 已完成，在 fork 里；PR 待合并 |
+| 2 | 从 fork 打一个 `capsa` 包，照 `capsa/packages/gradus.scm` | 下一个 |
+| 3 | 当作建议用，不当关卡：关卡是 `guild compile` | 已决定 |
 
 ### `astra-guix` —— 向量后端
 

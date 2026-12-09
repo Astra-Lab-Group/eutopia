@@ -197,16 +197,29 @@ This is an independent project, not a file in this repository: it needs a name, 
 and its own documentation, and it serves every Scheme repository here rather than this one.
 Recorded rather than started.
 
+**The community tools are style checkers, and the semantic half is already Guile's.** Measured
+on one file with an unbound name and a wrong argument count: `sift lint` reports 0 warnings and
+0 errors, while `guild compile -W3` reports both. `scm-checker` is a style linter, `skint` is an
+interpreter, and Guix's 210 Guile packages contain no Scheme linter at all. So the semantic
+check is `guild compile -W3` (already the `make compile` gate) and nothing here needs writing.
+
+**What remains is `sift`, and it is now a fork with a fix rather than a dependency.** Its rules
+are 111 style checks the project does well; its compiler integration existed but only the
+language server used it. The fork adds `--compiler` to `lint` and `ci`, and the patch is at
+`https://github.com/jjba23/sift/pull/36`.
+
 **It is packaged in `capsa`, not `astra-guix`.** Capsa is the channel that publishes this
 project's own tools — `gradus` is already there, with a launcher whose store paths are baked in —
 while `astra-guix` carries the infrastructure the fleet runs on. A tool a contributor installs
-to check their own work belongs with the first.
+to check their own work belongs with the first. Packaging the *fork* rather than the upstream
+package is deliberate: upstream is one author, five weeks old, and `sift` is not in Guix, so a
+package of it would pin a commit we do not control.
 
-| # | Work | Why it is not a Makefile rule |
+| # | Work | State |
 |--:|:--|:--|
-| 1 | A command that runs the reader and then the compiler over a file set | Two invocations in the right order is a convention; a command is a fact |
-| 2 | One report, ordered by file and position, with the syntactic failures first | A semantic warning about a form that could not be read is noise |
-| 3 | A `capsa` package, after the pattern `capsa/packages/gradus.scm` sets: the tree under `share/`, a launcher with store paths baked in | It will be wanted by repositories that do not vendor a copy |
+| 1 | `--compiler` on `lint` and `ci` | done, in the fork; PR open |
+| 2 | A `capsa` package from the fork, after `capsa/packages/gradus.scm` | next |
+| 3 | Use it as a suggestion, not a gate: `guild compile` is the gate | decided |
 
 ### `astra-guix` — the vector backend
 
