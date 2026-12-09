@@ -288,42 +288,21 @@
 ;;; tools.md — what the agent may call
 ;;; ===========================================================================
 
-(define (tools-ready?)
-  (need "eutopia-tools" '(eutopia tools) '(tools-register tools-visible tools-call)))
-
-;; tools.md: "The visible set and the callable set are the same set."
-(check-that "a tool that is not visible is refused rather than run"
-  (if (need "eutopia-tools" '(eutopia tools) '(tools-call denied? failed?))
-      (let* ((mod (resolve-module '(eutopia tools)))
-             (call (module-ref mod 'tools-call))
-             (denied? (module-ref mod 'denied?))
-             (failed? (module-ref mod 'failed?))
-             (r (call (name 'not-registered) (arguments '()))))
-        ;; A refusal is a returned value, and it is not a failure: nothing ran.
-        (and (denied? r) (not (failed? r))))
-      #f))
-
-;; tools.md: "Registering a name twice is an error rather than a replacement."
-(check-that "registering the same tool name twice is an error"
-  (if (tools-ready?)
-      (let* ((reg (module-ref (resolve-module '(eutopia tools)) 'tools-register))
-             (outcome (catch #t
-                        (lambda ()
-                          (reg (name 'twice) (schema '()) (execute (lambda (call) call)))
-                          (reg (name 'twice) (schema '()) (execute (lambda (call) call))))
-                        (lambda (key . args) (cons key args)))))
-        (pair? outcome))
-      #f))
-
-;; tools.md: "A refusal and a failure are different results."
-(check-that "a refusal is distinguishable from a tool that ran and failed"
-  (if (need "eutopia-tools" '(eutopia tools) '(tools-call denied? failed?))
-      (let* ((call (module-ref (resolve-module '(eutopia tools)) 'tools-call))
-             (denied? (module-ref (resolve-module '(eutopia tools)) 'denied?))
-             (failed? (module-ref (resolve-module '(eutopia tools)) 'failed?))
-             (r (call (name 'absent) (arguments '()))))
-        (and (denied? r) (not (failed? r))))
-      #f))
+;;; The registry and the call protocol are one component, and they live in one
+;;; repository: `eutopia-tools`. This repository used to carry a second module of
+;;; the same name, which shadowed the real one whenever both source roots were on
+;;; the load path — whichever came first silently won.
+;;;
+;;; Two situations are correct and this invariant distinguishes them from the
+;;; wrong one. Alone, this repository resolves no `(eutopia tools)` at all. With
+;;; the owning repository on the path, the module resolves to it. What is
+;;; forbidden is a look-alike here, which would make the answer depend on path
+;;; order.
+(check-that "the core ships no second module under the registry's name"
+  (let ((iface (false-if-exception (resolve-interface '(eutopia tools)))))
+    (cond ((not iface) #t)
+          (else (let ((file (module-filename iface)))
+                  (and file (string-contains file "eutopia-tools") #t))))))
 
 
 ;;; ===========================================================================

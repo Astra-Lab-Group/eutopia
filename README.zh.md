@@ -38,7 +38,7 @@ DeepSeek Harness 的发行版，不是 Astra Harness 的分支，也不是它们
 | [隔离](docs/isolation.zh.md) | reference | harness 启动的进程如何被约束 |
 | [协议](docs/protocol.zh.md) | reference | 对外接口：传输、会话、能力 |
 | [会话](docs/session.zh.md) | reference | 一个任务如何被记录、投影与压缩 |
-| [工具](docs/tools.zh.md) | reference | 一个能力如何被声明、调用与返回 |
+| [工具](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/registry.zh.md) | reference | 一个能力如何被声明、调用与返回 |
 | [RSI](docs/rsi.zh.md) | reference | 观察、阈值、请求与台账 |
 | [判官](docs/judge.zh.md) | reference | 判官进程、它的接口与它的边界 |
 | [委派](docs/delegation.zh.md) | reference | 子智能体、团队与长任务目标 |

@@ -8,7 +8,8 @@
 ## 范围
 
 本文固定智能体层：注册表拥有什么、循环提供什么、以及一个文本贡献者可以做和不可以做什么。
-它不规定模型的接口（见[模型](model.zh.md)），也不定义工具调用协议（见[工具](tools.zh.md)）。
+它不规定模型的接口（见[模型](model.zh.md)），也不定义工具调用协议——那属于拥有它的组件：
+[工具](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/registry.zh.md)。
 
 ## 接口
 
