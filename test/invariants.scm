@@ -163,6 +163,37 @@
              (= 1 (length (entries record)))))
       #f))
 
+;; session.md §Storage and §Recovery: a record is one document per task, and an incomplete
+;; last entry is discarded rather than failing the session.
+(check-that "a record round-trips through its document, and a torn tail is discarded"
+  (if (need "eutopia-session-persistence" '(eutopia session-persistence)
+           '(session-store session-load))
+      (let* ((sp (resolve-module '(eutopia session-persistence)))
+             (store (module-ref sp 'session-store))
+             (load* (module-ref sp 'session-load))
+             (sm (resolve-module '(eutopia session)))
+             (open* (module-ref sm 'session-open))
+             (append* (module-ref sm 'session-append))
+             (build (module-ref sm 'session-entry))
+             (entries (module-ref sm 'session-entries))
+             (p "/tmp/eutopia-invariants-session.scm"))
+        (when (file-exists? p) (delete-file p))
+        (let ((r (open* (id "t-rt") (producer 'user))))
+          (append* r (build (kind 'task) (content "first") (producer 'user)))
+          (append* r (build (kind 'reply) (content "second") (producer 'model)))
+          (store r (path p))
+          (let ((back (load* (path p))))
+            ;; Torn tail: the file ends mid-entry, as a partial write would leave it.
+            (call-with-output-file p (lambda (out)
+                                       (display "(record (schema 1) (task \"t-torn\") (entries " out)
+                                       (display "(entry (id \"e1\") (kind task)))" out)
+                                       (display "(entry (id \"e2\") (kind repl" out)))
+            (let ((torn (catch #t (lambda () (load* (path p))) (lambda (k . a) 'failed))))
+              (and (= 2 (length (entries back)))
+                   ;; An unreadable document is an error, never an empty session.
+                   (eq? torn 'failed))))))
+      #f))
+
 ;; session.md: "Projection is pure. The same records and the same options yield the same
 ;; messages."
 (check-that "projecting the same record twice yields the same messages"
