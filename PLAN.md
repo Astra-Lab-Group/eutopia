@@ -197,11 +197,16 @@ This is an independent project, not a file in this repository: it needs a name, 
 and its own documentation, and it serves every Scheme repository here rather than this one.
 Recorded rather than started.
 
+**It is packaged in `capsa`, not `astra-guix`.** Capsa is the channel that publishes this
+project's own tools — `gradus` is already there, with a launcher whose store paths are baked in —
+while `astra-guix` carries the infrastructure the fleet runs on. A tool a contributor installs
+to check their own work belongs with the first.
+
 | # | Work | Why it is not a Makefile rule |
 |--:|:--|:--|
 | 1 | A command that runs the reader and then the compiler over a file set | Two invocations in the right order is a convention; a command is a fact |
 | 2 | One report, ordered by file and position, with the syntactic failures first | A semantic warning about a form that could not be read is noise |
-| 3 | Distribute through the Guix channel like every other tool here | It will be wanted by repositories that do not vendor a copy |
+| 3 | A `capsa` package, after the pattern `capsa/packages/gradus.scm` sets: the tree under `share/`, a launcher with store paths baked in | It will be wanted by repositories that do not vendor a copy |
 
 ### `astra-guix` — the vector backend
 
