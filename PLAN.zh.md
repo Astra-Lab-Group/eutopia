@@ -105,6 +105,73 @@
 
 `eutopia-cordis` 已建成，不在此重建；它列在第一行，因为它下面的一切都依据它书写。
 
+## 进行中的工作
+
+**这一节就是队列，放在这里，好让顺序在换上下文之后仍然活着。** 一行落地后，它移到所属批次
+的表里；排在最上面的就是接下来要做的。
+
+### `eutopia` —— 核心仓
+
+核心的十三个组件，契约写在 `docs/reference/`。`test/invariants.scm` 的二十二条断言里有九条
+通过，其余的点名还缺什么。
+
+| # | 组件 | 状态 |
+|--:|:--|:--|
+| 1 | `session` | 已建 |
+| 2 | `session-projection` | 已建 |
+| 3 | `llm` | 已建 |
+| 4 | `tools` | 已建 |
+| 5 | `session-persistence` | 已建 |
+| 6 | `session-query` | 已建（直接比较；尚无近似后端） |
+| 7 | `loader` | 下一个 |
+| 8 | `plugin-manager` | 下一个 |
+| 9 | `agent` | 下一个 |
+| 10 | `agent-loop` | |
+| 11 | `system-prompt` | |
+| 12 | `agent-instructions` | |
+| 13 | `hmr` | |
+| 14 | `config-editor` | |
+
+`hmr` 与 `config-editor` 在核心契约里，但不在 0.1.0 的组件表里；它们随这个仓库一起建，而不
+留给以后的发行版，因为仓库是一次建完的。
+
+### `astra-guix` —— 向量后端
+
+组织的 Guix channel 提供 `session-query` 在几千条以上时使用的向量库。
+
+| # | 工作 | 缘由 |
+|--:|:--|:--|
+| 1 | 一个 `usearch-c` 包：用 `-DUSEARCH_BUILD_LIB_C=ON` 构建，安装 `libusearch_c.so` 与 `c/usearch.h` | Guix 的 `usearch` 只装头文件，别的语言无从链接 |
+| 2 | 把同一处改动提交上游 | 一个从 C 用不了的包，对每个 C 调用方都是残缺的，不止我们 |
+
+`session-query` 不依赖这项工作：它直接比较，而几千条以下这就是对的答案。
+
+### `eutopia` —— 向量绑定，在 `astra-guix` 之后
+
+| # | 工作 |
+|--:|:--|
+| 1 | 经 `(system foreign)` 绑定 `usearch_init`、`usearch_add`、`usearch_search`、`usearch_size`、`usearch_free` |
+| 2 | 按头文件声明的顺序填 `usearch_init_options_t`，并用往返验证，而不是靠读 |
+| 3 | 保留直接比较的路径：索引是优化，契约就是这么写的 |
+
+### 仓库顺序，接着走
+
+| # | 仓库 | 组件 | 备注 |
+|--:|:--|--:|:--|
+| 3 | `eutopia-execution` | 6 | 已建：process、permission、confinement、approval、jobs、keyring |
+| 4 | `eutopia-storage` | 4 | 核心之后的下一个 |
+| 5 | `eutopia-tools` | 8 | |
+| 6 | `eutopia-context` | 2 | |
+| 7 | `eutopia-delegation` | 4 | |
+| 8 | `eutopia-protocol` | 4 | |
+| 9 | `eutopia-agency` | 2 | |
+| 10 | `eutopia-rsi` | 1 | |
+| 11 | `eutopia-cli` | 1 | |
+| 12 | `eutopia-security` | 2 | |
+| 13 | `eutopia-extensions` | 7 | |
+| 14 | `eutopia-ui-server` | 1 | |
+| 15 | `eutopia-desktop` | 1 | |
+
 ## 0.1.0 — 最小可运行
 
 **证明什么。** 这套内核可以驱动一个真实的智能体任务：接收一个任务，调用模型，
@@ -119,7 +186,7 @@
 `eutopia-session-persistence`、`eutopia-session-projection`、`eutopia-compaction`、
 `eutopia-token-meter`、`eutopia-tools`、`eutopia-tool-terminal`、`eutopia-subprocess`、
 `eutopia-sandbox`、`eutopia-permission`、`eutopia-keyring`、
-`eutopia-tool-credential`、`eutopia-cli`。
+`eutopia-tool-credential`、`eutopia-session-query`、`eutopia-cli`。
 
 **本版本内的建造顺序。** 版本选定集合，依赖关系给集合排序。四个批次，每一批在前一批
 存在之后即可建造：
@@ -211,7 +278,7 @@
 **证明什么。** 组件集合覆盖参照实现的全部能力，不含界面。
 
 **组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
-`eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`、`eutopia-session-query`、
+`eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`、
 `eutopia-compaction`。
 
 **额外的模型 provider 是 `eutopia-llm` 内的模块**，不是组件：provider 没有独立的生命周期。
