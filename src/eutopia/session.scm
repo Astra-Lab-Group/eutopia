@@ -10,6 +10,7 @@
   #:export (session-open session-append session-entries
             session-entry is-entry?
             entry-id-of entry-time-of entry-kind-of entry-content-of entry-producer-of
+            record-id-of record-entries-of
             ;; the keyword forms the contract is written in
             id producer entry kind content))
 
@@ -86,6 +87,9 @@
 
 ;; session.md: "Every interaction appends one record... An entry is never modified once
 ;; written." There is no operation here that replaces or removes one.
+(define (record-id-of r) (record-id r))
+(define (record-entries-of r) (record-entries r))
+
 (define (session-append record e)
   "Append ENTRY to RECORD; return the entry. The record keeps every entry, in order."
   (set-record-entries! record (append (record-entries record) (list e)))
