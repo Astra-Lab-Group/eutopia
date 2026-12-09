@@ -30,13 +30,16 @@
 /8/9/9:  # Plan › Work in progress › `eutopia` — the core repository
   en: 5f9e4b6d37bb4169
   zh: 2f3523d65746372d
-/8/10/10:  # Plan › Work in progress › `astra-guix` — the vector backend
+/8/10/10:  # Plan › Work in progress › Documentation language, across every repository
+  en: f5d625ac018fd032
+  zh: f0c764e3c89d67e1
+/8/11/11:  # Plan › Work in progress › `astra-guix` — the vector backend
   en: 72071376133a0957
   zh: a4ba609404a6afff
-/8/11/11:  # Plan › Work in progress › `eutopia` — the vector binding, after `astra-guix`
+/8/12/12:  # Plan › Work in progress › `eutopia` — the vector binding, after `astra-guix`
   en: d0b6a584461dccb1
   zh: 84a1891983c27237
-/8/12/12:  # Plan › Work in progress › Repository order, resumed
+/8/13/13:  # Plan › Work in progress › Repository order, resumed
   en: fd6bc5332355ec2c
   zh: afc7ef036a0e7fb4
 /9/9:  # Plan › 0.1.0 — smallest running system

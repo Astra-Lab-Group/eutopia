@@ -152,6 +152,30 @@ assertion in `test/invariants.scm` passes; `make check` is green.
 built with this repository rather than left for a later release, because a repository is built
 once and completely.
 
+### Documentation language, across every repository
+
+**Five repositories carry their Chinese inline, in a `## 中文` section of the same file; three
+carry it as a translated file beside the original with a recorded pairing.** The standard is
+the second: `foo.md` + `foo.zh.md` + `foo.i18n.yaml`, checked by `verify-pairing.py`, which is
+what `eutopia`, `eutopia-cordis` and `eutopia-execution` use. The inline convention was an
+earlier answer, it drifts (a translated section can be shortened without anything noticing),
+and a repository whose check accepts it cannot be verified the same way as the others.
+
+Every README and every document moves to the paired form. This is mechanical but it touches
+twenty documents across five repositories plus their READMEs and `mkdocs.yml` navigation, so it
+is its own piece of work rather than a side effect of building a component.
+
+| # | Repository | Documents to convert |
+|--:|:--|--:|
+| 1 | `eutopia-storage` | 5 |
+| 2 | `eutopia-tools` | 10 |
+| 3 | `eutopia-context` | 3 |
+| 4 | `eutopia-delegation` | 2 |
+| 5 | `eutopia-protocol` | 4 |
+
+Each repository's `verify-bilingual.py` becomes `verify-pairing.py` with the same interface as
+the three that already use it, so `make check` is the same command everywhere.
+
 ### `astra-guix` — the vector backend
 
 The organisation's Guix channel carries the vector library that `session-query` uses above a few
