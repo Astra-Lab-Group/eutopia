@@ -18,6 +18,7 @@
   #:use-module ((eutopia llm) #:hide (id name content arguments))
   #:use-module (eutopia session)
   #:use-module ((eutopia agent) #:hide (id))
+  #:use-module (eutopia session-persistence)
   #:use-module (eutopia agent-loop))
 
 ;; ---------------------------------------------------------------------------
@@ -148,6 +149,26 @@
 
 (define (open-record name)
   (session-open (id name) (producer 'acceptance)))
+
+(define *temp-root* #f)
+
+(define (make-temp-dir)
+  "A fresh directory for one check. A fixed path would let two runs of this file interfere,
+   and would leave the previous run's record behind to be resumed by accident.
+
+   `set!` returns nothing in Guile, so it cannot be the value of an `or`; the path is bound
+   first and assigned second."
+  (if *temp-root*
+      *temp-root*
+      (let loop ((n 0))
+        (let ((p (string-append "/tmp/eutopia-acceptance-"
+                                (number->string (getpid))
+                                "-" (number->string n))))
+          (cond ((file-exists? p) (loop (+ n 1)))
+                (else
+                 (mkdir p)
+                 (set! *temp-root* p)
+                 p))))))
 
 ;; ---------------------------------------------------------------------------
 ;; The acceptance
@@ -302,6 +323,54 @@
       (and (equal? (car step) 'done)
            (let ((c (cadr step)))
              (and (eq? (car c) 'failed) (eq? (cadr c) 'rate-limited)))))))
+
+;; ---------------------------------------------------------------------------
+;; 8. A run that stops mid-task resumes from the record on disk.
+;;
+;; The point of writing every turn is this: a task can be picked up by a process that never
+;; saw the beginning of it. The test does exactly what a restart does -- store the record,
+;; read it back into a new record object, and continue with a fresh agent -- so it fails if
+;; anything the conversation needs lives only in the loop's memory.
+(check-that "a run resumes from the record on disk and finishes the task"
+  (let* ((file (string-append (make-temp-dir) "/session.scm"))
+         (surface (make-surface
+                   (list (cons 'echo (list (cons 'description "Echo.")
+                                           (cons 'parameters '(object (text string)))
+                                           (cons 'execute (lambda (args)
+                                                            (let ((p (assq 'text args)))
+                                                              (and p (cdr p))))))))))
+         ;; First process: the task arrives, the model asks for a tool, then it stops.
+         (first-record (open-record "task-8"))
+         (first-box (make-recorder))
+         (first-provider (make-provider
+                          first-box
+                          (list (call-reply "c1" 'echo (list (cons 'text "from the first run"))))))
+         (first-agent (make-agent 'a8 first-record)))
+    (agent-loop-configure! (list 'provider first-provider) (list 'tools surface))
+    (agent-loop-start first-agent (task "echo something, then continue later"))
+    (let ((step (agent-loop-step first-agent)))
+      (session-store first-record (path file))
+      ;; Second process: nothing of the first one survives except the file.
+      (let* ((second-record (session-load (path file)))
+             (second-box (make-recorder))
+             (second-provider (make-provider second-box
+                                (list (text-reply "finished after restart"))))
+             (second-agent (make-agent 'a8 second-record)))
+        (agent-loop-configure! (list 'provider second-provider) (list 'tools surface))
+        (agent-loop-start second-agent (task "echo something, then continue later"))
+        (let* ((step2 (agent-loop-step second-agent))
+               (sent (requests-messages (car (recorded second-box))))
+               (kinds (map entry-kind-of (session-entries second-record))))
+          (if (file-exists? file) (delete-file file))
+          (and (equal? step '(continue))
+               (equal? (car step2) 'done)
+               (equal? (cadr step2) '(concluded "finished after restart"))
+               (member 'tool-result kinds)
+               (member 'task kinds)
+               (any (lambda (m)
+                      (and (eq? (message-role m) 'tool)
+                           (string-contains (message-text m) "from the first run")))
+                    sent)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; The result
