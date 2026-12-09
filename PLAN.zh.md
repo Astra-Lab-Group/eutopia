@@ -219,7 +219,7 @@ Scheme 仓，不只这一个。只记录，未开始。
 | 3 | `eutopia-execution` | 6 | 已建：process、permission、confinement、approval、jobs、keyring |
 | 4 | `eutopia-storage` | 4 | 核心之后的下一个 |
 | 5 | `eutopia-tools` | 8 | 已建：注册表与九个工具，61/61 断言通过 |
-| 6 | `eutopia-context` | 2 | |
+| 6 | `eutopia-context` | 2 | 已建：token-meter 与 compaction，20/20 断言通过 |
 | 7 | `eutopia-delegation` | 4 | |
 | 8 | `eutopia-protocol` | 4 | |
 | 9 | `eutopia-agency` | 2 | |
