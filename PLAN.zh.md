@@ -224,7 +224,7 @@ Scheme 仓，不只这一个。只记录，未开始。
 | 8 | `eutopia-protocol` | 4 | |
 | 9 | `eutopia-agency` | 2 | |
 | 10 | `eutopia-rsi` | 1 | |
-| 11 | `eutopia-cli` | 1 | |
+| 11 | `eutopia-cli` | 1 | 已建：一个任务、一次运行、一个输出，9/9 断言通过 |
 | 12 | `eutopia-security` | 2 | 已建：keyring 与 access，21/21 断言通过 |
 | 13 | `eutopia-extensions` | 7 | |
 | 14 | `eutopia-ui-server` | 1 | |
@@ -245,6 +245,9 @@ Scheme 仓，不只这一个。只记录，未开始。
 `eutopia-token-meter`、`eutopia-tools`、`eutopia-tool-terminal`、`eutopia-subprocess`、
 `eutopia-sandbox`、`eutopia-permission`、`eutopia-keyring`、
 `eutopia-tool-credential`、`eutopia-session-query`、`eutopia-cli`。
+
+**本版本的二十个组件已全部建成**，每一个都带有从自身文档倒推的断言，而且凡是提供
+`make check` 的仓库——文档、编译器、断言三关——都是绿的。
 
 **本版本内的建造顺序。** 版本选定集合，依赖关系给集合排序。四个批次，每一批在前一批
 存在之后即可建造：

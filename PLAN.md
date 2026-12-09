@@ -254,7 +254,7 @@ below a few thousand entries.
 | 8 | `eutopia-protocol` | 4 | |
 | 9 | `eutopia-agency` | 2 | |
 | 10 | `eutopia-rsi` | 1 | |
-| 11 | `eutopia-cli` | 1 | |
+| 11 | `eutopia-cli` | 1 | built: one task, one run, one output, 9/9 assertions |
 | 12 | `eutopia-security` | 2 | built: keyring and access, 21/21 assertions |
 | 13 | `eutopia-extensions` | 7 | |
 | 14 | `eutopia-ui-server` | 1 | |
@@ -276,6 +276,10 @@ is not in this release.
 `eutopia-token-meter`, `eutopia-tools`, `eutopia-tool-terminal`, `eutopia-subprocess`,
 `eutopia-sandbox`, `eutopia-permission`, `eutopia-keyring`,
 `eutopia-tool-credential`, `eutopia-session-query`, `eutopia-cli`.
+
+**All twenty components of this release are built**, each with assertions written from its own
+document, and `make check` — documents, compiler, suite — is green in every repository that
+ships one.
 
 **Build order within this release.** The release chooses the set; dependencies order it.
 Four batches, each buildable once the batch before it exists:
