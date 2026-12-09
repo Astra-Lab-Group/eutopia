@@ -90,6 +90,55 @@ rewind are three uses of it.
 
 **`session-query` reads stored records, not the live session.** Its unit is many sessions.
 
+### Two kinds of question
+
+A structural query names what it wants: a time range, a kind, a task, a path a tool touched, a
+substring in the content. It answers by reading records.
+
+```scheme
+(session-query (across (path "/var/lib/eutopia/sessions"))
+               (where (kind tool-result)
+                      (since 1770000000)
+                      (content-matches "k8s manifest")))
+;; => ((session "task-7") (entry "e42") …)
+```
+
+A semantic query gives text and asks for entries that mean the same thing.
+
+```scheme
+(session-query (across (path "/var/lib/eutopia/sessions"))
+               (semantic "the deploy failed on the manifest")
+               (limit 10))
+;; => (((session "task-7") (entry "e42") (score 0.83)) …)
+```
+
+**A semantic query has two halves, and only one of them is search.** The text becomes a vector
+through `llm`'s embedding call; the vectors are then compared. Embedding costs a request, and
+the comparison costs arithmetic.
+
+**An entry's vector names the model that produced it.** Vectors from two models are not
+comparable, so an index built with one model is wrong for another. The record keeps the text;
+the vector is derived.
+
+### The index is a derived view
+
+**A vector index is built from records, and it can be dropped.** A session whose index is
+missing still answers structural queries; rebuilding the index reads the records again.
+Losing the index costs time and never history.
+
+**Scoring a few thousand entries needs no index at all.** Comparing a query vector against
+ten thousand 768-dimension vectors takes about 0.6 s, which is the same order as the embedding
+call that produced the query. Below that size, direct scoring is the simpler and faster answer.
+
+**Above that size, an index backend links a C library; it does not start a service.** The
+organisation's Guix channel carries a backend that answers this description: a header-only C++
+library, Apache-2.0, whose index files can be read without loading them into memory. A
+deployment that needs a different one writes it against the same contract.
+
+**The default backend is `usearch`.** It is HNSW, its index files are memory-mapped, and its
+C ABI is stable. A deployment that prefers another library — for its algorithm, its
+quantisation, or its licence — substitutes it without changing the query contract.
+
 ## Record entries
 
 | Kind | Content |
