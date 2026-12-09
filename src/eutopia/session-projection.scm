@@ -22,23 +22,23 @@
 ;; surface entry names the record entry it came from. An entry written by the model is on the
 ;; surface; an entry written for the record alone — a bookkeeping marker — is not."
 (define (on-surface? e)
-  (memq (entry-kind e) '(task reply tool-call tool-result summary conclusion)))
+  (memq (entry-kind-of e) '(task reply tool-call tool-result summary conclusion)))
 
 (define (entry->message e)
-  (list (cons 'role (case (entry-kind e)
+  (list (cons 'role (case (entry-kind-of e)
                       ((task) 'user)
                       ((reply conclusion summary) 'assistant)
                       ((tool-call tool-result) 'tool)
                       (else 'system)))
-        (cons 'content (entry-content e))
-        (cons 'from (entry-id e))))
+        (cons 'content (entry-content-of e))
+        (cons 'from (entry-id-of e))))
 
 ;; session.md: "Compaction changes the surface, not the record." A `compact` entry names a
 ;; range it covers; the surface skips those entries and shows the summary instead.
 (define (covered-ids entries)
   (append-map (lambda (e)
-                (if (eq? (entry-kind e) 'compact)
-                    (let ((c (entry-content e)))
+                (if (eq? (entry-kind-of e) 'compact)
+                    (let ((c (entry-content-of e)))
                       (or (assq-ref c 'covers) '()))
                     '()))
               entries))
@@ -49,6 +49,6 @@
   (let* ((entries (session-entries record))
          (covered (covered-ids entries))
          (visible (filter (lambda (e) (and (on-surface? e)
-                                           (not (member (entry-id e) covered))))
+                                           (not (member (entry-id-of e) covered))))
                           entries)))
     (map entry->message visible)))
