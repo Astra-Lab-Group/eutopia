@@ -268,12 +268,16 @@
 ;; model.md: "An error is one of a closed set — refused, rate-limited, context-too-long,
 ;; transport failure — never a provider's prose passed through."
 (check-that "a call reports one of a closed set of failures"
-  (if (need "eutopia-llm" '(eutopia llm) '(llm-call failure-kind))
-      (let ((kind (module-ref (resolve-module '(eutopia llm)) 'failure-kind)))
-        (equal? (sort (map kind '(refused rate-limited context-too-long transport))
-                      (lambda (a b) (string<? (symbol->string a) (symbol->string b))))
-                (sort '(refused rate-limited context-too-long transport)
-                      (lambda (a b) (string<? (symbol->string a) (symbol->string b))))))
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call closed-failure-kinds failure-kind-of))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (kinds (module-ref mod 'closed-failure-kinds))
+             (kind-of (module-ref mod 'failure-kind-of))
+             ;; no provider configured: a transport failure, from the closed set.
+             (f (call '())))
+        (and (memq (kind-of f) (kinds))
+             (equal? (sort (map symbol->string (kinds)) string<?)
+                     '("context-too-long" "rate-limited" "refused" "transport"))))
       #f))
 
 ;;; ===========================================================================
