@@ -135,6 +135,27 @@
 `hmr` 与 `config-editor` 在核心契约里，但不在 0.1.0 的组件表里；它们随这个仓库一起建，而不
 留给以后的发行版，因为仓库是一次建完的。
 
+### 文档语言，覆盖每个仓库
+
+**五个仓把中文内嵌在同一份文件的 `## 中文` 一节里；三个仓用与原文并列的译本，并记录配对。**
+标准是后者：`foo.md` + `foo.zh.md` + `foo.i18n.yaml`，由 `verify-pairing.py` 校验——`eutopia`、
+`eutopia-cordis`、`eutopia-execution` 用的是这个。内嵌是更早的答案，它会漂移（译文章节可以
+被缩短而没有任何东西发现），而且一个接受它的仓库无法用与其它仓库相同的方式校验。
+
+每份 README 和每份文档都迁到配对形式。这是机械工作，但它触及五个仓的二十份文档以及各自的
+README 与 `mkdocs.yml` 导航，所以它是独立的一项工作，而不是建组件时的副产品。
+
+| # | 仓库 | 待转换文档数 |
+|--:|:--|--:|
+| 1 | `eutopia-storage` | 5 |
+| 2 | `eutopia-tools` | 10 |
+| 3 | `eutopia-context` | 3 |
+| 4 | `eutopia-delegation` | 2 |
+| 5 | `eutopia-protocol` | 4 |
+
+各仓的 `verify-bilingual.py` 换成 `verify-pairing.py`，接口与已经在用的那三个相同，这样
+`make check` 在每个仓都是同一条命令。
+
 ### `astra-guix` —— 向量后端
 
 组织的 Guix channel 提供 `session-query` 在几千条以上时使用的向量库。
