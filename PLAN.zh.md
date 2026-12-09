@@ -124,12 +124,16 @@
 **本版本内的建造顺序。** 版本选定集合，依赖关系给集合排序。四个批次，每一批在前一批
 存在之后即可建造：
 
-| 批次 | 组件 | 数量 |
-|:--|:--|--:|
-| 1 | `eutopia-cordis` | 1 |
-| 2 | agent、keyring、llm、loader、permission、session、subprocess、tool-credential、tools | 9 |
-| 3 | agent-loop、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter | 7 |
-| 4 | cli、compaction、tool-terminal | 3 |
+| 批次 | 组件 | 数量 | 已交付 |
+|:--|:--|--:|:--|
+| 1 | `eutopia-cordis` | 1 | `eutopia-cordis` |
+| 2 | agent、keyring、llm、loader、permission、session、subprocess、tool-credential、tools | 9 | permission、subprocess |
+| 3 | agent-loop、plugin-manager、sandbox、session-persistence、session-projection、system-prompt、token-meter | 7 | sandbox、sandbox-policy |
+| 4 | cli、compaction、tool-terminal | 3 | |
+
+**批次排序的是依赖，而依赖没有改变；改变的是哪些组件已经存在。** `eutopia-execution` 在交付
+它那批 batch 2 组件的同时交付了 `sandbox`，所以 `tool-terminal`（批次 4）与 `compaction`
+（批次 4）如今依赖已满足，可以开工。
 
 **同一批次内的组件互不依赖，可以任意顺序建造。** 一个组件出现在它所依赖的最后一个组件
 之后的那一批里。
