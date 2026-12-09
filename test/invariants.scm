@@ -130,7 +130,7 @@
 
 (define (session-ready?)
   (need "eutopia-session" '(eutopia session)
-        '(session-open session-append session-entries)))
+        '(session-open session-append session-entries session-entry is-entry?)))
 
 ;; session.md: "An entry is never modified once written. Compaction does not delete entries."
 (check-that "the record has no operation that modifies or removes an entry"
@@ -143,13 +143,23 @@
 ;; session.md: "Each entry carries an identifier, a time, a kind and its content."
 (check-that "an appended entry carries an identifier, a time, a kind and its content"
   (if (session-ready?)
-      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
-             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
-             (entries (module-ref (resolve-module '(eutopia session)) 'session-entries))
+      (let* ((mod (resolve-module '(eutopia session)))
+             (open* (module-ref mod 'session-open))
+             (append* (module-ref mod 'session-append))
+             (entries (module-ref mod 'session-entries))
+             (build (module-ref mod 'session-entry))
+             (is-entry? (module-ref mod 'is-entry?))
+             (e-id (module-ref mod 'entry-id-of))
+             (e-time (module-ref mod 'entry-time-of))
+             (e-kind (module-ref mod 'entry-kind-of))
+             (e-content (module-ref mod 'entry-content-of))
              (record (open* (id "task-1") (producer 'user)))
-             (e (append* record (entry (kind 'task) (content "do the thing") (producer 'user)))))
-        (and (e (assq-ref e 'id)) (assq-ref e 'time)
-             (eq? (assq-ref e 'kind) 'task) (assq-ref e 'content)
+             (e (append* record (build (kind 'task) (content "do the thing") (producer 'user)))))
+        (and (is-entry? e)
+             (string? (e-id e))
+             (number? (e-time e))
+             (eq? (e-kind e) 'task)
+             (equal? (e-content e) "do the thing")
              (= 1 (length (entries record)))))
       #f))
 
@@ -160,8 +170,9 @@
       (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
              (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
              (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
              (record (open* (id "t") (producer 'user)))
-             (_ (append* record (entry (kind 'task) (content "x") (producer 'user))))
+             (_ (append* record (build (kind 'task) (content "x") (producer 'user))))
              (a (project record (window 200000) (task "t")))
              (b (project record (window 200000) (task "t"))))
         (equal? a b))
