@@ -182,6 +182,27 @@ so it is its own piece of work rather than a side effect of building a component
 Each repository's `verify-bilingual.py` becomes `verify-pairing.py` with the same interface as
 the three that already use it, so `make check` is the same command everywhere.
 
+### A combined Scheme check tool
+
+**Two tools answer two different questions, and both are needed.** `guild compile -W3` checks
+that a file compiles and reports unbound names, wrong argument counts and macro order; Gradus's
+`scripts/check-syntax.scm` reads every form and reports the first that cannot be read. Measured
+on the same file, the reader accepts a file with an unbound name and a wrong argument count —
+the compiler is the semantic half, the reader the syntactic one.
+
+**They should be one command.** A contributor asked to run two tools in the right order will run
+one of them. A combined tool reads first, compiles second, and reports both in one report.
+
+This is an independent project, not a file in this repository: it needs a name, a release line
+and its own documentation, and it serves every Scheme repository here rather than this one.
+Recorded rather than started.
+
+| # | Work | Why it is not a Makefile rule |
+|--:|:--|:--|
+| 1 | A command that runs the reader and then the compiler over a file set | Two invocations in the right order is a convention; a command is a fact |
+| 2 | One report, ordered by file and position, with the syntactic failures first | A semantic warning about a form that could not be read is noise |
+| 3 | Distribute through the Guix channel like every other tool here | It will be wanted by repositories that do not vendor a copy |
+
 ### `astra-guix` — the vector backend
 
 The organisation's Guix channel carries the vector library that `session-query` uses above a few
