@@ -128,8 +128,8 @@ the next actions.
 
 ### `eutopia` — the core repository
 
-The thirteen components of the core, their contracts written in `docs/reference/`. Nine of the
-twenty-two assertions in `test/invariants.scm` pass; the rest name what is still missing.
+The thirteen components of the core, their contracts written in `docs/reference/`. Every
+assertion in `test/invariants.scm` passes; `make check` is green.
 
 | # | Component | State |
 |--:|:--|:--|
@@ -139,14 +139,14 @@ twenty-two assertions in `test/invariants.scm` pass; the rest name what is still
 | 4 | `tools` | built |
 | 5 | `session-persistence` | built |
 | 6 | `session-query` | built (direct comparison; no approximate backend yet) |
-| 7 | `loader` | next |
-| 8 | `plugin-manager` | next |
-| 9 | `agent` | next |
-| 10 | `agent-loop` | |
-| 11 | `system-prompt` | |
-| 12 | `agent-instructions` | |
-| 13 | `hmr` | |
-| 14 | `config-editor` | |
+| 7 | `loader` | built |
+| 8 | `plugin-manager` | built |
+| 9 | `agent` | built |
+| 10 | `agent-loop` | built |
+| 11 | `system-prompt` | built |
+| 12 | `agent-instructions` | built |
+| 13 | `hmr` | built |
+| 14 | `config-editor` | built |
 
 `hmr` and `config-editor` are in the core's contract but not in 0.1.0's component list; they are
 built with this repository rather than left for a later release, because a repository is built

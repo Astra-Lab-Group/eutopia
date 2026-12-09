@@ -112,8 +112,8 @@
 
 ### `eutopia` —— 核心仓
 
-核心的十三个组件，契约写在 `docs/reference/`。`test/invariants.scm` 的二十二条断言里有九条
-通过，其余的点名还缺什么。
+核心的十三个组件，契约写在 `docs/reference/`。`test/invariants.scm` 的断言全部通过，
+`make check` 是绿的。
 
 | # | 组件 | 状态 |
 |--:|:--|:--|
@@ -123,14 +123,14 @@
 | 4 | `tools` | 已建 |
 | 5 | `session-persistence` | 已建 |
 | 6 | `session-query` | 已建（直接比较；尚无近似后端） |
-| 7 | `loader` | 下一个 |
-| 8 | `plugin-manager` | 下一个 |
-| 9 | `agent` | 下一个 |
-| 10 | `agent-loop` | |
-| 11 | `system-prompt` | |
-| 12 | `agent-instructions` | |
-| 13 | `hmr` | |
-| 14 | `config-editor` | |
+| 7 | `loader` | 已建 |
+| 8 | `plugin-manager` | 已建 |
+| 9 | `agent` | 已建 |
+| 10 | `agent-loop` | 已建 |
+| 11 | `system-prompt` | 已建 |
+| 12 | `agent-instructions` | 已建 |
+| 13 | `hmr` | 已建 |
+| 14 | `config-editor` | 已建 |
 
 `hmr` 与 `config-editor` 在核心契约里，但不在 0.1.0 的组件表里；它们随这个仓库一起建，而不
 留给以后的发行版，因为仓库是一次建完的。
