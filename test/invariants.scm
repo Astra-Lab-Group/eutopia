@@ -187,14 +187,14 @@
   (need "eutopia-tools" '(eutopia tools) '(tools-register tools-visible tools-call)))
 
 ;; tools.md: "The visible set and the callable set are the same set."
-(check-that "a tool that is not visible cannot be called"
-  (if (tools-ready?)
-      (let* ((call (module-ref (resolve-module '(eutopia tools)) 'tools-call))
-             (outcome (catch #t
-                        (lambda () (call (name 'not-registered) (arguments '())))
-                        (lambda (key . args) (cons key args)))))
-        ;; Refused rather than run: either an error or an explicit denial.
-        (pair? outcome))
+(check-that "a tool that is not visible is refused rather than run"
+  (if (need "eutopia-tools" '(eutopia tools) '(tools-call denied?))
+      (let* ((mod (resolve-module '(eutopia tools)))
+             (call (module-ref mod 'tools-call))
+             (denied? (module-ref mod 'denied?))
+             (r (call (name 'not-registered) (arguments '()))))
+        ;; A refusal is a returned value, and it is not a failure: nothing ran.
+        (and (denied? r) (not (failed? r))))
       #f))
 
 ;; tools.md: "Registering a name twice is an error rather than a replacement."
