@@ -157,21 +157,27 @@ once and completely.
 **Five repositories carry their Chinese inline, in a `## 中文` section of the same file; three
 carry it as a translated file beside the original with a recorded pairing.** The standard is
 the second: `foo.md` + `foo.zh.md` + `foo.i18n.yaml`, checked by `verify-pairing.py`, which is
-what `eutopia`, `eutopia-cordis` and `eutopia-execution` use. The inline convention was an
-earlier answer, it drifts (a translated section can be shortened without anything noticing),
-and a repository whose check accepts it cannot be verified the same way as the others.
+what `eutopia`, `eutopia-cordis` and `eutopia-execution` use.
+
+**The choice covers the README as well as the documents.** One repository, one rule: a reader
+who has learned where the Chinese lives in the README should not meet a second convention in the
+reference documents. GNU and most large projects settle this by carrying one English README and
+no second language at all, so there is no upstream convention to inherit; Gitea does carry
+`README.zh-cn.md`, and its three READMEs had drifted to 187 and 200 lines with nothing
+reporting it. The pairing check is what makes the split safe, and it is the reason the split is
+allowed here.
 
 Every README and every document moves to the paired form. This is mechanical but it touches
-twenty documents across five repositories plus their READMEs and `mkdocs.yml` navigation, so it
-is its own piece of work rather than a side effect of building a component.
+twenty documents and five READMEs across five repositories, plus their `mkdocs.yml` navigation,
+so it is its own piece of work rather than a side effect of building a component.
 
-| # | Repository | Documents to convert |
-|--:|:--|--:|
-| 1 | `eutopia-storage` | 5 |
-| 2 | `eutopia-tools` | 10 |
-| 3 | `eutopia-context` | 3 |
-| 4 | `eutopia-delegation` | 2 |
-| 5 | `eutopia-protocol` | 4 |
+| # | Repository | Documents | README | State |
+|--:|:--|--:|:--|:--|
+| 1 | `eutopia-storage` | 5 | yes | converted |
+| 2 | `eutopia-tools` | 10 | yes | pending |
+| 3 | `eutopia-context` | 3 | yes | pending |
+| 4 | `eutopia-delegation` | 2 | yes | pending |
+| 5 | `eutopia-protocol` | 4 | yes | pending |
 
 Each repository's `verify-bilingual.py` becomes `verify-pairing.py` with the same interface as
 the three that already use it, so `make check` is the same command everywhere.
@@ -203,7 +209,7 @@ below a few thousand entries.
 |--:|:--|--:|:--|
 | 3 | `eutopia-execution` | 6 | built: process, permission, confinement, approval, jobs, keyring |
 | 4 | `eutopia-storage` | 4 | next after the core |
-| 5 | `eutopia-tools` | 8 | |
+| 5 | `eutopia-tools` | 8 | registry implemented (15/61 assertions); nine tools remain |
 | 6 | `eutopia-context` | 2 | |
 | 7 | `eutopia-delegation` | 4 | |
 | 8 | `eutopia-protocol` | 4 | |
