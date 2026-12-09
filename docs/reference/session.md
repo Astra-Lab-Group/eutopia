@@ -149,12 +149,27 @@ quantisation, or its licence — substitutes it without changing the query contr
 | `tool-result` | That call's result or error |
 | `note` | A system-injected statement (environment facts, reminders) |
 | `conclusion` | The task's final answer |
-| `compact` | A compaction: the summary, and the record range it covers |
+| `compact` | A compaction: the summary, and the surface positions it replaces |
 
 Each entry carries an identifier, a time, a kind and its content.
 
 **An entry is never modified once written.** Compaction does not delete entries; it
-appends a `compact` entry naming the range it replaced and what with.
+appends a `compact` entry naming the positions it replaced and what with.
+
+**A compact entry names a range of surface positions as a start and an end.** Both are
+inclusive, both count from the beginning of the surface, and the first position is 1.
+The summary that takes their place is written as its own entry, so it appears in the
+projection where the positions were.
+
+```scheme
+(session-entry (kind 'summary) (content "…") (producer 'model))
+(session-entry (kind 'compact)
+               (content (list (cons 'shadowed (cons 2 17)))))
+;; => surface positions 2 through 17 are replaced by the summary entry
+```
+
+A position is a count of surface entries, not a record identifier. The record keeps the
+entries that the range held; only the surface stops showing them.
 
 ## Projection
 
@@ -173,15 +188,23 @@ project(records, options) → messages
 **Projection is pure.** The same records and the same options yield the same messages.
 This is what lets compaction, recovery and rewind share one implementation.
 
+**The projection applies each `compact` entry in the order the entries were written.**
+A compact entry's positions refer to the surface as it stood when the entry was written,
+so a later compaction sees what an earlier one left. The positions it names are dropped
+and the summary takes their place; every other entry keeps the position it had.
+
+Replaying the record reproduces the same messages, which is what makes a compacted
+session replayable.
+
 ## Compaction
 
-When context exceeds the window, earlier records are replaced by a summary.
+When context exceeds the window, earlier entries are replaced by a summary.
 
 | Item | Rule |
 |:--|:--|
 | Trigger | The projection exceeds the window threshold |
-| Result | A `compact` entry is appended, naming the replaced range and the summary |
-| Retained | The most recent range is never compacted |
+| Result | A `compact` entry is appended, naming the positions it replaces and the summary |
+| Retained | The most recent positions are never compacted |
 | Idempotent | The same compaction is not applied twice |
 
 **Compaction changes the projection, not the history.** Compacted records remain; they
