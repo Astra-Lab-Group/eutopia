@@ -255,7 +255,7 @@ below a few thousand entries.
 | 9 | `eutopia-agency` | 2 | |
 | 10 | `eutopia-rsi` | 1 | |
 | 11 | `eutopia-cli` | 1 | |
-| 12 | `eutopia-security` | 2 | |
+| 12 | `eutopia-security` | 2 | built: keyring and access, 21/21 assertions |
 | 13 | `eutopia-extensions` | 7 | |
 | 14 | `eutopia-ui-server` | 1 | |
 | 15 | `eutopia-desktop` | 1 | |
