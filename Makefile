@@ -4,12 +4,14 @@
 
 SHELL := /bin/bash
 
-.PHONY: check docs impl pairing contract links privacy flow invariants
+.PHONY: check docs impl pairing contract links privacy flow invariants acceptance
 
 # Everything a change must satisfy before it can land. `impl` runs the assertions written
 # from the component contracts, which fail while a component is unimplemented: that is the
-# suite doing its job, not a broken build.
-check: docs impl
+# suite doing its job, not a broken build. `acceptance` then runs the components assembled:
+# the per-repository checks can each be green while the parts do not fit together, and that
+# is the failure this target exists to catch.
+check: docs impl acceptance
 
 # The documents: pairing, the project rules they state, links, and privacy. Green whenever
 # the documents are consistent, independent of whether any component is implemented.
@@ -57,3 +59,14 @@ invariants:
 	  exit 1; \
 	fi
 	guile -L src test/invariants.scm
+
+# The components assembled and driven: a task, a model, a tool call, a result, a conclusion,
+# and the record that holds them. The model is scripted, so this runs with no key, no network
+# and no cost. What it proves is that the parts fit — each repository's own suite cannot.
+acceptance:
+	@if [ ! -d src/eutopia ]; then \
+	  echo "no implementation at src/eutopia"; \
+	  echo "the assembled run cannot happen"; \
+	  exit 1; \
+	fi
+	guile -L src test/acceptance.scm

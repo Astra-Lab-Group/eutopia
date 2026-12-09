@@ -8,6 +8,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
   #:export (session-open session-append session-entries
+            record? entry?
             session-entry is-entry?
             entry-id-of entry-time-of entry-kind-of entry-content-of entry-producer-of
             record-id-of record-entries-of

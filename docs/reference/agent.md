@@ -115,6 +115,45 @@ having done enough.
 blocks, one kind of which is a tool call. Filtering them out, executing them and returning
 their results is the loop's work, which is why changing a provider changes no tool.
 
+**The loop reaches neither half directly.** A provider arrives as a procedure and tools
+arrive as three procedures behind one object — admit, describe, run. This is what lets the
+loop live in a repository that owns neither, and it is why a deployment can replace the
+registry or the model without touching the loop:
+
+```scheme
+(agent-loop-configure! (list 'provider provider)
+                       (list 'tools (tools-of admit schemas run))
+                       (list 'window 200000))
+
+;; tools-of takes three procedures and no shared data structure
+(admit   agent)             ;; => the declarations this step may use
+(schemas admitted)          ;; => what the model is offered
+(run     calls record)      ;; => the settled calls, in order
+```
+
+**A run with no model is a failure, not a finished task.** A loop that reported `done` with
+nothing behind it would be indistinguishable from a task that concluded, so a missing
+provider reports `(failed no-provider)` and a provider failure reports its own kind from the
+closed set.
+
+### What the record holds
+
+| Entry | Written when |
+|:--|:--|
+| `task` | The run starts, before the first model call |
+| `reply` | The model answers, carrying its text and the calls it requested |
+| `tool-call` | Each call the reply requested, before it runs |
+| `tool-result` | Each call settles, whether it ran, was refused or failed |
+| `conclusion` | The model asks for no further tool |
+
+**The record is the only transcript.** Every turn is read back from it, so a run that was
+restarted reads the same conversation a run that never stopped reads. Nothing about the
+conversation is kept in the loop.
+
+**A refusal is written like any other result.** The model must see that a call did not run,
+or it will ask again; a record that kept only successful results would turn a wrong tool name
+into an invisible loop.
+
 ## Contributing text
 
 Two components put text into a context and stop there:

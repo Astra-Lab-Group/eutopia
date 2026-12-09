@@ -4,12 +4,25 @@
 ;;;
 ;;; The loop stops when the model requests no further tool, or when the task is cancelled.
 ;;; There is no step budget, no goal detector, and no notion of "almost done".
+;;;
+;;; This module is where the two halves meet. The model layer returns content blocks and does
+;;; not know what a tool is; the registry validates, admits and dispatches and does not know
+;;; what a conversation is. The loop reads a block, keeps the text, turns each tool call into
+;;; a call, and writes what happened to the record.
+;;;
+;;; It reaches neither half directly. A provider arrives as a procedure; tools arrive as three
+;;; procedures behind one object. That is what lets this repository hold the loop without
+;;; depending on the repository that owns the registry, and it is why a deployment can swap
+;;; either without touching the loop.
 
 (define-module (eutopia agent-loop)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:use-module (eutopia agent)
+  #:use-module ((eutopia agent) #:hide (id role))
+  #:use-module ((eutopia session) #:hide (id))
+  #:use-module (eutopia llm)
   #:export (agent-loop-start agent-loop-step agent-loop-stop agent-loop-register-factory
+            agent-loop-configure! tools-of
             ;; keyword forms
             agent task reason))
 
@@ -21,12 +34,66 @@
   (syntax-rules () ((_ value) (list 'reason value))))
 
 (define (field fields key)
-  (let ((p (assq key fields)))
-    (and p (cadr p))))
+  "The value of KEY. A table may be written as dotted pairs or as two-element lists; both are
+   association lists, and reading one as the other silently yields a list where a value was
+   meant."
+  (let ((p (and (list? fields) (assq key (filter pair? fields)))))
+    (cond ((not p) #f)
+          ((null? (cdr p)) #t)
+          ((not (pair? (cdr p))) (cdr p))          ; dotted pair: (key . value)
+          ((null? (cdr (cdr p))) (cadr p))         ; two-element list: (key value)
+          (else (cdr p)))))
 
 (define (agent-value entry key)
-  (let ((p (assq key (cdr entry))))
-    (and p (cadr p))))
+  ;; An agent is (agent (field ...) ...); each field may be a dotted pair or a two-element
+  ;; list, and both mean the same thing.
+  (let ((p (and (pair? entry) (assq key (filter pair? (cdr entry))))))
+    (cond ((not p) #f)
+          ((null? (cdr p)) #t)
+          ((not (pair? (cdr p))) (cdr p))
+          ((null? (cdr (cdr p))) (cadr p))
+          (else (cdr p)))))
+
+;; ---------------------------------------------------------------------------
+;; What a run needs, supplied by the deployment
+;; ---------------------------------------------------------------------------
+
+;; "The model layer does not know tools exist" and "the registry does not drive" leave one
+;; gap: something must hand the loop the model, the tools and the prompt. That is this
+;; configuration, set once by whatever assembles the deployment. Nothing here reads a file or
+;; opens a connection; a deployment that supplies nothing gets a loop that reports why rather
+;; than one that looks like a task that finished.
+(define *config* '())
+
+(define (agent-loop-configure! . fields)
+  "Supply what this loop drives.
+
+   `provider` — a procedure taking a request map, as the model layer expects
+   `tools`    — a tool surface (see `tools-of`), or #f when the agent has none
+   `prompt`   — a procedure of the agent and the task returning the system prompt
+   `window`   — the context window to declare to the model"
+  (set! *config* fields)
+  ;; The model layer holds the provider rather than taking one per call: model.md's interface
+  ;; has no such argument, and a provider that changed between calls would make a transcript
+  ;; explainable only by knowing which call used which model.
+  (when (config-value 'provider) (llm-configure! (config-value 'provider)))
+  (list 'configured))
+
+(define (config-value key) (field *config* key))
+
+(define (tools-of admit schemas run)
+  "The tool surface a deployment hands the loop: three procedures, no shared data structure.
+
+   `admit`   — (agent)                  => the declarations this step may use
+   `schemas` — (declarations)           => what the model is offered
+   `run`     — (calls record)           => the settled calls, in order
+
+   The loop never learns what a declaration is made of. It asks what to offer, offers it, and
+   hands back what the model asked for."
+  (list (cons 'admit admit) (cons 'schemas schemas) (cons 'run run)))
+
+(define (surface-value surface key)
+  (let ((p (and (list? surface) (assq key surface)))) (and p (cdr p))))
 
 ;; ---------------------------------------------------------------------------
 ;; The factory
@@ -49,13 +116,22 @@
 ;; Running
 ;; ---------------------------------------------------------------------------
 
-(define *runs* '())   ; (id . state), state = (running | stopped), newest first
+;; A run holds the task it was started on, its state and whether its first turn has been
+;; taken. The transcript is not kept here: it is read back from the record every turn, so a
+;; resumed run re-reads its own history instead of keeping a second copy that can drift.
+(define *runs* '())   ; (id . (field ...)), newest first
 
-(define (run-state id)
+(define (run-of id)
   (let ((p (assq id *runs*))) (and p (cdr p))))
 
-(define (set-run-state! id value)
+(define (run-state id)
+  (let ((r (run-of id))) (and r (field r 'state))))
+
+(define (set-run! id value)
   (set! *runs* (cons (cons id value) (remove (lambda (p) (equal? (car p) id)) *runs*))))
+
+(define (update-run! id key value)
+  (set-run! id (cons (cons key value) (remove (lambda (p) (eq? (car p) key)) (run-of id)))))
 
 (define (agent-loop-start agent-entry . fields)
   "Start driving AGENT_ENTRY on TASK. The loop does not decide when to stop."
@@ -63,22 +139,238 @@
         (t (field fields 'task)))
     (when (not identity) (error "agent-loop: an agent has an id"))
     (when (not t) (error "agent-loop: a start needs a task"))
-    (set-run-state! identity 'running)
+    (set-run! identity (list (cons 'task t) (cons 'state 'running) (cons 'opened #f)))
+    ;; The task is the first entry of the record. Writing it here rather than on the first
+    ;; turn means a run that is started and then resumed still has its task at the beginning.
+    (record-task! (record-of (agent-value agent-entry 'session)) t)
     (list 'started identity t)))
-
-(define (agent-loop-step agent-entry)
-  "One step. A step reports either that the loop continues or that it is done, and a done step
-   carries the conclusion. It reports one of those two, never both and never neither."
-  (let* ((identity (agent-value agent-entry 'id))
-         (state (run-state identity)))
-    (cond
-     ((not state) (error "agent-loop: the agent was not started"))
-     ((eq? state 'stopped) (list 'done 'cancelled))
-     (else (list 'continue)))))
 
 (define (agent-loop-stop agent-entry . fields)
   "Stop. A cancelled run reports done with the reason it was cancelled, which is not a failure."
   (let ((identity (agent-value agent-entry 'id))
         (why (field fields 'reason)))
-    (set-run-state! identity 'stopped)
+    (set-run! identity (list (cons 'state 'stopped)))
     (list 'done (or why 'cancelled))))
+
+;; ---------------------------------------------------------------------------
+;; The step
+;; ---------------------------------------------------------------------------
+
+(define (agent-loop-step agent-entry)
+  "One step. A step reports either that the loop continues or that it is done, and a done step
+   carries the conclusion. It reports one of those two, never both and never neither.
+
+   One step is one model call. When the model asks for tools, they run, their results enter
+   the record, and the step reports `continue` — the next step calls the model again with
+   those results. When it asks for none, the loop is done: nothing counts steps, because the
+   model's own answer is the only end condition there is."
+  (let* ((identity (agent-value agent-entry 'id))
+         (state (run-state identity))
+         (registry (config-value 'provider)))
+    (cond
+     ((not state) (error "agent-loop: the agent was not started"))
+     ((eq? state 'stopped) (list 'done 'cancelled))
+     ((not registry) (list 'done (list 'failed 'no-provider)))
+     (else (run-one-turn agent-entry identity)))))
+
+(define (run-one-turn agent-entry identity)
+  (let* ((provider (config-value 'provider))
+         (surface (config-value 'tools))
+         (window-value (or (config-value 'window) 200000))
+         (prompt-fn (config-value 'prompt))
+         (record (record-of (agent-value agent-entry 'session)))
+         (task-value (field (run-of identity) 'task)))
+    (let* ((history (transcript-of agent-entry identity))
+           (system-text (and prompt-fn (prompt-fn agent-entry task-value)))
+           (conversation (if system-text
+                             (cons (llm-message (role 'system) (content system-text))
+                                   history)
+                             history))
+           (admitted (if surface
+                         ((surface-value surface 'admit) agent-entry)
+                         '()))
+           (reply (llm-call (messages conversation)
+                            (tools (if surface
+                                       ((surface-value surface 'schemas) admitted)
+                                       '()))
+                            (window window-value))))
+      (cond
+       ;; The model layer reports a closed set of failures. A failed call ends the run and is
+       ;; reported as what it is, never as a task that concluded.
+       ((failure? reply)
+        (list 'done (list 'failed (failure-kind-of reply))))
+       (else
+        (let* ((blocks (block-content-of reply))
+               (text (text-of blocks))
+               (calls (tool-call-blocks-of blocks)))
+          (record-assistant! record text calls)
+          (if (null? calls)
+              (begin
+                (record-conclusion! record text)
+                (update-run! identity 'opened #t)
+                (list 'done (list 'concluded text)))
+              (begin
+                (run-calls! record surface calls identity)
+                (update-run! identity 'opened #t)
+                (list 'continue)))))))))
+
+(define (transcript-of agent-entry identity)
+  "The conversation so far, as messages the model layer accepts.
+
+   The record is the only transcript, including its first entry: the task. A turn that ran
+   before a restart and a turn that runs after one are read the same way, which is what lets
+   a resumed run continue rather than start over."
+  (let* ((sess (agent-value agent-entry 'session))
+         (record (and sess (record-of sess)))
+         (entries (if record (session-entries record) '())))
+    (map entry->message entries)))
+
+(define (record-of sess)
+  "The record an agent's session field refers to. A session may be the record itself, a
+   session object that holds one, or nothing at all; a run with no record still runs — it
+   simply has nowhere to write, which is a deployment's choice, not an error."
+  (cond ((not sess) #f)
+        ((record? sess) sess)
+        ((and (pair? sess) (eq? (car sess) 'record)) sess)
+        ((and (pair? sess) (eq? (car sess) 'session))
+         (let ((p (assq 'record (cdr sess)))) (and p (cadr p))))
+        (else #f)))
+
+(define (entry->message e)
+  "One record entry as a message. A tool call and its result are separate entries, and both
+   must be present for a provider to make sense of the turn.
+
+   An entry's content is a value: a task is text, a reply carries text and calls, a result
+   is what the tool produced. Turning one into blocks is this function's whole job."
+  (let ((kind (entry-kind-of e))
+        (body (entry-content-of e))
+        (role-value (case (entry-kind-of e)
+                      ((task) 'user)
+                      ((reply tool-call) 'assistant)
+                      ((tool-result) 'tool)
+                      (else 'system))))
+    (llm-message (list 'role role-value)
+                 (list 'content (blocks-of-text body)))))
+
+(define (blocks-of-text content)
+  "CONTENT as a list of blocks. Already blocks stay as they are; anything else is text."
+  (cond ((not content) (list (text-block "")))
+        ((and (list? content) (every block? content) (pair? content)) content)
+        ((string? content) (list (text-block content)))
+        (else (list (text-block (format #f "~a" content))))))
+
+(define (record-conclusion! record text)
+  "The task's answer, appended when the model asks for no further tool."
+  (when record
+    (session-append record
+                    (session-entry (kind 'conclusion)
+                                   (content text)
+                                   (producer 'model)))))
+
+(define (record-task! record task-value)
+  "The task, once, at the start of the record. A resumed run reads it back rather than
+   remembering it, so the first message of a conversation survives a restart."
+  (when (and record task-value)
+    (session-append record
+                    (session-entry (kind 'task)
+                                   (content task-value)
+                                   (producer 'user)))))
+
+(define (tool-call-blocks-of blocks)
+  "Every tool call block a message carries, in order. Reading them here is the loop's whole
+   contribution to the tool protocol; the blocks stay blocks until they are handed to a
+   surface, which is what keeps this function from knowing a call's fields."
+  (filter block-tool-call blocks))
+
+(define (text-of blocks)
+  (string-concatenate (filter-map block-text blocks)))
+
+(define (block-content-of message)
+  "The blocks inside a message. A provider returns a message; the loop reads its content
+   through the model layer's own accessor rather than unwrapping the block itself."
+  (or (message-content message)
+      (and (list? message)
+           (every (lambda (x) (and (pair? x) (eq? (car x) 'block))) message)
+           message)
+      '()))
+
+(define (record-assistant! record text calls)
+  "What the model said, before its calls run: the text and the calls are one turn, and a
+   record that kept only the text would lose what the turn asked for."
+  (when record
+    (session-append record
+                    (session-entry (kind 'reply)
+                                   (content (list (cons 'text text)
+                                                  (cons 'calls (map call-fields calls))))
+                                   (producer 'model)))))
+
+(define (run-calls! record surface calls identity)
+  "Run every call the turn requested, then record each result. Results are recorded even when
+   a call was refused: a refusal is an answer the model must see, or it will ask again."
+  (when (and surface record)
+    (let* ((fields-list (map call-fields calls))
+           (settled ((surface-value surface 'run) fields-list record)))
+      (for-each
+       (lambda (c)
+         ;; The call and its result are two entries, because a result that arrives is a fact
+         ;; about the world and the call is a request: keeping them apart is what lets a
+         ;; resumed run replay a call it never answered.
+         (session-append record
+                         (session-entry (kind 'tool-call)
+                                        (content (list (cons 'id (call-id-of c))
+                                                       (cons 'name (call-name-of c))))
+                                        (producer 'model)))
+         (session-append record
+                         (session-entry (kind 'tool-result)
+                                        (content (call-report c))
+                                        (producer 'tool))))
+       settled))))
+
+(define (call-fields c)
+  "A tool call block as the call form a tool surface accepts. The block is an opaque value;
+   the call it carries is what a tool surface is given.
+
+   A call's arguments are passed through as the model produced them — an association list
+   of argument names to values. They are not interpreted here: validation belongs to the
+   registry, and a loop that pre-digested them would have to know every tool's schema."
+  (let ((payload (block-tool-call c)))
+    (if payload
+        (list (cons 'id (call-payload-field payload 'id))
+              (cons 'name (call-payload-field payload 'name))
+              (cons 'arguments (call-arguments-of payload)))
+        '())))
+
+(define (call-payload-field payload key)
+  (let ((p (and (list? payload) (assq key payload))))
+    (and p (if (pair? (cdr p))
+               (if (null? (cdr (cdr p))) (cadr p) (cdr p))
+               (cdr p)))))
+
+(define (call-arguments-of payload)
+  "The arguments a call carries, as the association list the model produced."
+  (let ((v (call-payload-field payload 'arguments)))
+    (cond ((not v) '())
+          ((and (list? v) (every pair? v)) v)
+          ((pair? v) (list v))
+          (else '()))))
+
+(define (call-id-of c)
+  (let ((p (and (pair? c) (assq 'id c)))) (and p (cdr p))))
+
+(define (call-name-of c)
+  (let ((p (and (pair? c) (assq 'name c)))) (and p (cdr p))))
+
+(define (call-report c)
+  "What the model is told a call produced, as text it can read. The surface reports an
+   outcome; this flattens it to something a transcript can hold."
+  (let ((text (let ((p (assq 'report c))) (and p (cdr p)))))
+    (if text text
+        (let ((failed (let ((p (assq 'failed c))) (and p (cdr p)))))
+          (if failed (format #f "failed: ~a" failed) "done")))))
+
+(define *entry-counter* 0)
+
+(define (next-entry-id record)
+  (set! *entry-counter* (+ *entry-counter* 1))
+  (format #f "e~a-~a" (or (and record (record-id-of record)) "s") *entry-counter*))
+

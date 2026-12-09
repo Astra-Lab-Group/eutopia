@@ -8,12 +8,13 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
-  #:export (llm-call
+  #:export (llm-call llm-configure!
             text-block tool-call-block tool-result-block
             llm-message
-            block-text block-tool-call
-            failure-kind-of failure-message-of
-            closed-failure-kinds
+            block-text block-tool-call block?
+            message-role message-content
+            failure? failure-kind-of failure-message-of
+            closed-failure-kinds make-failure
             llm-usage
             ;; the keyword forms the contract is written in
             messages tools window on-event role content id name arguments))
@@ -38,12 +39,19 @@
   (syntax-rules () ((_ value) (list 'arguments value))))
 
 (define (field fields key)
-  "The value of KEY in the keyword fields, or #f. A field list may be empty, and a caller may
-   pass a plain value where a field list is expected."
+  "The value of KEY in the keyword fields, or #f. A caller may pass a plain value where a
+   field list is expected, and the list may hold values that are not keyword pairs; only the
+   matching keyword is read."
   (and (list? fields)
-       (every pair? fields)
-       (let ((p (assq key fields)))
+       (let ((p (assq key (filter pair? fields))))
          (and p (cadr p)))))
+
+(define (llm-configure! provider)
+  "Set the provider these calls use. A provider is a value the deployment holds, not a
+   component: model.md's interface has no `config` argument, so the layer must be told once
+   rather than on every call."
+  (set! *provider* provider)
+  (list 'configured))
 
 ;; ---------------------------------------------------------------------------
 ;; Content blocks
@@ -71,6 +79,20 @@
 (define (tool-result-block . fields)
   (make-block 'tool-result (list (cons 'id (field fields 'id))
                                  (cons 'content (field fields 'content)))))
+
+(define (message-role m)
+  "The role a message carries, or #f if M is not a message."
+  (and (block? m) (eq? (block-kind m) 'message)
+       (let ((p (assq 'role (block-payload m)))) (and p (cdr p)))))
+
+(define (message-content m)
+  "The content blocks a message carries, or #f if M is not a message.
+
+   A message is a block whose payload holds a role and a block list. Reading it here keeps
+   the shape of a message private to this layer: a loop asks for the blocks, not for the
+   association list that happens to hold them."
+  (and (block? m) (eq? (block-kind m) 'message)
+       (let ((p (assq 'content (block-payload m)))) (and p (cdr p)))))
 
 (define (block-text b)
   (and (block? b) (eq? (block-kind b) 'text) (block-payload b)))
@@ -112,11 +134,15 @@
 ;; The call
 ;; ---------------------------------------------------------------------------
 
+(define *provider* #f)
+
 (define (select-provider config)
-  "The provider named by config, as a procedure taking a request map. A provider is a value of
-   config rather than a component: this layer looks it up and adapts nothing itself."
-  (let ((p (assq-ref config 'provider)))
-    (and p (procedure? p) p)))
+  "The provider to use. A provider is a value of the deployment rather than a component: this
+   layer holds it and adapts nothing itself. A call may name one; otherwise the configured
+   one is used, which is what lets the layer's interface stay as model.md describes it."
+  (or (let ((p (and (list? config) (assq 'provider (filter pair? config)))))
+        (and p (procedure? (cadr p)) (cadr p)))
+      *provider*))
 
 (define (llm-call . fields)
   "Call the model. Emits events through `on-event` as they arrive, and returns the final
