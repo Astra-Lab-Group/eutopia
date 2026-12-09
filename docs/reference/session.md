@@ -156,6 +156,68 @@ Session state is a short summary of the projection, for display and for recovery
 **State is not the truth.** It is a summary of the projection and can be recomputed from
 the record at any time.
 
+## Storage
+
+**A record is one S-expression document per task**, at
+`<state root>/sessions/<task-id>.scm`.
+
+```scheme
+(record
+  (schema 1)
+  (task "task-7")
+  (entries
+    (entry (id "e1") (time 1770000000) (kind task) (producer user) (content "…"))
+    (entry (id "e2") (time 1770000004) (kind tool-call) (producer model) (content …))))
+```
+
+**The document head does not repeat the collection's name.** A head of `entries` with a field
+of `(entries …)` makes a one-record document read as a field whose value is a list, so a store
+with one record loads as empty.
+
+**Writes append.** An entry is written by appending its text to the file. A task's record grows
+to ten megabytes over a long task, and an append costs the same at the end as at the start.
+
+**Recovery reads from the watermark.** The projection keeps how far it has folded; recovery
+reads the entries after it and continues the fold. A restart costs the entries written since
+the last watermark, not the whole record.
+
+## Privacy
+
+**A record holds what a task did**: paths, command lines, file contents a tool read, and the
+model's reasoning. Treat it as the task's private history.
+
+**The baseline is file permissions.** The state root is `0700` and every record `0600`, owned
+by the account the harness runs as. This is what keeps one user on a host out of another's
+sessions, and it costs nothing.
+
+**A record can hold a secret without meaning to.** A tool that reads `.env`, a command line
+carrying a token, a credential echoed in an error — all of them land in the record as text.
+The rule that follows is the one in [Credentials](credentials.md): a credential reaches a tool
+through an explicit environment, and no component writes a resolved value into a record. What
+the record holds is what the tool printed, which is why a tool's own output discipline
+matters as much as this component's.
+
+**Encryption at the volume covers a stolen disk.** A deployment whose threat is a disk leaving
+the building puts the state root on an encrypted volume (LUKS, or the NAS volume the fleet
+already encrypts). This costs nothing per write, because the filesystem does the work.
+
+**File-level encryption does not fit a record, and the reason is arithmetic.** An encrypted
+file cannot be appended to: a block cipher authenticates the whole stream, so one new entry
+means decrypting everything, appending in memory, and writing it all back. On a ten-megabyte
+record that is about 0.45 s per entry, against 0.1 ms unencrypted — and two concurrent writers
+overwrite each other, because both rewrite the whole file.
+
+| Threat | Answer | Cost |
+|:--|:--|:--|
+| Another user on the host | `0700` / `0600` | none |
+| A disk that leaves the building | Encrypted volume | none at write time |
+| A backup that lands somewhere unencrypted | Encrypt the backup | none at write time |
+| A reader with root on a running host | Encrypted record | 0.45 s per entry, no concurrent writes |
+
+**A deployment in the last row uses an encrypted persistence backend**, in place of the default
+one. The component's contract does not change: it still reads and writes a record, and the
+backend decides how those bytes reach the disk.
+
 ## Recovery
 
 After a process restart, a session recovers from its on-disk record.
