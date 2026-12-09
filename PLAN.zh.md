@@ -139,19 +139,23 @@
 
 **五个仓把中文内嵌在同一份文件的 `## 中文` 一节里；三个仓用与原文并列的译本，并记录配对。**
 标准是后者：`foo.md` + `foo.zh.md` + `foo.i18n.yaml`，由 `verify-pairing.py` 校验——`eutopia`、
-`eutopia-cordis`、`eutopia-execution` 用的是这个。内嵌是更早的答案，它会漂移（译文章节可以
-被缩短而没有任何东西发现），而且一个接受它的仓库无法用与其它仓库相同的方式校验。
+`eutopia-cordis`、`eutopia-execution` 用的是这个。
 
-每份 README 和每份文档都迁到配对形式。这是机械工作，但它触及五个仓的二十份文档以及各自的
-README 与 `mkdocs.yml` 导航，所以它是独立的一项工作，而不是建组件时的副产品。
+**这项选择同时覆盖 README 与文档。** 一个仓，一条规则：在 README 里学会了中文本在哪儿的读者，
+不该在参考文档里再学一套。GNU 与多数大型项目的答案是只留一份英文 README、完全不做第二语言，
+所以不存在可继承的上游约定；Gitea 确实带 `README.zh-cn.md`，而它的三份 README 已经漂到 187 与
+200 行，没有任何东西报告这件事。配对校验是让拆分安全的东西，也是这里允许拆分的原因。
 
-| # | 仓库 | 待转换文档数 |
-|--:|:--|--:|
-| 1 | `eutopia-storage` | 5 |
-| 2 | `eutopia-tools` | 10 |
-| 3 | `eutopia-context` | 3 |
-| 4 | `eutopia-delegation` | 2 |
-| 5 | `eutopia-protocol` | 4 |
+每份 README 和每份文档都迁到配对形式。这是机械工作，但它触及五个仓的二十份文档、五份 README
+以及各自的 `mkdocs.yml` 导航，所以它是独立的一项工作，而不是建组件时的副产品。
+
+| # | 仓库 | 文档数 | README | 状态 |
+|--:|:--|--:|:--|:--|
+| 1 | `eutopia-storage` | 5 | 是 | 已转换 |
+| 2 | `eutopia-tools` | 10 | 是 | 待转换 |
+| 3 | `eutopia-context` | 3 | 是 | 待转换 |
+| 4 | `eutopia-delegation` | 2 | 是 | 待转换 |
+| 5 | `eutopia-protocol` | 4 | 是 | 待转换 |
 
 各仓的 `verify-bilingual.py` 换成 `verify-pairing.py`，接口与已经在用的那三个相同，这样
 `make check` 在每个仓都是同一条命令。
@@ -181,7 +185,7 @@ README 与 `mkdocs.yml` 导航，所以它是独立的一项工作，而不是�
 |--:|:--|--:|:--|
 | 3 | `eutopia-execution` | 6 | 已建：process、permission、confinement、approval、jobs、keyring |
 | 4 | `eutopia-storage` | 4 | 核心之后的下一个 |
-| 5 | `eutopia-tools` | 8 | |
+| 5 | `eutopia-tools` | 8 | 注册表已实现（61 条断言中 15 条通过）；九个工具待建 |
 | 6 | `eutopia-context` | 2 | |
 | 7 | `eutopia-delegation` | 4 | |
 | 8 | `eutopia-protocol` | 4 | |
