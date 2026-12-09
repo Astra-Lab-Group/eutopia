@@ -30,15 +30,21 @@
 /9/9:  # Session › State
   en: 5b06cb272101f446
   zh: 6f543236cc6d60dc
-/10/10:  # Session › Recovery
+/10/10:  # Session › Storage
+  en: e831d7aa19893492
+  zh: 81acbae45677bcd6
+/11/11:  # Session › Privacy
+  en: 71c45b0e4bd1cbc4
+  zh: d051fffb0d4d0148
+/12/12:  # Session › Recovery
   en: a7041fd69eddaa28
   zh: 4877edb01ce4732f
-/11/11:  # Session › Relation to observations
+/13/13:  # Session › Relation to observations
   en: 51460e5985a867d4
   zh: 518b7564d7db18d8
-/12/12:  # Session › The four components
+/14/14:  # Session › The four components
   en: ca7193094d925f9a
   zh: bce8d89fd6e2808f
-/13/13:  # Session › What compaction preserves
+/15/15:  # Session › What compaction preserves
   en: 038d7ac92e130a61
   zh: 99985cd7e9e86127
