@@ -33,22 +33,75 @@
         (cons 'content (entry-content-of e))
         (cons 'from (entry-id-of e))))
 
-;; session.md: "Compaction changes the surface, not the record." A `compact` entry names a
-;; range it covers; the surface skips those entries and shows the summary instead.
-(define (covered-ids entries)
-  (append-map (lambda (e)
-                (if (eq? (entry-kind-of e) 'compact)
-                    (let ((c (entry-content-of e)))
-                      (or (assq-ref c 'covers) '()))
-                    '()))
-              entries))
+;; session.md §Projection: "The projection applies each `compact` entry in the order the
+;; entries were written. A compact entry's positions refer to the surface as it stood when
+;; the entry was written, so a later compaction sees what an earlier one left."
+;;
+;; So this is a fold over the record, not a single pass over the final surface: each
+;; `compact` entry is applied to the surface as it is at that point in the record.
+
+(define (range-of entry)
+  "ENTRY's `(start . end)` when it is a `compact` entry, and #f otherwise."
+  (and (eq? (entry-kind-of entry) 'compact)
+       (let* ((c (entry-content-of entry))
+              (r (and (pair? c) (assq-ref c 'shadowed))))
+         (and (pair? r)
+              (number? (car r))
+              (number? (cdr r))
+              (<= (car r) (cdr r))
+              r))))
+
+(define (positions-in range)
+  "The surface positions RANGE names, inclusive."
+  (iota (+ 1 (- (cdr range) (car range))) (car range)))
 
 (define (session-project record . opts)
   "Fold RECORD into the messages a model is sent. Pure: the same record and the same options
    yield the same messages."
   (let* ((entries (session-entries record))
-         (covered (covered-ids entries))
-         (visible (filter (lambda (e) (and (on-surface? e)
-                                           (not (member (entry-id-of e) covered))))
-                          entries)))
-    (map entry->message visible)))
+         (surface (filter on-surface? entries)))
+    ;; session.md §Projection: each `compact` entry is applied in the order the entries were
+    ;; written, to the surface as it stands at that point. So this walks the record once and
+    ;; rewrites `surf` at every compaction; the result is the surface after all of them.
+    (let walk ((rest entries) (surf surface) (pending-summary #f))
+      (if (null? rest)
+          (map entry->message surf)
+          (let ((range (range-of (car rest))))
+            (if (not range)
+                (walk (cdr rest) surf
+                      ;; The summary is remembered from the record, not from `surf`: by the
+                      ;; time the `compact` entry that names it is reached, the rewrite has
+                      ;; already moved it to the range's first position.
+                      (if (eq? (entry-kind-of (car rest)) 'summary)
+                          (car rest)
+                          pending-summary))
+                (let* ((positions (positions-in range))
+                       ;; The summary is shown at the range's first position. That is the
+                       ;; first of the positions the range names, so it is read from them
+                       ;; rather than from the range a second time.
+                       (first-position (if (null? positions) #f (car positions)))
+                       ;; The summary is written after the range, so it holds a position of
+                       ;; its own; it is shown at the range's first position instead.
+                       (summary-at (and pending-summary
+                                        (let index ((xs surf) (n 1))
+                                          (cond ((null? xs) #f)
+                                                ((eq? (car xs) pending-summary) n)
+                                                (else (index (cdr xs) (+ n 1))))))))
+                  (walk
+                   (cdr rest)
+                   (let replace ((xs surf) (n 1) (out '()))
+                     (cond
+                      ((null? xs) (reverse out))
+                      ((and pending-summary first-position (= n first-position))
+                       ;; The range's first position shows the summary. This test comes
+                       ;; before the drop test: `start` is itself one of the positions the
+                       ;; range names, so checking the range first would skip it and the
+                       ;; summary would never appear.
+                       (replace (cdr xs) (+ n 1) (cons pending-summary out)))
+                      ((or (memv n positions)
+                           (and summary-at (= n summary-at)))
+                       ;; The rest of the range, and the summary's own position.
+                       (replace (cdr xs) (+ n 1) out))
+                      (else
+                       (replace (cdr xs) (+ n 1) (cons (car xs) out)))))
+                   #f))))))))

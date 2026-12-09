@@ -284,6 +284,96 @@
       #f))
 
 
+;; session.md §Record entries: "A compact entry names a range of surface positions as a
+;; start and an end. Both are inclusive, both count from the beginning of the surface, and
+;; the first position is 1."
+(check-that "a compact entry replaces the positions its range names"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (entry-id* (module-ref (resolve-module '(eutopia session)) 'entry-id-of))
+             (record (open* (id "t") (producer 'user))))
+        (append* record (build (kind 'task) (content "task") (producer 'user)))
+        (append* record (build (kind 'reply) (content "one") (producer 'model)))
+        (append* record (build (kind 'reply) (content "two") (producer 'model)))
+        (append* record (build (kind 'reply) (content "three") (producer 'model)))
+        (let ((before (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                           (project record (window 200000) (task "t")))))
+          ;; The surface is task one two three, so positions 2 and 3 are one and two.
+          ;; session.md §The record and the surface: "A `compact` entry, plus the summary as
+          ;; an entry" — the summary is written as its own entry and takes their place.
+          (append* record (build (kind 'summary) (content "summary") (producer 'model)))
+          (append* record (build (kind 'compact)
+                                 (content (list (cons 'shadowed (cons 2 3))))
+                                 (producer 'system)))
+          (let ((after (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                            (project record (window 200000) (task "t")))))
+            (and (equal? before '("task" "one" "two" "three"))
+                 (equal? after '("task" "summary" "three"))
+                 ;; The record keeps every message; only the surface stops showing them.
+                 (= 6 (length ((module-ref (resolve-module '(eutopia session)) 'session-entries)
+                               record)))))))
+      #f))
+
+;; session.md §Record entries: "A compact entry names a range of surface positions as a
+;; start and an end. Both are inclusive, both count from the beginning of the surface, and
+;; the first position is 1."
+;;
+;; The start and the end are not interchangeable. With a range wide enough that swapping
+;; them would move the summary, a projection that read the range backwards shows the
+;; summary at the wrong end of the span.
+(check-that "the summary takes the range's first position, not its last"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (record (open* (id "t3") (producer 'user))))
+        (for-each (lambda (text)
+                    (append* record (build (kind 'reply) (content text) (producer 'model))))
+                  '("a" "b" "c" "d" "e" "f"))
+        ;; Surface: a b c d e f. Range 2..5 covers b c d e; the summary takes position 2.
+        (append* record (build (kind 'summary) (content "S") (producer 'model)))
+        (append* record (build (kind 'compact)
+                               (content (list (cons 'shadowed (cons 2 5))))
+                               (producer 'system)))
+        (let ((after (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                          (project record (window 200000) (task "t3")))))
+          ;; Read backwards, the summary would sit at position 5 and c d would survive.
+          (equal? after '("a" "S" "f"))))
+      #f))
+
+;; session.md §Projection: "The projection applies each `compact` entry in the order the
+;; entries were written. A compact entry's positions refer to the surface as it stood when
+;; the entry was written, so a later compaction sees what an earlier one left."
+(check-that "a later compaction sees the surface the earlier one left"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (record (open* (id "t2") (producer 'user))))
+        (for-each (lambda (text)
+                    (append* record (build (kind 'reply) (content text) (producer 'model))))
+                  '("a" "b" "c" "d"))
+        ;; First: drop positions 1 and 2, leaving S1 in their place. The surface is S1 c d.
+        (append* record (build (kind 'summary) (content "S1") (producer 'model)))
+        (append* record (build (kind 'compact)
+                               (content (list (cons 'shadowed (cons 1 2))))
+                               (producer 'system)))
+        ;; Second: drop position 2 of that surface — "c". A range read against the original
+        ;; surface would name "b", which is already gone.
+        (append* record (build (kind 'summary) (content "S2") (producer 'model)))
+        (append* record (build (kind 'compact)
+                               (content (list (cons 'shadowed (cons 2 2))))
+                               (producer 'system)))
+        (let ((after (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                          (project record (window 200000) (task "t2")))))
+          (equal? after '("S1" "S2" "d"))))
+      #f))
+
 ;;; ===========================================================================
 ;;; tools.md — what the agent may call
 ;;; ===========================================================================
