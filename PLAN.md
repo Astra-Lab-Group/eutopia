@@ -248,7 +248,7 @@ below a few thousand entries.
 |--:|:--|--:|:--|
 | 3 | `eutopia-execution` | 6 | built: process, permission, confinement, approval, jobs, keyring |
 | 4 | `eutopia-storage` | 4 | next after the core |
-| 5 | `eutopia-tools` | 8 | built: registry and nine tools, 61/61 assertions |
+| 5 | `eutopia-tools` | 8 | built: registry and ten tools, 66/66 assertions |
 | 6 | `eutopia-context` | 2 | built: token-meter and compaction, 20/20 assertions |
 | 7 | `eutopia-delegation` | 4 | |
 | 8 | `eutopia-protocol` | 4 | |
