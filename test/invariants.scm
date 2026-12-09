@@ -194,6 +194,33 @@
                    (eq? torn 'failed))))))
       #f))
 
+;; session.md: "a vector index is built from records, and it can be dropped" — rebuilding it
+;; from the same entries answers the same, and a structural query never needed it.
+(check-that "an index is rebuilt from records and answers the same"
+  (if (need "eutopia-session-query" '(eutopia session-query)
+           '(query-index-build query-index-drop query-score query-structural))
+      (let* ((q (resolve-module '(eutopia session-query)))
+             (build (module-ref q 'query-index-build))
+             (drop (module-ref q 'query-index-drop))
+             (score (module-ref q 'query-score))
+             (structural (module-ref q 'query-structural))
+             (es (list (cons "e1" #(1.0 0.0)) (cons "e2" #(0.0 1.0))))
+             (qw (vector 1.0 0.0)))
+        (build (list 'entries es) (list 'model "m"))
+        (let ((before (score (list 'query-vector qw) (list 'limit 1))))
+          (drop)
+          (let ((rows (structural
+                       (list 'entries
+                             (list (list (cons 'id "e1") (cons 'session "s")
+                                         (cons 'kind 'tool-call) (cons 'time 10)
+                                         (cons 'content "deploy failed"))))
+                       (list 'where '((kind tool-call))))))
+            (build (list 'entries es) (list 'model "m"))
+            (let ((after (score (list 'query-vector qw) (list 'limit 1))))
+              (and (equal? before after)
+                   (equal? '(("s" "e1")) rows))))))
+      #f))
+
 ;; session.md: "Projection is pure. The same records and the same options yield the same
 ;; messages."
 (check-that "projecting the same record twice yields the same messages"
