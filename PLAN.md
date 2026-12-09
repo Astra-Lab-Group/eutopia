@@ -120,6 +120,77 @@ the components they are written against.
 `eutopia-cordis` is already built and is not rebuilt here; it is the first row because
 everything below it is written against it.
 
+## Work in progress
+
+**This section is the queue, and it is kept here so that the order survives a change of
+context.** A row moves to the table under its batch when it lands; the ones at the top are
+the next actions.
+
+### `eutopia` — the core repository
+
+The thirteen components of the core, their contracts written in `docs/reference/`. Nine of the
+twenty-two assertions in `test/invariants.scm` pass; the rest name what is still missing.
+
+| # | Component | State |
+|--:|:--|:--|
+| 1 | `session` | built |
+| 2 | `session-projection` | built |
+| 3 | `llm` | built |
+| 4 | `tools` | built |
+| 5 | `session-persistence` | built |
+| 6 | `session-query` | built (direct comparison; no approximate backend yet) |
+| 7 | `loader` | next |
+| 8 | `plugin-manager` | next |
+| 9 | `agent` | next |
+| 10 | `agent-loop` | |
+| 11 | `system-prompt` | |
+| 12 | `agent-instructions` | |
+| 13 | `hmr` | |
+| 14 | `config-editor` | |
+
+`hmr` and `config-editor` are in the core's contract but not in 0.1.0's component list; they are
+built with this repository rather than left for a later release, because a repository is built
+once and completely.
+
+### `astra-guix` — the vector backend
+
+The organisation's Guix channel carries the vector library that `session-query` uses above a few
+thousand entries.
+
+| # | Work | Why |
+|--:|:--|:--|
+| 1 | A `usearch-c` package: build with `-DUSEARCH_BUILD_LIB_C=ON`, install `libusearch_c.so` and `c/usearch.h` | Guix's `usearch` installs headers only, so nothing can link it from another language |
+| 2 | Send the same change upstream | A package that cannot be used from C is incomplete for every C caller, not just this one |
+
+`session-query` does not depend on this work: it compares directly, and that is the right answer
+below a few thousand entries.
+
+### `eutopia` — the vector binding, after `astra-guix`
+
+| # | Work |
+|--:|:--|
+| 1 | Bind `usearch_init`, `usearch_add`, `usearch_search`, `usearch_size`, `usearch_free` through `(system foreign)` |
+| 2 | Fill `usearch_init_options_t` in the order the header declares, and verify it by round-trip rather than by reading |
+| 3 | Keep the direct-comparison path: an index is an optimisation, and the contract says so |
+
+### Repository order, resumed
+
+| # | Repository | Components | Note |
+|--:|:--|--:|:--|
+| 3 | `eutopia-execution` | 6 | built: process, permission, confinement, approval, jobs, keyring |
+| 4 | `eutopia-storage` | 4 | next after the core |
+| 5 | `eutopia-tools` | 8 | |
+| 6 | `eutopia-context` | 2 | |
+| 7 | `eutopia-delegation` | 4 | |
+| 8 | `eutopia-protocol` | 4 | |
+| 9 | `eutopia-agency` | 2 | |
+| 10 | `eutopia-rsi` | 1 | |
+| 11 | `eutopia-cli` | 1 | |
+| 12 | `eutopia-security` | 2 | |
+| 13 | `eutopia-extensions` | 7 | |
+| 14 | `eutopia-ui-server` | 1 | |
+| 15 | `eutopia-desktop` | 1 | |
+
 ## 0.1.0 — smallest running system
 
 **What it proves.** The kernel can drive a real agent task: accept a task, call a
@@ -135,7 +206,7 @@ is not in this release.
 `eutopia-session-persistence`, `eutopia-session-projection`, `eutopia-compaction`,
 `eutopia-token-meter`, `eutopia-tools`, `eutopia-tool-terminal`, `eutopia-subprocess`,
 `eutopia-sandbox`, `eutopia-permission`, `eutopia-keyring`,
-`eutopia-tool-credential`, `eutopia-cli`.
+`eutopia-tool-credential`, `eutopia-session-query`, `eutopia-cli`.
 
 **Build order within this release.** The release chooses the set; dependencies order it.
 Four batches, each buildable once the batch before it exists:
@@ -244,7 +315,7 @@ composition model does not hold across process boundaries. Stop and report.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-session-query`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`.
 
 **Additional model providers are modules inside `eutopia-llm`**, not components: a
 provider has no independent lifecycle. **Which shell the terminal tool starts is a
