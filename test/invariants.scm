@@ -124,6 +124,53 @@
       #f))
 
 
+;; assembly.md: "config-editor reads and writes the document; it applies nothing." and "A write
+;; is atomic and whole."
+(check-that "the document editor round-trips and applies nothing"
+  (if (need "eutopia-config-editor" '(eutopia config-editor)
+           '(config-editor-read config-editor-write config-editor-set))
+      (let* ((ed (resolve-module '(eutopia config-editor)))
+             (read* (module-ref ed 'config-editor-read))
+             (write* (module-ref ed 'config-editor-write))
+             (set* (module-ref ed 'config-editor-set))
+             (p "/tmp/eutopia-invariants-instance.scm")
+             (doc '(eutopia (instance (name "t") (role executor))
+                            (components (component (id llm) (name eutopia-llm)))))
+             (changed (set* doc (list 'key 'policy) (list 'value '((x 1))))))
+        (when (file-exists? p) (delete-file p))
+        (write* changed (list 'path p))
+        (let ((back (read* (list 'path p))))
+          ;; Setting a field adds it and leaves the rest; the file is the whole document.
+          (and (equal? back changed)
+               (equal? back (read* (list 'path p)))
+               ;; The editor applies nothing: no export that activates, loads or starts.
+               (not (exports? '(eutopia config-editor) 'config-editor-apply))
+               (not (exports? '(eutopia config-editor) 'config-editor-reload)))))
+      #f))
+
+;; assembly.md: "HMR watches, and reloads; it does not decide what the new entries are. Two
+;; changes in quick succession are serialised, not interleaved."
+(check-that "two reloads do not interleave"
+  (if (need "eutopia-hmr" '(eutopia hmr) '(hmr-watch hmr-reload hmr-detect))
+      (let* ((h (resolve-module '(eutopia hmr)))
+             (watch (module-ref h 'hmr-watch))
+             (reload (module-ref h 'hmr-reload))
+             (detect (module-ref h 'hmr-detect))
+             (log '()))
+        (watch (list 'paths (list "/tmp/watched")) (list 'on-change (lambda (p) p)))
+        ;; A change under a watched path is reported; one outside it is not.
+        (let ((seen (detect (list 'changed (list "/tmp/watched/a.scm" "/elsewhere/b.scm")))))
+          (and (equal? seen '("/tmp/watched/a.scm"))
+               ;; A reload that starts another reload queues it rather than interleaving.
+               (let ((outer (reload (list 'on-change
+                                          (lambda ()
+                                            (set! log (cons 'outer log))
+                                            (reload (list 'on-change
+                                                          (lambda () (set! log (cons 'inner log))))))))))
+                 (and (equal? '(outer inner) (reverse log)))))))
+      #f))
+
+
 ;;; ===========================================================================
 ;;; session.md — the record, and what is derived from it
 ;;; ===========================================================================
@@ -246,10 +293,11 @@
 
 ;; tools.md: "The visible set and the callable set are the same set."
 (check-that "a tool that is not visible is refused rather than run"
-  (if (need "eutopia-tools" '(eutopia tools) '(tools-call denied?))
+  (if (need "eutopia-tools" '(eutopia tools) '(tools-call denied? failed?))
       (let* ((mod (resolve-module '(eutopia tools)))
              (call (module-ref mod 'tools-call))
              (denied? (module-ref mod 'denied?))
+             (failed? (module-ref mod 'failed?))
              (r (call (name 'not-registered) (arguments '()))))
         ;; A refusal is a returned value, and it is not a failure: nothing ran.
         (and (denied? r) (not (failed? r))))
