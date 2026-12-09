@@ -30,9 +30,22 @@ describe any provider's wire format, and it does not define how a tool call is e
              (content (list (text-block "…")
                             (tool-call-block (id "c1") (name "terminal") (arguments ...)))))
 
+;; a message is read through these, never by taking its payload apart
+(message-role message)      ;; => assistant
+(message-content message)   ;; => the blocks the message carries
+(block-text block)          ;; => the text, when it is a text block
+(block-tool-call block)     ;; => the call, when it is a tool-call block
+
+;; the provider is a value of the deployment, set once
+(llm-configure! provider)
+
 ;; a stream event is one of: text, tool-call, usage, done
 (llm-usage (prompt 1200) (completion 340))
 ```
+
+**A message's shape is this layer's business.** A caller asks for its role and its blocks; it
+does not read the association list that happens to hold them. That is what lets a provider
+return a differently shaped message without every reader changing.
 
 **The model layer does not know tools exist.** It returns a `tool-call-block`; interpreting it
 belongs to `agent-loop`. The block is a value the loop reads, not a function this layer calls.

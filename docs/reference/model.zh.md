@@ -27,6 +27,15 @@
              (content (list (text-block "…")
                             (tool-call-block (id "c1") (name "terminal") (arguments ...)))))
 
+;; 消息通过这些读取，永远不要去拆它的 payload
+(message-role message)      ;; => assistant
+(message-content message)   ;; => 消息携带的块
+(block-text block)          ;; => 文本，当它是文本块时
+(block-tool-call block)     ;; => 调用，当它是工具调用块时
+
+;; 提供者是部署的一个值，设置一次
+(llm-configure! provider)
+
 ;; 一个流事件是其中之一：文本、工具调用、用量、结束
 (llm-usage (prompt 1200) (completion 340))
 ```
