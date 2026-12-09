@@ -9,8 +9,9 @@ components that contribute text to a prompt without building it.
 
 This document fixes the agent layer: what the registry owns, what the loop supplies, and
 what a text contributor may and may not do. It does not fix the model's interface, which is
-in [Model](model.md), and it does not define the tool call protocol, which is in
-[Tools](tools.md).
+in [Model](model.md), and it does not define the tool call protocol, which belongs to the
+component that owns it:
+[Tools](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/registry.md).
 
 ## The interface
 
