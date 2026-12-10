@@ -144,6 +144,21 @@ sequenceDiagram
 (run     calls record)      ;; => 已结算的调用，按顺序
 ```
 
+### 提供者从哪里来
+
+**循环被给予的是模型服务的 `call`，不是它自己的提供者。** 同时加载两者的部署，把循环的提供者
+命名为模型层公布的那个服务：
+
+```scheme
+;; 装配出的实例，在两个组件都激活之后所做的事
+(agent-loop-configure!
+  (list 'provider (service-ref (ctx-ref root 'eutopia-llm) 'call))
+  (list 'window   ((service-ref (ctx-ref root 'eutopia-llm) 'window))))
+```
+
+**这是组合必须接的那一根线。** 模型层公布一次调用，对循环一无所知；循环需要一次调用，对提供者
+一无所知。把它们连起来是组合的工作，这也正是为什么只列其中一个的文档，装配出的组件完不成任务。
+
 ### 窗口
 
 **部署在这份配置里把窗口陈述一次。** 循环把它交给模型层，再从那里读回来，而不是自己留一份

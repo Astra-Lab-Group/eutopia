@@ -529,11 +529,28 @@
         (cons 'start agent-loop-start)
         (cons 'step agent-loop-step)
         (cons 'stop agent-loop-stop)
+        ;; agent.md §Where the provider comes from: the composition wires the model service's
+        ;; call into the loop. It needs a way to say so, and that is what this is.
+        (cons 'run agent-loop-run)
+        (cons 'configure! agent-loop-configure!)
         ;; What a policy states for one of the three numbers, or this layer's default when
         ;; it does not state one. A deployment reading its own thresholds asks here.
         (cons 'policy-value policy-value)))
 
 (define (agent-loop-effect-body ctx config)
-  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`.
+
+   agent.md: \"The loop registers that factory.\" A deployment that loads the loop registers how
+   to build an agent, because the registry does not know how to run one and the loop is what
+   does. Registering at activation rather than at the first step means a document that names
+   the loop has a working `agent-create` before any task starts."
+  (agent-register-factory
+   (lambda (session cfg)
+     (list 'agent
+           (list 'id (or (let ((p (and (pair? cfg) (assq 'id cfg)))) (and p (cadr p)))
+                         'agent))
+           (list 'session session)
+           (list 'role (or (let ((p (and (pair? cfg) (assq 'role cfg)))) (and p (cadr p)))
+                           'executor)))))
   (ctx-provide ctx 'eutopia-agent-loop (agent-loop-service)))
 

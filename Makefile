@@ -79,3 +79,7 @@ acceptance:
 	@echo "# The assembly path: a document alone produces a running instance."
 	rm -f test/assembly-acceptance.scm.go
 	guile -L src -L ../eutopia-cordis/src test/assembly-acceptance.scm
+	@echo ""
+	@echo "# The boot path: a document's components answer a task through the shell."
+	rm -f test/boot-acceptance.scm.go
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src test/boot-acceptance.scm

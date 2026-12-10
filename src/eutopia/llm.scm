@@ -397,7 +397,18 @@
                               (apply llm-configure! provider config))))))
 
 (define (llm-effect-body ctx config)
-  "The component's effect body. The load is created here, so two loads are two providers."
+  "The component's effect body. The load is created here, so two loads are two providers.
+
+   model.md §Providers: \"A provider is an entry in `config`, not a component.\" The entry is
+   built here, once, from the format it names and the values it carries — so a document that
+   names a format nobody registered fails at activation rather than at the first task, before
+   the deployment can be billed for a call."
   (let ((load (llm-make)))
-    (when (pair? config) (llm-set-config! load config))
+    (when (pair? config)
+      (llm-set-config! load config)
+      ;; A configuration with no format names no provider: there is nothing to build, and this
+      ;; layer does not invent one. `llm-call` reports `no-provider` when asked to speak.
+      (let ((format (config-field config 'format)))
+        (when format
+          (llm-set-provider! load (llm-build-provider config)))))
     (ctx-provide ctx 'eutopia-llm (llm-service load))))

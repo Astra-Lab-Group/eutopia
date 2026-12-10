@@ -1,0 +1,170 @@
+;;; eutopia-boot-acceptance — a document path becomes an answer.
+;;;
+;;; The per-repository checks prove each component against its own contract, and
+;;; `acceptance.scm` proves the loop with a procedure handed to it. Neither proves the thing
+;;; 0.1.0's first condition asks for: that a document a user writes produces a harness that
+;;; answers a task. This drives that path with nothing injected — the components come from the
+;;; document, the model from a registered format, and the answer through the shell.
+;;;
+;;; The format is scripted because the run must work with no key, no network and no cost. It
+;;; goes through the same registration a built-in format would, so what is proved is the whole
+;;; path rather than a shortcut around it.
+
+(use-modules (srfi srfi-1)
+             (ice-9 format))
+
+(add-to-load-path "../eutopia/src")
+(add-to-load-path "../eutopia-cordis/src")
+(add-to-load-path "../eutopia-cli/src")
+
+(use-modules (eutopia service)
+             (eutopia cordis)
+             (eutopia assembly)
+             (eutopia llm)
+             (eutopia agent)
+             (eutopia agent-loop)
+             (eutopia session)
+             (eutopia cli))
+
+(define passed 0)
+(define failed 0)
+
+(define (check-that name thunk)
+  (let ((result (catch #t thunk (lambda (key . args) (cons 'raised (cons key args))))))
+    (cond
+     ((eq? result #t) (set! passed (+ 1 passed)) (format #t "ok   ~a~%" name))
+     (else (set! failed (+ 1 failed))
+           (format #t "FAIL ~a~%     got: ~s~%" name result)))))
+
+(define (assq-ref alist key)
+  (let ((p (and (list? alist) (assq key (filter pair? alist)))))
+    (and p (cdr p))))
+
+;; ---------------------------------------------------------------------------
+;; The document a user writes
+;; ---------------------------------------------------------------------------
+
+(define document-path
+  (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-boot-acceptance.scm"))
+
+;; One instance, one model, one loop. `format scripted` is where a deployment writes
+;; `format chat-completion`: the entry names a format and the layer builds the provider from
+;; the entry's values.
+(define (write-document!)
+  (call-with-output-file document-path
+    (lambda (port)
+      (display "(eutopia\n" port)
+      (display "  (instance (name \"boot\") (role executor))\n" port)
+      (display "  (components\n" port)
+      (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+      (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+      (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n" port)
+      (display "    (component (id cli) (name eutopia-cli) (version \"0.1.0\"))\n" port)
+      (display "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n" port)
+      (display "               (config ((format scripted)\n" port)
+      (display "                        (model \"scripted-model\")\n" port)
+      (display "                        (endpoint \"memory://\")\n" port)
+      (display "                        (window 200000))))))\n" port))))
+
+;; ---------------------------------------------------------------------------
+;; The format the document names
+;; ---------------------------------------------------------------------------
+
+(define (scripted-format request)
+  (llm-message (list 'role 'assistant)
+               (list 'content
+                     (list (text-block
+                            (string-append "answered by "
+                                           (or (assq-ref request 'model) "?")))))))
+
+;; ---------------------------------------------------------------------------
+;; Reading a service from a running instance
+;; ---------------------------------------------------------------------------
+
+(define (service-of instance key)
+  (service-ref (ctx-ref (assembly-instance-root instance) key) key))
+
+;; ---------------------------------------------------------------------------
+;; The run
+;; ---------------------------------------------------------------------------
+
+(write-document!)
+(llm-register-format! 'scripted scripted-format)
+
+;; assembly.md §What a component is: a component's effect body is what makes its service
+;; usable by the deployment that loaded it. `agent-create` is a transaction that needs a
+;; factory, and nothing else registers one — so an assembled instance must be able to create
+;; an agent, or the document has assembled components that cannot do the thing they exist for.
+(check-that "an assembled instance can create an agent"
+  (lambda ()
+    (let* ((instance (assembly-load (list 'path document-path)))
+           (root (assembly-instance-root instance))
+           (agent-svc (ctx-ref root 'eutopia-agent))
+           (session-svc (ctx-ref root 'eutopia-session))
+           (llm-svc (ctx-ref root 'eutopia-llm))
+           (created (apply (service-ref agent-svc 'create)
+                           (list (list 'session (apply (service-ref session-svc 'open)
+                                                       (list (list 'id "probe"))))
+                                 (list 'config (list (list 'id 'probe-agent)))))))
+      (assembly-stop instance)
+      (eq? (car created) 'created))))
+
+(check-that "a document path becomes a running instance"
+  (lambda ()
+    (let ((instance (assembly-load (list 'path document-path))))
+      (and (assembly-instance? instance)
+           (pair? (assembly-instance-components instance))
+           (begin (assembly-stop instance) #t)))))
+
+;; The first of 0.1.0's conditions, in full: the document assembles the components, the
+;; model layer builds its provider from what the document says, and the answer reaches the
+;; shell's answer port.
+(check-that "the document's components answer a task through the shell"
+  (lambda ()
+    (let* ((instance (assembly-load (list 'path document-path)))
+           (root (assembly-instance-root instance))
+           (agent-svc (ctx-ref root 'eutopia-agent))
+           (loop-svc (ctx-ref root 'eutopia-agent-loop))
+           (session-svc (ctx-ref root 'eutopia-session))
+           (llm-svc (ctx-ref root 'eutopia-llm))
+           (answer (open-output-string))
+           (progress (open-output-string))
+           ;; The engine a deployed program builds: one task in, one answer out.
+           (engine (lambda (text)
+                     ;; `open` takes fields, and a record is a value the caller holds.
+                     ;; Fields are two-element lists `(key value)`, not dotted pairs: the
+                     ;; layers read them with `(cadr p)`.
+                     (let* ((record (apply (service-ref session-svc 'open)
+                                           (list (list 'id "boot-task"))))
+                            (created (apply (service-ref agent-svc 'create)
+                                            (list (list 'session record)
+                                                  (list 'config (list (list 'id 'a1)))))))
+                       (unless (eq? (car created) 'created)
+                         (error "the agent was not created" created))
+                       ;; `create` yields a handle; the loop drives the agent inside it.
+                       ;; agent.md §Where the provider comes from: the loop is given the
+                       ;; model service's call. Connecting the two is the composition's work.
+                       ((service-ref loop-svc 'configure!)
+                        (list 'provider (service-ref llm-svc 'call))
+                        ;; The window is a number, not the operation that reports it: the
+                        ;; loop hands it to the model layer, which checks it is a positive
+                        ;; integer. `service-ref` alone would pass a procedure.
+                        (list 'window ((service-ref llm-svc 'window))))
+                       (let* ((h (cadr created)))
+                         (let* ((entry (agent-handle-agent h)))
+                         (apply (service-ref loop-svc 'start) entry (list (list 'task text)))
+                         ;; The step reports `done` carrying a conclusion or a failure. The
+                         ;; shell's job is the answer, so the conclusion is unwrapped here
+                         ;; rather than handed on as a tagged list.
+                         (let ((outcome ((service-ref loop-svc 'step) entry)))
+                           (if (eq? (car (cadr outcome)) 'concluded)
+                               (cadr (cadr outcome))
+                               (cadr outcome))))))))
+           (status (cli-run "what is this" #:engine engine
+                            #:answer-port answer #:progress-port progress)))
+      (assembly-stop instance)
+      (and (equal? status 0)
+           (equal? (get-output-string answer) "answered by scripted-model")))))
+
+(format #t "~%passed: ~a  failed: ~a~%" passed failed)
+(exit (if (zero? failed) 0 1))
