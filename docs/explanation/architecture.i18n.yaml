@@ -5,7 +5,7 @@
 #   python3 scripts/verify-pairing.py --write
 /1:  # Architecture
   en: e29086a83562505a
-  zh: 5816ae2444a69d80
+  zh: be8619a2305ffe35
 /2/2:  # Architecture › Scope
   en: 21a74999be7739fd
   zh: a8614c289792f32a
@@ -14,7 +14,7 @@
   zh: fea469023300d6c6
 /4/4:  # Architecture › Layers
   en: 4d333e94fd740e4e
-  zh: 16c08f38f8fa5591
+  zh: e5f30ffc359b9d2a
 /5/5:  # Architecture › Boundaries
   en: 5322e364450bee4b
   zh: 02680cd997e78b91
@@ -44,16 +44,16 @@
   zh: 01f56c25fdf11055
 /6/10/10:  # Architecture › Components › Session layer
   en: baae62084a83b2a5
-  zh: b1ad6b3276572421
+  zh: 8b621e9ebfa512fc
 /6/11/11:  # Architecture › Components › Tool layer
   en: 0aa1fa5635b11d70
-  zh: 036238763325981e
+  zh: 31e713e11dde0c89
 /6/12/12:  # Architecture › Components › Execution layer
   en: 64110da2055e716d
   zh: 41ba4ba4d7f107a5
 /6/13/13:  # Architecture › Components › Improvement layer
   en: 1169cb841d31ad12
-  zh: 357b92e3e51a7e6d
+  zh: 60c9f05b262a401d
 /6/14/14:  # Architecture › Components › Protocol
   en: 620fca67cce93257
   zh: 3b161e11c5581cdb
