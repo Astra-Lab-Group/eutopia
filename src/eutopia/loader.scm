@@ -94,7 +94,8 @@
       (when (pair? dupes)
         (error "loader: duplicate component id " (car dupes))))
     (when (pair? missing)
-      (error "loader: no provider for " (car missing)))
+      (throw 'loader-missing-provider
+             (format #f "no provider for ~a" (car missing))))
     entries))
 
 ;; ---------------------------------------------------------------------------
