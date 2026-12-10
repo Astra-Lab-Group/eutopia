@@ -5,13 +5,14 @@
 ;;; tools exist: it returns a tool call as a block, and interpreting it belongs to the loop.
 
 (define-module (eutopia llm)
+  #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            llm-effect-body llm-service service-ref
+            llm-effect-body llm-service
             llm-call llm-configure! llm-window
             text-block tool-call-block tool-result-block
             llm-message
@@ -275,11 +276,6 @@
 
 (define (component-provides) '(eutopia-llm))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "llm: the service has no" key))))
 
 (define (llm-service load)
   "What a consumer of this component may call. The load carries the provider and the

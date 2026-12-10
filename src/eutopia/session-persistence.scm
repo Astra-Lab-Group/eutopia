@@ -5,13 +5,14 @@
 ;;; failing the session.
 
 (define-module (eutopia session-persistence)
+  #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (eutopia session)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            session-persistence-effect-body session-persistence-service service-ref
+            session-persistence-effect-body session-persistence-service
             session-store session-load session-append-to-store
             path task))
 
@@ -120,11 +121,6 @@
 
 (define (component-provides) '(eutopia-session-persistence))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "eutopia-session-persistence: the service has no" key))))
 
 (define (session-persistence-service)
   "What a consumer of this component may call."

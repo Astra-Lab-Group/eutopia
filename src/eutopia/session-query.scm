@@ -12,12 +12,13 @@
 ;;; seam where an approximate backend goes.
 
 (define-module (eutopia session-query)
+  #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            session-query-effect-body session-query-service service-ref
+            session-query-effect-body session-query-service
             query-index-build query-index-drop query-index-built?
             query-score
             query-structural
@@ -154,11 +155,6 @@
 
 (define (component-provides) '(eutopia-session-query))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "eutopia-session-query: the service has no" key))))
 
 (define (session-query-service)
   "What a consumer of this component may call."

@@ -11,7 +11,7 @@
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            system-prompt-effect-body system-prompt-service service-ref
+            system-prompt-effect-body system-prompt-service
             system-prompt-section system-prompt-assemble system-prompt-sections
             ;; keyword forms
             name position text agent task))

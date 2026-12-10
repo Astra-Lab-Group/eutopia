@@ -7,12 +7,13 @@
 ;;; given rather than knowing how to run one.
 
 (define-module (eutopia agent)
+  #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            agent-effect-body agent-service service-ref
+            agent-effect-body agent-service
             agent-register agent-lookup agent-list agent-remove agent-create
             agent-handle? agent-handle-agent agent-handle-reclaim
             agent-register-factory
@@ -155,11 +156,6 @@
 
 (define (component-provides) '(eutopia-agent))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "eutopia-agent: the service has no" key))))
 
 (define (agent-service)
   "What a consumer of this component may call."
