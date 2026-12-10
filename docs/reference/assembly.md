@@ -83,6 +83,24 @@ or it does not run, which is what makes "it loaded" mean something.
 read is an expansion-time check against the declaring component's set: reading a key the
 component did not declare is a compile error, not an undefined value discovered later.
 
+## Policy
+
+**The loader attaches the instance's `policy` to every entry it resolves.** The policy is
+instance-level, so each component receives it beside its own `config` rather than merged
+into it.
+
+```scheme
+(loader-resolve document)
+;; => every entry carries its own (config ...) and the instance's (policy ...)
+```
+
+**A component reads the policy fields its own contract names.** The policy arrives whole;
+which fields belong to a component is decided by the document that defines them.
+
+**`config` and `policy` stay apart.** `config` is a component's own shape, stated by the
+deployment for that component; `policy` is what the deployment decides about how the instance
+behaves. The same components with a different `policy` are a different instance.
+
 ## Changing the set
 
 **Replacing a component means writing an entry with the same `id`.** The document is the
@@ -91,6 +109,7 @@ description of the instance, and changing what runs is changing the document.
 | Change | What happens |
 |:--|:--|
 | A `config` field | The component is reconfigured; whether it restarts depends on the field |
+| A `policy` field | The components that read it are reconfigured, as a `config` field is |
 | `name`, `inject`, `isolate`, `group` | The entry is rebuilt: the old component unloads, the new one activates |
 | A new `id` | A new component activates; nothing else changes |
 | An `id` disappears | Its component unloads, and the effect cascade reclaims what it created |
@@ -99,6 +118,10 @@ description of the instance, and changing what runs is changing the document.
 is written back without a restart; any other configuration field restarts the component's
 fiber; a structural change rebuilds the entry. The middle level exists because restarting a
 fiber is cheap and reloading a module is not.
+
+**A `policy` field changes as a `config` field does.** It reaches the components that read it
+and whether they restart is decided the same way; it differs in where it is stated, not in
+what a change to it does.
 
 ## Hot reload
 
@@ -135,6 +158,7 @@ not a document. An edit producing an invalid document is refused before it is wr
 | Guarantee | Consequence |
 |:--|:--|
 | Every declared dependency resolves before anything activates | A half-loaded instance does not exist |
+| The instance's policy reaches every component | No component reaches back into the document |
 | Activation order is not decided by the loader | Two instances loading the same document activate independently |
 | A configuration write and a structural change are distinguishable | `volatile` fields do not restart a component |
 | Reloads are serialised | A component never activates against a module being replaced |
