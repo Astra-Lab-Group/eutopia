@@ -18,15 +18,18 @@
 /5/5:  # Assembly › Reading a document
   en: cf5a3834c8d0db4b
   zh: 84a8e9d10086d1e8
-/6/6:  # Assembly › Changing the set
-  en: c253ad0cd61b1693
-  zh: c69937d22c2b1572
-/7/7:  # Assembly › Hot reload
+/6/6:  # Assembly › Policy
+  en: 17f6d02efed0ecc8
+  zh: 475ac958eb6ce3e2
+/7/7:  # Assembly › Changing the set
+  en: 9d46ce85c3ecae53
+  zh: 069f2e5cd4f0563b
+/8/8:  # Assembly › Hot reload
   en: 3c26629edf1b04d5
   zh: d84980e139123d68
-/8/8:  # Assembly › Editing a document
+/9/9:  # Assembly › Editing a document
   en: eeec5b67a797cb15
   zh: f08d2e748b273a04
-/9/9:  # Assembly › What the assembly layer guarantees
-  en: 24dd193ed47906c8
-  zh: c78a31ca82caab24
+/10/10:  # Assembly › What the assembly layer guarantees
+  en: 182f620d40fceddf
+  zh: e0a74a1c285b8ed8

@@ -24,11 +24,14 @@
 (define (on-surface? e)
   (memq (entry-kind-of e) '(task reply tool-call tool-result summary conclusion)))
 
+;; session.md §Projection: what the model is sent. A tool call belongs to the assistant turn
+;; that made it, and only its result is a message of its own; a provider that received a
+;; tool call as a `tool` message would have no assistant turn to attach it to.
 (define (entry->message e)
   (list (cons 'role (case (entry-kind-of e)
                       ((task) 'user)
-                      ((reply conclusion summary) 'assistant)
-                      ((tool-call tool-result) 'tool)
+                      ((reply tool-call conclusion summary) 'assistant)
+                      ((tool-result) 'tool)
                       (else 'system)))
         (cons 'content (entry-content-of e))
         (cons 'from (entry-id-of e))))

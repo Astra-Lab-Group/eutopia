@@ -20,9 +20,10 @@
   #:use-module (ice-9 format)
   #:use-module ((eutopia agent) #:hide (id role))
   #:use-module ((eutopia session) #:hide (id))
+  #:use-module (eutopia session-projection)
   #:use-module (eutopia llm)
   #:export (agent-loop-start agent-loop-step agent-loop-stop agent-loop-register-factory
-            agent-loop-configure! tools-of
+            agent-loop-configure! tools-of compaction-of
             ;; keyword forms
             agent task reason))
 
@@ -68,18 +69,59 @@
 (define (agent-loop-configure! . fields)
   "Supply what this loop drives.
 
-   `provider` — a procedure taking a request map, as the model layer expects
-   `tools`    — a tool surface (see `tools-of`), or #f when the agent has none
-   `prompt`   — a procedure of the agent and the task returning the system prompt
-   `window`   — the context window to declare to the model"
+   `provider`   — a procedure taking a request map, as the model layer expects
+   `tools`      — a tool surface (see `tools-of`), or #f when the agent has none
+   `compaction` — a compaction surface (see `compaction-of`), or #f when there is none
+   `prompt`     — a procedure of the agent and the task returning the system prompt
+   `window`     — the context window of the model in use
+   `policy`     — the instance's policy: threshold, retain and target"
   (set! *config* fields)
+  ;; model.md §The window of a model: the deployment states the window once, here, and the
+  ;; model layer resolves it. The loop hands it over rather than keeping a copy, so one
+  ;; statement and one default are in play rather than a value each component invents.
+  (when (config-value 'provider)
+    (let ((w (config-value 'window)))
+      ;; One field, not a list of fields: `llm-configure!' takes the fields as its rest
+      ;; arguments, so wrapping the field a second time would leave `assq' looking for the
+      ;; symbol `window' inside a list that already holds one.
+      (if w
+          (llm-configure! (config-value 'provider) (list 'window w))
+          (llm-configure! (config-value 'provider)))))
+  ;; agent.md §Compaction: "`retain` is less than `threshold`. A deployment that retained
+  ;; more than it compacts at would free nothing, so the pair is checked when the policy is
+  ;; read."
+  (let ((policy (config-value 'policy)))
+    (when (and policy
+               (not (< (policy-value policy 'retain)
+                       (policy-value policy 'threshold))))
+      (error "agent-loop: retain is less than threshold" policy)))
   ;; The model layer holds the provider rather than taking one per call: model.md's interface
   ;; has no such argument, and a provider that changed between calls would make a transcript
   ;; explainable only by knowing which call used which model.
-  (when (config-value 'provider) (llm-configure! (config-value 'provider)))
   (list 'configured))
 
 (define (config-value key) (field *config* key))
+
+;; agent.md §Compaction: the three numbers come from the instance's `policy`, not from any
+;; component's `config`, and a deployment that omits `policy` gets these. They are stated
+;; here once; no other site supplies a number for one.
+(define *policy-defaults* '((threshold . 0.8) (retain . 0.16) (target . 20000)))
+
+(define (policy-value policy key)
+  "The policy's value for KEY, this layer's default when the policy does not carry it."
+  (let* ((fallback (let ((p (assq key *policy-defaults*))) (and p (cdr p))))
+         (p (and (list? policy) (assq key (filter pair? policy)))))
+    (if (and p (pair? (cdr p)) (number? (cadr p))) (cadr p) fallback)))
+
+(define (compaction-of measure compact)
+  "The compaction surface a deployment hands the loop: two procedures, no shared data.
+
+   `measure` — (record window) => a pressure reading, an alist
+   `compact` — (record range trigger target) => a compaction result, an alist
+
+   The loop reads both results as data and never imports the meter or the compactor, which
+   is what keeps this repository independent of the repository that owns them."
+  (list (cons 'measure measure) (cons 'compact compact)))
 
 (define (tools-of admit schemas run)
   "The tool surface a deployment hands the loop: three procedures, no shared data structure.
@@ -173,57 +215,131 @@
      ((not registry) (list 'done (list 'failed 'no-provider)))
      (else (run-one-turn agent-entry identity)))))
 
+;; ---------------------------------------------------------------------------
+;; Compaction
+;; ---------------------------------------------------------------------------
+
+(define (reading-of reading key)
+  "A pressure reading's value for KEY. A reading is a list whose head is the tag `pressure`
+   followed by dotted pairs, so the lookup starts past the tag — `assq` needs a list of
+   pairs and raises on the tag itself."
+  (let ((p (and (list? reading) (assq key (cdr reading)))))
+    (and p (cdr p))))
+
+(define (choose-range reading policy window)
+  "The range to replace: every surface position the retention rule does not keep.
+
+   agent.md §Compaction: the rule is session.md's — the most recent positions are never
+   compacted. The loop walks from the newest position, adding the meter's cost for each,
+   and stops when the total reaches `retain`'s share of the window. What remains, from the
+   oldest position up to the last one it did not keep, is the range handed to compaction.
+
+   `retain` is less than `threshold`, which is checked when the policy is read, so a
+   surface that has reached the threshold has always accumulated enough to stop."
+  (let* ((positions (reading-of reading 'positions))
+         (budget (inexact->exact (round (* (policy-value policy 'retain) window)))))
+    (and (list? positions)
+         (let walk ((i (length positions)) (acc 0))
+           (if (< i 1)
+               #f
+               (let ((next (+ acc (list-ref positions (- i 1)))))
+                 (if (>= next budget)
+                     (let ((last-replaced (- i 1)))
+                       (and (>= last-replaced 1) (cons 1 last-replaced)))
+                     (walk (- i 1) next))))))))
+
+(define (compact-if-due! record compaction policy trigger)
+  "Compact when the meter says the surface has reached the threshold, or when TRIGGER is
+   `overflow` and the provider has already refused the request.
+
+   Returns the compaction's result, or #f when nothing was compacted. The loop decides;
+   the compactor executes the replacement it is handed."
+  (and compaction
+       (let* ((window (llm-window))
+              (reading ((surface-value compaction 'measure) record window))
+              (fraction (reading-of reading 'fraction))
+              (due? (or (eq? trigger 'overflow)
+                        (and (number? fraction)
+                             (>= fraction (policy-value policy 'threshold))))))
+         (and due?
+              (let ((range (choose-range reading policy window)))
+                (and range
+                     ((surface-value compaction 'compact)
+                      record range trigger (policy-value policy 'target))))))))
+
 (define (run-one-turn agent-entry identity)
-  (let* ((provider (config-value 'provider))
-         (surface (config-value 'tools))
-         (window-value (or (config-value 'window) 200000))
+  (let* ((surface (config-value 'tools))
+         (compaction (config-value 'compaction))
+         (policy (config-value 'policy))
          (prompt-fn (config-value 'prompt))
          (record (record-of (agent-value agent-entry 'session)))
          (task-value (field (run-of identity) 'task)))
-    (let* ((history (transcript-of agent-entry identity))
-           (system-text (and prompt-fn (prompt-fn agent-entry task-value)))
-           (conversation (if system-text
-                             (cons (llm-message (role 'system) (content system-text))
-                                   history)
-                             history))
-           (admitted (if surface
-                         ((surface-value surface 'admit) agent-entry)
-                         '()))
-           (reply (llm-call (messages conversation)
-                            (tools (if surface
-                                       ((surface-value surface 'schemas) admitted)
-                                       '()))
-                            (window window-value))))
-      (cond
-       ;; The model layer reports a closed set of failures. A failed call ends the run and is
-       ;; reported as what it is, never as a task that concluded.
-       ((failure? reply)
-        (list 'done (list 'failed (failure-kind-of reply))))
-       (else
-        (let* ((blocks (block-content-of reply))
-               (text (text-of blocks))
-               (calls (tool-call-blocks-of blocks)))
-          (record-assistant! record text calls)
-          (if (null? calls)
+    ;; agent.md §Compaction: "Compaction runs before the next model call." The meter
+    ;; reports the fraction; at the threshold the loop compacts and then calls the model
+    ;; with the smaller surface.
+    (compact-if-due! record compaction policy 'pressure)
+    (let call ((recovered? #f))
+      (let* ((history (transcript-of agent-entry identity))
+             (system-text (and prompt-fn (prompt-fn agent-entry task-value)))
+             (conversation (if system-text
+                               (cons (llm-message (role 'system) (content system-text))
+                                     history)
+                               history))
+             (admitted (if surface
+                           ((surface-value surface 'admit) agent-entry)
+                           '()))
+             (reply (llm-call (messages conversation)
+                              (tools (if surface
+                                         ((surface-value surface 'schemas) admitted)
+                                         '())))))
+        (cond
+         ((failure? reply)
+          (if (and (eq? (failure-kind-of reply) 'context-too-long)
+                   compaction
+                   (not recovered?))
+              ;; agent.md §When the provider refuses for length: compact the range it
+              ;; would have compacted anyway, record the trigger as `overflow`, and call
+              ;; again. The second call builds its conversation from the record, so it
+              ;; carries whatever the compaction just replaced.
               (begin
-                (record-conclusion! record text)
-                (update-run! identity 'opened #t)
-                (list 'done (list 'concluded text)))
-              (begin
-                (run-calls! record surface calls identity)
-                (update-run! identity 'opened #t)
-                (list 'continue)))))))))
+                (compact-if-due! record compaction policy 'overflow)
+                (call #t))
+              (list 'done (list 'failed (failure-kind-of reply)))))
+         (else
+          (let* ((blocks (block-content-of reply))
+                 (text (text-of blocks))
+                 (calls (tool-call-blocks-of blocks)))
+            (record-assistant! record text calls)
+            (if (null? calls)
+                (begin
+                  (record-conclusion! record text)
+                  (update-run! identity 'opened #t)
+                  (list 'done (list 'concluded text)))
+                (begin
+                  (run-calls! record surface calls identity)
+                  (update-run! identity 'opened #t)
+                  (list 'continue))))))))))
 
 (define (transcript-of agent-entry identity)
   "The conversation so far, as messages the model layer accepts.
 
-   The record is the only transcript, including its first entry: the task. A turn that ran
-   before a restart and a turn that runs after one are read the same way, which is what lets
-   a resumed run continue rather than start over."
+   What the model sees is the surface, not the record: session.md §Projection, and a
+   `compact` entry stops the positions it names from appearing. Reading the projection
+   rather than the raw entries is what makes a compacted run send a smaller conversation,
+   which is the whole point of compacting one."
   (let* ((sess (agent-value agent-entry 'session))
-         (record (and sess (record-of sess)))
-         (entries (if record (session-entries record) '())))
-    (map entry->message entries)))
+         (record (and sess (record-of sess))))
+    (if (not record)
+        '()
+        (let ((projected (session-project record)))
+          (map (lambda (m)
+                 (llm-message
+                  (list 'role (let ((p (assq 'role m))) (and p (cdr p))))
+                  (list 'content
+                        (blocks-of-text
+                         (let ((p (assq 'content m)))
+                           (and p (cdr p)))))))
+               projected)))))
 
 (define (record-of sess)
   "The record an agent's session field refers to. A session may be the record itself, a

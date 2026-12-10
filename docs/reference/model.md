@@ -21,9 +21,11 @@ describe any provider's wire format, and it does not define how a tool call is e
 ;; eutopia-llm — the provider-neutral call
 (llm-call (messages messages)
           (tools tool-schemas)
-          (window 200000)
           (on-event (lambda (event) ...)))
 ;; => (result message) | (error reason)
+
+;; the window travels with the request, resolved from this layer's configuration;
+;; a caller does not restate it (see Providers)
 
 ;; a message is content blocks, and a block set is extensible
 (llm-message (role 'assistant)
@@ -128,14 +130,54 @@ account, what endpoint: the component reads them and adapts.
 component.** That is a distribution, not a component, and it adds no row to the component
 tables.
 
+### The window of a model
+
+**The window arrives with the configuration, and this layer holds the only default.** It is
+a property of the model, so the deployment states it once for the model in use; when the
+configuration does not state one, this layer's own applies. No other component has a default
+that could disagree with it.
+
+**The configuration names the model and the window it accepts, together.** A window without
+the model it belongs to is a number with no referent, so the two are stated as one value
+and one model.
+
+```scheme
+(llm-configure! provider config)   ;; config carries the model and its window
+(llm-window)                       ;; => the configured model's window, or this layer's default
+(llm-call (messages messages) ...) ;; the window travels with the request
+```
+
+**One component holds the default and one statement overrides it.** A window written in a
+second place would be a second source of truth, and the two would disagree the moment
+either changed.
+
+**The window is a positive integer.** Zero, a negative and a non-integer window are reported
+when the configuration is read, not when a call is made.
+
+### An overflow is a kind
+
+**A provider adapter maps the provider's own context-overflow error to `context-too-long`.**
+The provider's wording, its status code and its request identifier stay with the adapter;
+only the kind crosses the boundary.
+
+**An error the adapter does not recognise is `transport`.** A caller branches on kinds it
+chose, never on a provider's prose.
+
 ## Retry
 
 **Retry lives in this layer because it is about a call, not about a task.** The loop does not
 know that a call was attempted twice; it sees one call that either produced a stream or
 failed with a kind.
 
-**Only retryable kinds are retried**, and only a bounded number of times. A refused call is
-not retryable; a rate-limited one is, with a delay.
+| Kind | Retried |
+|:--|:--|
+| `refused` | No — the provider answered, and asking again changes nothing |
+| `rate-limited` | Yes, after a delay |
+| `context-too-long` | No — the request is unchanged; making it smaller is the caller's work |
+| `transport` | Yes, after a delay |
+
+**A call is attempted at most three times.** The bound is this layer's, not a
+deployment's: it is what makes "a failed call" a finite answer.
 
 **A retry never repeats a call that produced output.** Once a block has been delivered, the
 call has had an effect on the conversation.

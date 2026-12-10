@@ -123,13 +123,77 @@ registry or the model without touching the loop:
 ```scheme
 (agent-loop-configure! (list 'provider provider)
                        (list 'tools (tools-of admit schemas run))
-                       (list 'window 200000))
+                       (list 'window 1048576))
 
 ;; tools-of takes three procedures and no shared data structure
 (admit   agent)             ;; => the declarations this step may use
 (schemas admitted)          ;; => what the model is offered
 (run     calls record)      ;; => the settled calls, in order
 ```
+
+### The window
+
+**The deployment states the window once, in this configuration.** The loop hands it to the
+model layer and reads it back from there rather than keeping a copy: one statement, one
+default, one value in flight. The meter receives it as an argument and has no default of
+its own.
+
+```scheme
+(agent-loop-configure! (list 'window 1048576))
+;; => the model layer resolves it; the loop reads (llm-window) when it measures
+```
+
+**The window the loop measures against is the model layer's answer.** A configured value
+wins; when the configuration carries none, the model layer's own default applies, and no
+other component holds one.
+
+### Compaction
+
+**The loop decides when to compact and which range to replace.** It reads the meter, applies
+Session's retention rule, and hands `eutopia-compaction` a range it has already chosen.
+Compaction executes the replacement; it does not choose it.
+
+Three numbers come from the instance's `policy`, not from any component's `config`:
+
+| Field | The loop's use |
+|:--|:--|
+| `threshold` | Compacts when the meter's fraction of the window reaches it |
+| `retain` | Keeps this much of the newest surface verbatim; the rest is the range |
+| `target` | Passed to `eutopia-compaction` as the summary's budget |
+
+```scheme
+(policy (threshold 0.8)
+        (retain 0.16)
+        (target 20000))
+```
+
+**`retain` is less than `threshold`.** A deployment that retained more than it compacts at
+would free nothing, so the pair is checked when the policy is read.
+
+**The range is every position the retention rule does not keep.** The rule is Session's: the
+most recent positions are never compacted. The loop walks the surface from the newest
+position, adding the meter's cost for each, and stops when the total reaches `retain`'s share
+of the window. What remains is the range it hands over.
+
+**Compaction runs before the next model call.** The meter reports the fraction; at
+`threshold` the loop compacts and then calls the model with the smaller surface.
+
+**A deployment that omits `policy` gets `threshold` 0.8, `retain` 0.16 and `target` 20000.**
+The loop applies them when the policy carries no value for a field, and no other site
+supplies a number for one.
+
+### When the provider refuses for length
+
+**A `context-too-long` failure does not end a run.** The model layer reports it as a kind;
+the loop compacts the range it would have compacted anyway, records the trigger as
+`overflow`, and calls again.
+
+**The loop recovers once.** A run that exceeds the window a second time reports
+`(failed context-too-long)`.
+
+**The second call is a new call, not a repeated one.** It carries a smaller surface, which
+is what distinguishes it from the model layer's own retry — that one never repeats a call
+that produced output.
 
 **A run with no model is a failure, not a finished task.** A loop that reported `done` with
 nothing behind it would be indistinguishable from a task that concluded, so a missing

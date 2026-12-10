@@ -455,6 +455,296 @@
                      '("context-too-long" "rate-limited" "refused" "transport"))))
       #f))
 
+;; `failure?' and `make-failure' come out of `define-record-type' as macros, so they are
+;; reachable from source that names them and not through `module-ref'. The accessor is a
+;; procedure, so a test asks for the kind and treats a raise as "not a failure".
+(define (failure-kind* value mod)
+  "The failure kind VALUE carries, or #f when VALUE is not a failure."
+  (catch #t
+    (lambda () ((module-ref mod 'failure-kind-of) value))
+    (lambda (key . args) #f)))
+
+;;; ===========================================================================
+;;; model.md — the window, and retry
+;;; ===========================================================================
+
+;; model.md §The window of a model: "The window arrives with the configuration, and this
+;; layer holds the only default... The configuration names the model and the window it
+;; accepts, together."
+(check-that "the configured window is the one that travels with the request"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure! llm-window))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (seen '()))
+        (configure! (lambda (request)
+                      (set! seen request)
+                      (list 'reply))
+                    (list 'window 1048576))
+        ;; A caller that restates the window changes nothing: the configuration is the source.
+        (call (list (list 'messages '()) (list 'window 999)))
+        (equal? (let ((p (assq 'window seen))) (and p (cdr p))) 1048576))
+      #f))
+
+;; model.md: "when the configuration does not state one, this layer's own applies. No other
+;; component has a default that could disagree with it."
+(check-that "an unconfigured window falls back to this layer's own default"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure! llm-window))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (window-of (module-ref mod 'llm-window))
+             (seen '()))
+        (configure! (lambda (request)
+                      (set! seen request)
+                      (list 'reply))
+                    '())
+        (let ((w (window-of)))
+          (call (list (list 'messages '())))
+          (and (integer? w)
+               (> w 0)
+               (equal? (let ((p (assq 'window seen))) (and p (cdr p))) w))))
+      #f))
+
+;; model.md §The window of a model: "Zero, a negative and a non-integer window are reported
+;; when the configuration is read, not when a call is made."
+(check-that "a window that is not a positive integer is reported"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-configure! llm-window))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (configure! (module-ref mod 'llm-configure!))
+             (window-of (module-ref mod 'llm-window))
+             (reported? (lambda (w)
+                          (catch #t
+                            (lambda () (configure! (lambda (r) (list 'reply)) (list 'window w))
+                                      (window-of)
+                                      #f)
+                            (lambda (key . args) #t)))))
+        (and (reported? 0)
+             (reported? -1)
+             (reported? 1.5)))
+      #f))
+
+;; model.md §Retry: "rate-limited | Yes, after a delay".
+(check-that "a rate-limited call is retried"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts 0))
+        (configure! (lambda (request)
+                      (set! attempts (+ attempts 1))
+                      (if (< attempts 2)
+                          (throw 'rate-limited "slow down")
+                          (list 'reply)))
+                    (list 'window 1048576))
+        (let ((r (call (list (list 'messages '())))))
+          (and (equal? r '(reply)) (= attempts 2))))
+      #f))
+
+;; model.md §Retry: "refused | No" and "context-too-long | No — the request is unchanged;
+;; making it smaller is the caller's work".
+(check-that "a refused or too-long call is not retried"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure! failure-kind-of))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts-of (lambda (kind)
+                            (let ((n 0))
+                              (configure! (lambda (request)
+                                            (set! n (+ n 1))
+                                            (throw kind "no"))
+                                          (list 'window 1048576))
+                              (let ((r (call (list (list 'messages '())))))
+                                (and (failure-kind* r mod) (cons n (failure-kind* r mod))))))))
+        (and (equal? (attempts-of 'refused) (cons 1 'refused))
+             (equal? (attempts-of 'context-too-long) (cons 1 'context-too-long))))
+      #f))
+
+;; model.md §Retry: "A call is attempted at most three times."
+(check-that "a call is attempted at most three times"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts 0))
+        (configure! (lambda (request)
+                      (set! attempts (+ attempts 1))
+                      (throw 'rate-limited "still slow"))
+                    (list 'window 1048576))
+        (call (list (list 'messages '())))
+        (= attempts 3))
+      #f))
+
+;; model.md §Retry: "A retry never repeats a call that produced output."
+(check-that "a call that produced output is not retried"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts 0))
+        (configure! (lambda (request)
+                      (set! attempts (+ attempts 1))
+                      (let ((emit (let ((p (assq 'on-event request))) (and p (cdr p)))))
+                        (when emit (emit (list 'text "partial")))
+                        (throw 'rate-limited "after output")))
+                    (list 'window 1048576))
+        (let ((r (call (list (list 'messages '())
+                             (list 'on-event (lambda (event) #t))))))
+          (and (failure-kind* r mod) (= attempts 1))))
+      #f))
+
+;;; ===========================================================================
+;;; agent.md — the loop's policy, and compaction
+;;; ===========================================================================
+
+;; A record for a loop probe. `session-open` takes keyword fields; the macros that build
+;; them live in the session module, so the field lists are written out here.
+(define (loop-record)
+  ((module-ref (resolve-module '(eutopia session)) 'session-open)
+   (list 'id "loop-probe") (list 'producer 'user)))
+
+(define (loop-agent record)
+  (list 'agent (list 'id 'loop) (list 'session record)))
+
+;; agent.md §Compaction: "Three numbers come from the instance's `policy`, not from any
+;; component's `config`... A deployment that omits `policy` gets `threshold` 0.8,
+;; `retain` 0.16 and `target` 20000."
+(check-that "the loop reads the three numbers from the policy"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(policy-value))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (policy-value (module-ref mod 'policy-value))
+             (defaults '((threshold . 0.8) (retain . 0.16) (target . 20000))))
+        (and (equal? (map (lambda (k) (cons k (policy-value '() k)))
+                          '(threshold retain target))
+                     defaults)
+             (equal? (policy-value '((threshold 0.9)) 'threshold) 0.9)
+             (equal? (policy-value '((threshold 0.9)) 'target) 20000)))
+      #f))
+
+;; agent.md §Compaction: "`retain` is less than `threshold`... so the pair is checked when
+;; the policy is read."
+(check-that "a policy whose retain reaches its threshold is refused"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-configure!))
+      (let ((configure! (module-ref (resolve-module '(eutopia agent-loop))
+                                    'agent-loop-configure!)))
+        (catch #t
+          (lambda ()
+            (configure! (list 'provider (lambda (request) (list 'reply)))
+                        (list 'window 1048576)
+                        (list 'policy '((threshold 0.5) (retain 0.6))))
+            #f)
+          (lambda (key . args) #t)))
+      #f))
+
+;; agent.md §Compaction: "The loop decides when to compact and which range to replace...
+;; Compaction executes the replacement; it does not choose it."
+(check-that "the loop compacts at the threshold and hands over a range of positions"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-start agent-loop-step compaction-of))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (compaction-of (module-ref mod 'compaction-of))
+             (record (loop-record))
+             (agent (loop-agent record))
+             (compacted '()))
+        ;; A meter that reports the surface as nearly full, and a compactor that records
+        ;; what it was asked to do. The loop's half of the contract is that it asks, at the
+        ;; threshold, with a range of surface positions.
+        (configure! (list 'provider (lambda (request) (list 'reply)))
+                    (list 'window 1000)
+                    (list 'tools #f)
+                    (list 'compaction
+                          (compaction-of
+                           (lambda (record window)
+                             (list 'pressure (cons 'fraction 0.95)
+                                   (cons 'window window)
+                                   (cons 'positions '(400 400 400 400))))
+                           (lambda (record range trigger target)
+                             (set! compacted (cons (list range trigger target) compacted))
+                             (list 'compaction-result (cons 'status 'ok))))))
+        (start agent (list 'task "grow"))
+        (step agent)
+        (and (pair? compacted)
+             (let ((range (car (car compacted))))
+               (and (pair? range)
+                    (exact-integer? (car range))
+                    (exact-integer? (cdr range))
+                    (= 1 (car range))
+                    (<= (car range) (cdr range))))))
+      #f))
+
+;; agent.md §When the provider refuses for length: "A `context-too-long` failure does not
+;; end a run... the loop compacts the range it would have compacted anyway, records the
+;; trigger as `overflow`, and calls again."
+(check-that "the loop recovers once from a context-too-long failure"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-start agent-loop-step compaction-of))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (compaction-of (module-ref mod 'compaction-of))
+             (record (loop-record))
+             (agent (loop-agent record))
+             (calls 0)
+             (triggers '()))
+        (configure! (list 'provider
+                          (lambda (request)
+                            (set! calls (+ calls 1))
+                            (if (< calls 2)
+                                (throw 'context-too-long "too long")
+                                (list 'reply))))
+                    (list 'window 1000)
+                    (list 'tools #f)
+                    (list 'compaction
+                          (compaction-of
+                           (lambda (record window)
+                             (list 'pressure (cons 'fraction 0.1)
+                                   (cons 'window window) (cons 'positions '(400 400 400))))
+                           (lambda (record range trigger target)
+                             (set! triggers (cons trigger triggers))
+                             (list 'compaction-result (cons 'status 'ok))))))
+        (start agent (list 'task "recover"))
+        (let ((result (step agent)))
+          ;; The run reaches a conclusion rather than ending as a failure, the compaction
+          ;; that recovered it carries the overflow trigger, and the model was called twice:
+          ;; once that was refused, once after the compaction.
+          (and (pair? result)
+               (eq? (car result) 'done)
+               (pair? (cadr result))
+               (eq? (car (cadr result)) 'concluded)
+               (member 'overflow triggers)
+               (= calls 2))))
+      #f))
+
+;; agent.md §When the provider refuses for length: "The loop recovers once. A run that
+;; exceeds the window a second time reports `(failed context-too-long)`."
+(check-that "a second context-too-long failure ends the run"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-start agent-loop-step compaction-of))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (compaction-of (module-ref mod 'compaction-of))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (lambda (request) (throw 'context-too-long "still")))
+                    (list 'window 1000)
+                    (list 'tools #f)
+                    (list 'compaction
+                          (compaction-of
+                           (lambda (record window)
+                             (list 'pressure (cons 'fraction 0.1)
+                                   (cons 'window window) (cons 'positions '(400 400 400))))
+                           (lambda (record range trigger target)
+                             (list 'compaction-result (cons 'status 'ok))))))
+        (start agent (list 'task "give up"))
+        (equal? (step agent) '(done (failed context-too-long))))
+      #f))
+
 ;;; ===========================================================================
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)

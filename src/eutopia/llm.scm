@@ -8,7 +8,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
-  #:export (llm-call llm-configure!
+  #:export (llm-call llm-configure! llm-window
             text-block tool-call-block tool-result-block
             llm-message
             block-text block-tool-call block?
@@ -46,12 +46,43 @@
        (let ((p (assq key (filter pair? fields))))
          (and p (cadr p)))))
 
-(define (llm-configure! provider)
-  "Set the provider these calls use. A provider is a value the deployment holds, not a
-   component: model.md's interface has no `config` argument, so the layer must be told once
-   rather than on every call."
+;; model.md §The window of a model: "The window arrives with the configuration, and this
+;; layer holds the only default... when the configuration does not state one, this layer's
+;; own applies. No other component has a default that could disagree with it."
+;;
+;; One default, here, and one statement that overrides it. A window written in a second
+;; place would be a second source of truth, and the two would disagree the moment either
+;; changed.
+(define *default-window* 200000)
+
+(define *config* '())
+
+(define (llm-configure! provider . config)
+  "Set the provider and the configuration these calls use. A provider is a value the
+   deployment holds, not a component: model.md's interface has no `config` argument on
+   the call, so the layer must be told once rather than on every call.
+
+   CONFIG is a list of fields, each `(key value)`, the same shape
+   `agent-loop-configure!` takes."
   (set! *provider* provider)
+  (set! *config* config)
   (list 'configured))
+
+(define (configured-window)
+  "The window the configuration states, or #f."
+  (let ((p (and (list? *config*) (assq 'window (filter pair? *config*)))))
+    (and p (pair? (cdr p)) (cadr p))))
+
+(define (llm-window)
+  "The window this call travels with: the configured model's when the configuration
+   names one, this layer's default when it does not.
+
+   A zero, a negative and a non-integer window are reported when the configuration
+   is read, not when a call is made."
+  (let ((w (or (configured-window) *default-window*)))
+    (unless (and (exact-integer? w) (positive? w))
+      (error "llm: the window is a positive integer" w))
+    w))
 
 ;; ---------------------------------------------------------------------------
 ;; Content blocks
@@ -136,6 +167,20 @@
 
 (define *provider* #f)
 
+;; model.md §Retry: "rate-limited | Yes, after a delay", "transport | Yes, after a
+;; delay". The other two kinds are not retried: a refusal is an answer, and a
+;; context-too-long request is unchanged by being sent again.
+(define retryable-kinds '(rate-limited transport))
+
+;; model.md §Retry: "A call is attempted at most three times. The bound is this layer's,
+;; not a deployment's: it is what makes 'a failed call' a finite answer."
+(define *max-attempts* 3)
+
+;; The wait between attempts. model.md fixes the bound and says a retry follows a delay;
+;; how long that wait is belongs here with the rest of the layer's own behaviour.
+;; `sleep` takes whole seconds in Guile, so the delay is counted in microseconds.
+(define *retry-delay-us* 50000)
+
 (define (select-provider config)
   "The provider to use. A provider is a value of the deployment rather than a component: this
    layer holds it and adapts nothing itself. A call may name one; otherwise the configured
@@ -144,25 +189,54 @@
         (and p (procedure? (cadr p)) (cadr p)))
       *provider*))
 
+(define (output-event? event)
+  "Whether EVENT carries something the model produced. A `usage` or `done` event reports
+   about the call; a `text` or `tool-call` event is the call's output, and once one has
+   been delivered the call has had an effect on the conversation.
+
+   An event is either an alist keyed `event`, or a plain list whose head is the kind.
+   `assq` needs the first shape and raises on the second, so the shape is decided before
+   anything is looked up."
+  (let ((kind (cond ((not (pair? event)) #f)
+                    ((and (list? event) (every pair? event))
+                     (let ((p (assq 'event event))) (and p (cdr p))))
+                    (else (car event)))))
+    (memq kind '(text tool-call))))
+
 (define (llm-call . fields)
   "Call the model. Emits events through `on-event` as they arrive, and returns the final
-   message or a failure from the closed set."
+   message or a failure from the closed set.
+
+   The window travels with the request and comes from this layer's configuration; a
+   caller that restates one is ignored, because the configuration is the source."
   (let* ((provider (select-provider (or (field fields 'config) '())))
          (msgs (or (field fields 'messages) '()))
          (tools-supplied (or (field fields 'tools) '()))
-         (window-supplied (or (field fields 'window) 200000))
          (emit (or (field fields 'on-event) (lambda (event) #t))))
     (if (not provider)
         (make-failure 'transport "no provider is configured")
-        (catch #t
-          (lambda ()
-            (let ((request (list (cons 'messages msgs)
-                                 (cons 'tools tools-supplied)
-                                 (cons 'window window-supplied)
-                                 (cons 'on-event emit))))
-              (let ((reply (provider request)))
-                (emit (list (cons 'event 'done)))
-                reply)))
-          (lambda (key . args)
-            (make-failure (if (memq key closed-failures) key 'transport)
-                          (format #f "~a: ~a" key args)))))))
+        (let attempt ((n 1) (produced? #f))
+          (let* ((seen (lambda (event)
+                         (when (output-event? event) (set! produced? #t))
+                         (emit event)))
+                 (result
+                  (catch #t
+                    (lambda ()
+                      (let ((request (list (cons 'messages msgs)
+                                           (cons 'tools tools-supplied)
+                                           (cons 'window (llm-window))
+                                           (cons 'on-event seen))))
+                        (let ((reply (provider request)))
+                          (seen (list (cons 'event 'done)))
+                          reply)))
+                    (lambda (key . args)
+                      (make-failure (if (memq key closed-failures) key 'transport)
+                                    (format #f "~a: ~a" key args))))))
+            (cond
+             ((not (failure? result)) result)
+             ;; model.md §Retry: "A retry never repeats a call that produced output."
+             ((not (memq (failure-kind-of result) retryable-kinds)) result)
+             ((or produced? (>= n *max-attempts*)) result)
+             (else
+              (usleep *retry-delay-us*)
+              (attempt (+ n 1) produced?))))))))
