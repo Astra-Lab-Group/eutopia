@@ -21,21 +21,27 @@
 /6/6:  # Assembly › Composition
   en: 5f9098d3307942b9
   zh: d20477f8c07d5594
+/6/7/7:  # Assembly › Composition › Bundles and profiles are modules
+  en: 6a692361da05825a
+  zh: ffffaeaa4133e537
 /7/7:  # Assembly › Resolution
   en: 1e94d62501d74e49
   zh: a04649fec7e3b640
-/8/8:  # Assembly › Policy
+/8/8:  # Assembly › A component's interface is its service
+  en: 562c6d9b5a3c25fb
+  zh: b4b2be599fdd1071
+/9/9:  # Assembly › Policy
   en: 596336242ed44511
   zh: ea7b47bc2cf41eb6
-/9/9:  # Assembly › Changing the set
+/10/10:  # Assembly › Changing the set
   en: 9d46ce85c3ecae53
   zh: 069f2e5cd4f0563b
-/10/10:  # Assembly › Hot reload
+/11/11:  # Assembly › Hot reload
   en: 3c26629edf1b04d5
   zh: d84980e139123d68
-/11/11:  # Assembly › Editing a document
+/12/12:  # Assembly › Editing a document
   en: eeec5b67a797cb15
   zh: d795bdada632009f
-/12/12:  # Assembly › What the assembly layer guarantees
+/13/13:  # Assembly › What the assembly layer guarantees
   en: b6910545ca926762
   zh: fbf73c4fbc200c80

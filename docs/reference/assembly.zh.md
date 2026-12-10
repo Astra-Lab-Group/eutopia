@@ -105,6 +105,32 @@ bundle 逐个施加 patch，它的效果就会取决于它恰好落在哪个 bun
 **profile 按名字装载，与组件的方式相同。** 一个找不到的 profile 是一次构造失败，并且没有
 可供回退的空 profile。
 
+### bundle 与 profile 是模块
+
+**一个 bundle 是一个导出它的行的模块；一个 profile 是一个导出有序 bundle 名列表的模块。**
+
+```scheme
+;; (eutopia bundle base) —— 共享核心
+(define-module (eutopia bundle base) #:export (bundle-rows))
+(define bundle-rows
+  '((component (id llm) (name eutopia-llm) (version "0.1.0") ...)
+    (component (id terminal) (name eutopia-tool-terminal) ...)))
+
+;; (eutopia profile acp) —— 一份可复用装配
+(define-module (eutopia profile acp) #:export (profile-bundles))
+(define profile-bundles '(base acp-app))
+```
+
+**为什么用模块而不是另一种文件格式。** `instance.md` 为整份文档规定了一条求值规则；用另一种
+语法写的 bundle 会是同一类值的第二条规则。模块还携带它自己的身份：Guile 把一个模块名解析到
+恰好一个位置，这正是让组件名只意味着一样东西的性质，而 bundle 出于同样的理由需要同样的性质。
+
+**bundle 与组件由同一条规则解析。** 两者都被命名、都在加载路径里查找、在歧义处失败而不是
+取先到的那个。组合数据没有单独的搜索路径。
+
+**profile 命名 bundle，bundle 命名行。** 只有一个方向：bundle 从不命名 profile，因此展开是
+一棵深度已知的树，而不是一个可能含环的图。
+
 ## 解析
 
 **解析按名字，不按路径。** 实例文档命名一个组件；它的源码在哪里是分发 channel 的问题。
@@ -138,6 +164,39 @@ bundle 逐个施加 patch，它的效果就会取决于它恰好落在哪个 bun
 
 **`commit` 胜过 `version`，并说明这一点。** 两者是同一解析过程的输入——一个开发构建陈述它所
 来自的 commit——但一行同时携带两者是一次警告，因为这个部署要求了两件不同的事。
+
+## 组件的接口是它的服务
+
+**组件经上下文抵达，此外没有别的路径。** 提供组件的模块导出三样东西，而不导出接口：它提供
+什么、它是哪个版本、以及装配要运行的效应体。
+
+```scheme
+;; 一个组件模块导出的全部表面
+(component-provides)   ;; => (eutopia-token-meter)
+(component-version)    ;; => "0.1.0"
+meter-effect-body      ;; 内核调用的效应体
+```
+
+**一个操作是向服务索取它而抵达的**，不是靠调用模块：
+
+```scheme
+;; 消费者
+((service-ref (ctx-ref ctx 'eutopia-token-meter) 'pressure) session)
+
+;; 而不是这个：它持有的是实现，不是绑定
+(pressure session)
+```
+
+**为什么模块的过程不是接口。** 一个 import 了模块的消费者持有实现，于是替换组件意味着改动
+每一个消费者。一个读取该键的消费者持有绑定，于是另一个模块可以在消费者持续运行时服务同一个
+键。这就是组件可替换的全部理由，而第二个抵达组件的途径一出现，它就失去了。
+
+**这条规则约束组件，不约束它的内部。** 模块可以保留任意内部过程；它不能做的是把其中一个导出
+成调用组件的途径。检验标准是：一个消费者能否在不按名字加载该模块的情况下工作——如果能，这个
+组件就还有第二个接口。
+
+**状态属于实例。** 模块级变量是每一次加载共享的一个值，所以持有它的组件是一个无法存在两次的
+组件。效应体创建状态，服务闭包持有它；于是两次加载是两个状态，卸载其一不影响另一个。
 
 ## 策略
 
