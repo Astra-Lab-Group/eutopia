@@ -507,7 +507,10 @@
   (list 'service
         (cons 'start agent-loop-start)
         (cons 'step agent-loop-step)
-        (cons 'stop agent-loop-stop)))
+        (cons 'stop agent-loop-stop)
+        ;; What a policy states for one of the three numbers, or this layer's default when
+        ;; it does not state one. A deployment reading its own thresholds asks here.
+        (cons 'policy-value policy-value)))
 
 (define (agent-loop-effect-body ctx config)
   "The component's effect body. The kernel calls it as `(body instance-ctx config)`."

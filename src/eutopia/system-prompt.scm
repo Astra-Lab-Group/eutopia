@@ -9,10 +9,10 @@
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (
-            component-provides component-version
+  ;; The component contract. The operations are reached through the key, not by import:
+  ;; sections belong to a load, and a module-level list would make two loads one prompt.
+  #:export (component-provides component-version
             system-prompt-effect-body system-prompt-service
-            system-prompt-section system-prompt-assemble system-prompt-sections
             ;; keyword forms
             name position text agent task))
 
@@ -31,7 +31,14 @@
   (let ((p (assq key fields)))
     (and p (cadr p))))
 
-(define *sections* '())
+;; One load's sections. A module-level list would be shared by every load: a second
+;; deployment contributing a section would contribute it to the first's prompt.
+(define current-load-param (make-parameter #f))
+(define default-load (vector '()))
+
+(define (this-load) (or (current-load-param) default-load))
+(define (sections-of l) (vector-ref l 0))
+(define (set-sections! l v) (vector-set! l 0 v))
 
 (define (system-prompt-section . fields)
   "Add a section. A section has a NAME, a POSITION and its TEXT; position orders the prompt."
@@ -40,10 +47,11 @@
         (t (field fields 'text)))
     (when (not n) (error "system-prompt: a section has a name"))
     (let ((s (list 'section (list 'name n) (list 'position (or pos 0)) (list 'text t))))
-      (set! *sections* (cons s (remove
-                                (lambda (x)
-                                  (equal? (cadr (assq 'name (cdr x))) n))
-                                *sections*)))
+      (let ((l (this-load)))
+        (set-sections! l (cons s (remove
+                                  (lambda (x)
+                                    (equal? (cadr (assq 'name (cdr x))) n))
+                                  (sections-of l)))))
       s)))
 
 (define (section-name s) (cadr (assq 'name (cdr s))))
@@ -53,7 +61,7 @@
 (define (system-prompt-sections)
   "Sections in the order they would appear: by position, ties broken by name so the same set
    assembles the same way twice."
-  (sort (reverse *sections*)
+  (sort (reverse (sections-of (this-load)))
         (lambda (a b)
           (let ((pa (section-position a)) (pb (section-position b)))
             (if (= pa pb)
@@ -67,3 +75,23 @@
   (string-concatenate
    (map (lambda (s) (string-append (or (section-text s) "") "\n\n"))
         (system-prompt-sections))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-system-prompt))
+(define (component-version) "0.1.0")
+
+(define (system-prompt-service load)
+  "What a consumer of this component may call. The load holds the sections, so a consumer
+   holding one service cannot read another load's prompt."
+  (parameterize ((current-load-param load))
+    (list 'service
+          (cons 'section system-prompt-section)
+          (cons 'sections system-prompt-sections)
+          (cons 'assemble system-prompt-assemble))))
+
+(define (system-prompt-effect-body ctx config)
+  "The component's effect body. Sections are created here, so two loads are two prompts."
+  (ctx-provide ctx 'eutopia-system-prompt (system-prompt-service (vector '()))))
