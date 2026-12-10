@@ -567,6 +567,64 @@
                (equal? (caddr reply) (cons 'model "test-model")))))
       #f))
 
+;; model.md §Providers: "chat-completion | /chat/completions | Messages with roles; tools as a
+;; flat list". The format turns the harness's vocabulary into that request.
+(check-that "chat-completion builds the request the endpoint expects"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-request))
+        #f
+        (let* ((llm-mod (resolve-module '(eutopia llm)))
+               (llm-message (module-ref llm-mod 'llm-message))
+               (text-block (module-ref llm-mod 'text-block))
+               (build (module-ref mod 'chat-completion-request))
+               (request (build (list (cons 'endpoint "https://example.invalid/v1")
+                                     (cons 'model "test-model")
+                                     (cons 'credential "sk-test")
+                                     (cons 'messages
+                                           (list (llm-message (list 'role 'user)
+                                                              (list 'content
+                                                                    (list (text-block "hi"))))))
+                                     (cons 'tools '())))))
+          (and (string=? (cdr (assq 'uri request)) "https://example.invalid/v1/chat/completions")
+               (let ((body (cdr (assq 'body request))))
+                 (and (equal? (assq 'model body) (cons 'model "test-model"))
+                      (pair? (assq 'messages body))))
+               (equal? (assq 'Authorization (cdr (assq 'headers request)))
+                       (cons 'Authorization "Bearer sk-test")))))))
+
+;; model.md: "A message is a sequence of content blocks." A reply is read into that, so
+;; nothing above this layer sees the provider's shape.
+(check-that "a reply becomes the harness's message vocabulary"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-reply))
+        #f
+        (let* ((llm-mod (resolve-module '(eutopia llm)))
+               (read-reply (module-ref mod 'chat-completion-reply))
+              (message-role (module-ref llm-mod 'message-role))
+              (message-content (module-ref llm-mod 'message-content))
+              (block-text (module-ref llm-mod 'block-text))
+              (wire '((id . "x") (object . "chat.completion")
+                      (choices . (((index . 0)
+                                   (message . ((role . "assistant")
+                                               (content . "the answer")))))))))
+          (let ((message (read-reply wire)))
+            (and (equal? (message-role message) 'assistant)
+                 (equal? (apply string-append
+                                (filter-map block-text (message-content message)))
+                         "the answer")))))))
+
+;; model.md: "An error is one of a closed set — refused, rate-limited, context-too-long,
+;; transport failure — never a provider's prose passed through."
+(check-that "an error reply is reported as a kind, not as prose"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-status))
+        #f
+        (let ((kind-of (module-ref mod 'chat-completion-status)))
+          (and (eq? (kind-of 429) 'rate-limited)
+               (eq? (kind-of 400) 'refused)
+               (eq? (kind-of 401) 'refused)
+               (eq? (kind-of 500) 'transport))))))
+
 ;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
 ;; default ... each built-in format is tried against the endpoint with the model the entry
 ;; names, and the format that serves it is held." A format that answers is held; one that does

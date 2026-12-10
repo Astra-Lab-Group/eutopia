@@ -190,6 +190,21 @@ and cannot be less than a built-in one.
 against this component's contract. That is a distribution, not a component, and it adds no row
 to the component tables.
 
+### What the built-in formats cost
+
+**A format that speaks over the network needs a JSON reader and an HTTP client, and this
+repository does not carry them.** `chat-completion`, `responses`, `anthropic` and `google` live
+in their own module, `(eutopia llm formats)`, so a deployment that registers only a format of
+its own — a scripted one in a test, a local model behind a socket — installs neither.
+
+**The module is part of this component's distribution, not a second component.** It has no
+independent lifecycle: it registers its formats into the table when it is loaded, and nothing
+reaches it by a service key.
+
+```scheme
+(use-modules (eutopia llm formats))   ;; registers the four
+```
+
 ### Finding which format an endpoint speaks
 
 **`(format auto)` is a statement, not a default.** The document says it, and this layer
