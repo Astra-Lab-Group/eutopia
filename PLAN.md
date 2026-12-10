@@ -313,6 +313,13 @@ land; that number is not a commitment.
 - A session persists and resumes after a restart
 - Context compacts when it exceeds the window, and the task continues afterwards
 - The sandbox refuses a write outside the working directory
+- A provider reaches a model and the reply returns through the loop
+
+**The last condition is verified by hand, against a real model, with a credential.** The
+other six run from `make check` with no network and no key; this one cannot, because a
+credential is not something a suite should hold. An automated run left to attempt it would
+report its own inability as a result, so it is a manual gate. What was run, and what it
+answered, is recorded in [acceptance](docs/acceptance-0.1.0.md).
 
 **Brake.** If the terminal tool cannot be confined at the process boundary and
 would need an in-language filter to be safe, this release does not ship — that

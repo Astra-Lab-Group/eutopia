@@ -96,12 +96,13 @@
 | 6 | `eutopia-context` | eutopia | 2 |
 | 7 | `eutopia-delegation` | eutopia、execution | 4 |
 | 8 | `eutopia-protocol` | eutopia | 4 |
-| 9 | `eutopia-rsi` | eutopia | 1 |
-| 10 | `eutopia-cli` | eutopia | 1 |
-| 11 | `eutopia-security` | protocol | 2 |
-| 12 | `eutopia-extensions` | eutopia、tools、execution、delegation | 7 |
-| 13 | `eutopia-web` | protocol | 1 |
-| 14 | `eutopia-desktop` | web | 1 |
+| 9 | `eutopia-agency` | eutopia | 2 |
+| 10 | `eutopia-rsi` | eutopia | 1 |
+| 11 | `eutopia-cli` | eutopia | 1 |
+| 12 | `eutopia-security` | protocol | 2 |
+| 13 | `eutopia-extensions` | eutopia、tools、execution、delegation | 7 |
+| 14 | `eutopia-ui-server` | protocol | 1 |
+| 15 | `eutopia-desktop` | ui-server | 1 |
 
 `eutopia-cordis` 已建成，不在此重建；它列在第一行，因为它下面的一切都依据它书写。
 
@@ -271,10 +272,19 @@ Scheme 仓，不只这一个。只记录，未开始。
 
 **验收。**
 
+- 一份实例文档自身产出一个可运行的 harness：它的 `profile` 展开、它的 `patch` 施加，
+  经装配出的组件提交的任务得到回答
+- 一份命名了没有模块提供的组件的文档，在任何组件启动前失败
 - 一条命令跑完一个需要多次工具调用的任务
 - 会话可持久化并在重启后恢复
 - 上下文超限时自动压缩，且压缩后任务继续
 - 沙箱拒绝写入工作目录之外的路径
+- 一个 provider 抵达模型，且回复经循环返回
+
+**最后一条由人工以真实模型与凭据验证。** 其余六条由 `make check` 运行，不需要网络也不需要
+密钥；这一条做不到，因为凭据本就不该由套件持有。若交给自动化去尝试，它会把自己的无能当作
+结果报上来，所以这是一道人工闸门。跑了什么、得到了什么，记在
+[验收](docs/acceptance-0.1.0.zh.md) 里。
 
 **刹车。** 如果终端工具无法在进程边界被约束、而只能靠语言内的过滤器才安全，
 本版本不发布——那意味着隔离原则从第一个版本起就被放弃了。
@@ -388,6 +398,7 @@ Scheme 仓，不只这一个。只记录，未开始。
 记在这里而不是设计文档里，因为它们廉价且未定：
 
 - 终端工具在 macOS 上用什么沙箱机制；`sandbox-exec` 已废弃，替代方案未验证。
+- Guile 的原生 Windows 构建能否可用；约束后端与这个答案无关。
 - 会话持久化的格式：一行一记录，还是完整的 S-expression 文档。
 - 观测分段按组件写还是按实例写。
 - 0.1.0 的终端工具是否需要伪终端；若需要，pty 的建立是一段系统调用序列。
