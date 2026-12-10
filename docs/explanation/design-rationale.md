@@ -123,24 +123,50 @@ rules, independent validation rules, and the need to explain the exception to an
 editor. One constraint follows: an instance file carries the same trust level as
 the process it starts, and its distribution is governed as code.
 
-## Platform scope, and the condition that reopens it
+## Platform support is carried by backends
 
-Eutopia targets POSIX hosts. This is a consequence of the implementation
-language, stated here rather than discovered later:
+The mechanism that confines a process belongs to the host, so the harness carries
+one backend per mechanism and names none of them in the kernel.
 
-- Guile has no working native 64-bit Windows build. The Scheme community's
-  platform survey does not list it, and the project's own tracker records that
-  the build has not succeeded from the main branch.
-- The MSYS2/Cygwin port provides Guile, but its `fork` is emulated and fails
-  under the concurrent subprocess pattern an agent produces — the exact pattern
-  a harness relies on.
+| Host | Backend | Enforcement |
+|:--|:--|:--|
+| Linux | `bwrap` | `full` |
+| macOS | Seatbelt | Not built |
+| Windows | ACL restricted token | Not built |
 
-**The condition that reopens this.** A Windows host enters scope when Guile
-publishes a native build that passes the harness's own concurrency and
-subprocess tests. When that happens, the platform layer is reopened as a design
-question — not extended with conditional compilation. Conditional compilation
-in the kernel is the signal that this document has been abandoned.
+**A backend declares the constraint classes it can establish.** A policy that
+asks for a class no available backend declares fails to resolve, and no process
+starts.
 
-Similarly, macOS is expected to work but is not tested. The known gap is process
-and pseudo-terminal handling, which belongs to the execution adapter, not to the
-kernel.
+**Enforcement is a reported fact, not a promise.** A backend that governs only a
+subset of what a mode promises reports `partial` together with the boundary it
+cannot cross. A consumer that needs an absolute boundary rejects it rather than
+assuming one.
+
+**Selection happens while the composition loads.** A host names a chain of
+candidate backends in preference order; each candidate is probed for the
+capability it claims, and the first usable one serves the instance. A host with
+no usable candidate fails at the first start and names what it looked for. A
+second mechanism for the same host is a second backend, not a branch in the
+existing one.
+
+## Two independent conditions for a host
+
+A host needs a Guile that runs and a backend that confines. They fail separately,
+and settling one says nothing about the other:
+
+| Host | Guile | Confinement backend | State |
+|:--|:--|:--|:--|
+| Linux | Native | `bwrap` | Supported |
+| macOS | Available outside Guix; Guix does not target Darwin | Seatbelt | Intended, no backend yet |
+| Windows | No native 64-bit build; MSYS2 `fork` is emulated | ACL restricted token | Intended, no backend yet |
+
+**macOS: Seatbelt rests on a deprecated mechanism.** `sandbox-exec` ships today
+and Apple has deprecated it. If it is removed, the backend cannot be replaced or
+probed, and macOS falls to running without confinement rather than to a weaker
+one.
+
+**Windows: a native Guile build settles the language question only.** Confinement
+on Windows is Job Objects and restricted tokens — a mechanism the Linux backend
+does not reach. Neither condition is met by conditional compilation in the
+kernel: a host that confines differently gets a different backend.

@@ -120,9 +120,8 @@ sequenceDiagram
 
 | 宿主 | 机制 | 状态 |
 |:--|:--|:--|
-| Linux | 命名空间 + cgroup + seccomp | 目标平台 |
-| macOS | 待定；`sandbox-exec` 已废弃 | 未验证 |
-| Windows | 不在范围内 | 见[设计理由](../explanation/design-rationale.zh.md) |
+| Linux | `bwrap` | 已支持 |
+| macOS | Seatbelt | 有意支持；尚无后端 |
+| Windows | ACL restricted token | 有意支持；尚无后端 |
 
-**macOS 的机制未定，这是本版本的一个已知空缺。** 一台 macOS 主机上的 harness 在
-机制确定之前不提供隔离保证——它仍然运行，但工具进程只受文件系统权限约束。
+**没有后端的宿主在无约束下运行。** harness 会启动，工具进程只受文件系统权限约束。这从不是某个已存在的后端的一种模式：一个策略要求某类别而没有任何后端声明它时，解析失败且没有进程启动。逐平台矩阵与选择规则见[设计理由](../explanation/design-rationale.zh.md)。
