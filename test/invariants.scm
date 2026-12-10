@@ -539,6 +539,49 @@
                (equal? (let ((p (assq 'window seen))) (and p (cdr p))) w))))
       #f))
 
+;; model.md §Providers: "A provider is an entry in `config`, not a component" ... "The format
+;; is registered, not hard-coded" and "This layer holds a table of formats, and a module in
+;; another repository adds one." A provider is therefore not handed in as a procedure by the
+;; caller: it is built from what the entry says, which is the only reason a document can carry
+;; one at all.
+(check-that "a provider is built from the format the configuration names"
+  (if (need "eutopia-llm" '(eutopia llm)
+            '(llm-register-format! llm-build-provider llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!)))
+        (register! 'scripted
+                   (lambda (request)
+                     (list 'reply (assq 'endpoint request) (assq 'model request))))
+        (configure! (build (list (list 'format 'scripted)
+                                 (list 'endpoint "https://example.invalid/v1")
+                                 (list 'model "test-model"))))
+        (let ((reply (call (list (list 'messages '())))))
+          (and (pair? reply)
+               (eq? (car reply) 'reply)
+               ;; The entry's values travel with the request: which path to send to is part
+               ;; of what the format fixes, so a format that never sees them cannot fix it.
+               (equal? (cadr reply) (cons 'endpoint "https://example.invalid/v1"))
+               (equal? (caddr reply) (cons 'model "test-model")))))
+      #f))
+
+;; model.md: "A format whose shape is not built in is written by whoever needs it" — a name
+;; nobody registered is not a format, and this layer does not choose one to try instead. It is
+;; an error where the provider is built, because a provider that cannot be built must not
+;; exist as one that quietly speaks something else.
+(check-that "a format nobody registered is an error, not a fallback"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-build-provider))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (build (module-ref mod 'llm-build-provider)))
+        (catch 'llm-unknown-format
+          (lambda ()
+            (build (list (list 'format 'nobody-registered-this)))
+            #f)                                   ;; it built: a fallback happened
+          (lambda (key . args) #t)))
+      #f))
+
 ;; model.md §The window of a model: "Zero, a negative and a non-integer window are reported
 ;; when the configuration is read, not when a call is made."
 (check-that "a window that is not a positive integer is reported"
