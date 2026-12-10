@@ -137,14 +137,46 @@ allowed, or know what a tool is called when no call is in flight.
 
 ## Providers
 
-**A provider is a value of `config`, not a component.** Which provider, which model, which
-account, what endpoint: the component reads them and adapts.
+**A provider is an entry in `config`, not a component.** It names a **format** and an
+**authentication**, and the values those two need: endpoint, model, window, and a reference to
+a credential.
+
+```scheme
+(llm-configure!
+  (list (cons 'format 'chat-completion)
+        (cons 'auth 'api-key)
+        (cons 'endpoint "https://api.deepseek.com/v1")
+        (cons 'model "deepseek-chat")
+        (cons 'credential "deepseek/api-key")
+        (cons 'window 128000)))
+```
+
+**The format is the request and the reply: which path, which body, which shape comes back.**
+Four are built in, because four are in use.
+
+| Format | Path | What it fixes |
+|:--|:--|:--|
+| `chat-completion` | `/chat/completions` | Messages with roles; tools as a flat list |
+| `responses` | `/responses` | Items and conversation state — a different primitive, not a rename |
+| `anthropic` | `/messages` | Content blocks; a version header on every request |
+| `google` | `:generateContent` | Contents and parts; a key header of its own |
+
+**Authentication is where the credential comes from. The placement follows the format, and a
+deployment names one when the vendor differs.**
+
+| Auth | Credential from | Placement |
+|:--|:--|:--|
+| `api-key` | a credential reference this component resolves | the format's header: a bearer token for some OpenAI-compatible gateways, a named key header for others |
+| `oauth` | a grant the harness holds | a bearer token, handed over for the request |
 
 **A provider that needs a credential asks for one; it does not read the environment.**
 
-**A third party writes its own provider module in its own repository and depends on this
-component.** That is a distribution, not a component, and it adds no row to the component
-tables.
+**Two vendors that speak the same format differ in endpoint, model and credential.** Those are
+values, and adding one is an edit to a document rather than a new module.
+
+**A format whose shape is not built in is written by whoever needs it**, in its own repository,
+against this component's contract. That is a distribution, not a component, and it adds no row
+to the component tables.
 
 ### The window of a model
 

@@ -52,11 +52,29 @@ guix describe          # astra-guix 必须带着一个 commit 出现
 (eutopia
   (instance (name "local") (role executor))
   (components
-    (component (id llm) (name eutopia-llm-deepseek) (version "0.1.0")
-               (config ((endpoint "https://api.example.com") (model "chat-1"))))
-    (component (id terminal) (name eutopia-tool-terminal) (version "0.1.0")
-               (inject sandbox subprocess))))
+    (component (id subprocess)
+               (name eutopia-subprocess)
+               (version "0.1.0"))
+    (component (id sandbox)
+               (name eutopia-sandbox)
+               (version "0.1.0"))
+    (component (id terminal)
+               (name eutopia-tool-terminal)
+               (version "0.1.0")
+               (inject sandbox subprocess))
+    (component (id llm)
+               (name eutopia-llm)
+               (version "0.1.0")
+               (config ((format chat-completion)
+                        (auth api-key)
+                        (endpoint "https://api.deepseek.com/v1")
+                        (model "deepseek-chat")
+                        (credential "deepseek/api-key")
+                        (window 128000))))))
 ```
+
+**提供者是 `config` 的一个条目，不是组件。** `format` 是请求与回复；`auth` 是凭证从哪里来。
+两者各是什么、各自覆盖哪些厂商，见[模型](../reference/model.zh.md)。
 
 结构见[实例](../reference/instance.zh.md)。**`role` 必须写。** 缺角色时装载失败，不存在默认角色。
 

@@ -55,11 +55,30 @@ The smallest running instance:
 (eutopia
   (instance (name "local") (role executor))
   (components
-    (component (id llm) (name eutopia-llm-deepseek) (version "0.1.0")
-               (config ((endpoint "https://api.example.com") (model "chat-1"))))
-    (component (id terminal) (name eutopia-tool-terminal) (version "0.1.0")
-               (inject sandbox subprocess))))
+    (component (id subprocess)
+               (name eutopia-subprocess)
+               (version "0.1.0"))
+    (component (id sandbox)
+               (name eutopia-sandbox)
+               (version "0.1.0"))
+    (component (id terminal)
+               (name eutopia-tool-terminal)
+               (version "0.1.0")
+               (inject sandbox subprocess))
+    (component (id llm)
+               (name eutopia-llm)
+               (version "0.1.0")
+               (config ((format chat-completion)
+                        (auth api-key)
+                        (endpoint "https://api.deepseek.com/v1")
+                        (model "deepseek-chat")
+                        (credential "deepseek/api-key")
+                        (window 128000))))))
 ```
+
+**A provider is a `config` entry, not a component.** `format` is the request and the reply;
+`auth` is where the credential comes from. [Model](../reference/model.md) states both, and
+which vendors each covers.
 
 Structure is in [Instance](../reference/instance.md). **`role` is mandatory.** Loading fails without it;
 there is no default role.
