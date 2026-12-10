@@ -121,6 +121,37 @@ is a construction error rather than one of the two silently winning.
 **A profile is loaded by name, the same way a component is.** A profile that cannot be found
 is a construction failure, and there is no empty profile to fall back to.
 
+### Bundles and profiles are modules
+
+**A bundle is a module that exports its rows; a profile is a module that exports an ordered
+list of bundle names.**
+
+```scheme
+;; (eutopia bundle base) — the shared core
+(define-module (eutopia bundle base) #:export (bundle-rows))
+(define bundle-rows
+  '((component (id llm) (name eutopia-llm) (version "0.1.0") ...)
+    (component (id terminal) (name eutopia-tool-terminal) ...)))
+
+;; (eutopia profile acp) — a reusable assembly
+(define-module (eutopia profile acp) #:export (profile-bundles))
+(define profile-bundles '(base acp-app))
+```
+
+**Why a module rather than a separate file format.** `instance.md` states one evaluation rule
+for the whole document; a bundle in another syntax would be a second rule for the same kind
+of value. A module also carries its own identity: Guile resolves a module name to exactly one
+location, which is the property that makes a component name mean one thing, and a bundle
+needs the same property for the same reason.
+
+**A bundle and a component are resolved by the same rule.** Both are named, both are looked
+up in the load path, and both fail on ambiguity rather than taking whichever came first.
+There is no separate search path for composition data.
+
+**A profile names bundles, and a bundle names rows.** One direction only: a bundle never
+names a profile, so the expansion is a tree with a known depth rather than a graph that can
+contain a cycle.
+
 ## Resolution
 
 **Resolution is by name, not by path.** An instance document names a component; where its
@@ -161,6 +192,45 @@ checked; a field that is written and never read is a comment.
 **A `commit` wins over a `version`, and says so.** Both are inputs to the same resolution —
 a development build states the commit it was made from — but a row carrying both is a
 warning, because the deployment asked for two different things.
+
+## A component's interface is its service
+
+**A component is reached through the context, and through nothing else.** The module that
+provides a component exports three things and no interface: what it provides, what version it
+is, and the effect body assembly runs.
+
+```scheme
+;; the whole exported surface of a component module
+(component-provides)   ;; => (eutopia-token-meter)
+(component-version)    ;; => "0.1.0"
+meter-effect-body      ;; the body the kernel calls
+```
+
+**An operation is reached by asking the service for it**, not by calling the module:
+
+```scheme
+;; a consumer
+((service-ref (ctx-ref ctx 'eutopia-token-meter) 'pressure) session)
+
+;; not this: it would hold the implementation rather than the binding
+(pressure session)
+```
+
+**Why the module's procedures are not the interface.** A consumer that imports the module
+holds the implementation, so replacing the component means changing every consumer. A
+consumer that reads the key holds a binding, so a different module can serve the same key
+while the consumer keeps running. This is the whole reason a component is replaceable, and
+it is lost the moment a second way to reach the component exists.
+
+**The rule binds the component, not its internals.** A module may keep whatever internal
+procedures it likes; what it may not do is export one as a way to call the component. The
+test is whether a consumer can work without the module being loaded by name — if it can, the
+component has a second interface.
+
+**State belongs to the instance.** A module-level variable is one value shared by every load,
+so a component holding one is a component that cannot exist twice. The effect body creates
+the state, and the service closes over it; two loads are then two states, and unloading one
+leaves the other untouched.
 
 ## Policy
 
