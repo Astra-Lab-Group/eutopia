@@ -94,8 +94,17 @@
       (variable-ref v))))
 
 (define (document-field doc key)
+  "The values a field carries. `(components (component ...) ...)` carries a list, so the
+   whole tail is what a caller wants."
   (let ((p (assq key doc)))
     (and p (cdr p))))
+
+(define (document-value doc key)
+  "The single value a field carries. `(profile acp)` carries the symbol `acp`, not a list
+   of one: a field that takes one value is written as one value, and wrapping it would make
+   the name arrive as `(acp)` and resolve a profile called `acp` from a list."
+  (let ((v (document-field doc key)))
+    (and (pair? v) (null? (cdr v)) (car v))))
 
 (define (document-rows doc)
   "The rows the document itself writes, under `components`."
@@ -106,7 +115,7 @@
 
 (define (expand doc)
   "The rows the document's profile or components produce, in order."
-  (let ((profile (document-field doc 'profile))
+  (let ((profile (document-value doc 'profile))
         (direct (document-rows doc)))
     ;; assembly.md §Composition: "components and profile are alternatives", and writing both
     ;; describes the same thing twice.

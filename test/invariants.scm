@@ -858,7 +858,7 @@
 (check-that "a profile expands to its bundles' rows, in the order the bundles are listed"
   (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-name (module-ref (resolve-module '(eutopia composition)) 'composition-row-name))
-         (rows (compose (list (cons 'profile 'base)))))
+         (rows (compose (list (list 'profile 'base)))))
     (and (pair? rows)
          ;; The base bundle's first row is the session, which every deployment needs.
          (any (lambda (r) (eq? (row-name r) 'eutopia-session)) rows))))
@@ -869,7 +869,7 @@
          (row-config (module-ref (resolve-module '(eutopia composition)) 'composition-row-config))
          ;; The base bundle's llm row carries no config. The patch adds one; the row it
          ;; lands on is the bundle's, so the field proves the patch reached it.
-         (doc (list (cons 'profile 'base)
+         (doc (list (list 'profile 'base)
                     (cons 'patch (list (list 'component
                                              (list 'id 'llm)
                                              (list 'config '((window 128000))))))))
@@ -896,7 +896,7 @@
                       (list (cons 'components (list (list 'component (list 'id 'a)
                                                          (list 'name 'eutopia-session)
                                                          (list 'version "0.1.0"))))
-                            (cons 'profile 'base))))
+                            (list 'profile 'base))))
                    (lambda (key . args) #t))))
     (eq? outcome #t)))
 
