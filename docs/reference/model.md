@@ -9,6 +9,22 @@ this layer knows and what the agent layer interprets.
 streamed, with usage accounting. Which provider, which model and which account are values it
 reads, not branches it takes.
 
+`eutopia-llm` is a component. Its shape — the four exports, the service read by key,
+state owned by the instance — is the component contract in the core repository, under
+Assembly, §What a component is.
+
+## The service
+
+**The component publishes the key `eutopia-llm`.**
+
+| Operation | Answers |
+|:--|:--|
+| `call` | Sends a request and returns the reply, or a failure |
+| `window` | The window this call travels with |
+| `configure!` | States the provider and configuration for this load |
+
+**The provider and configuration belong to the load: a second deployment configuring its own provider does not reconfigure the first.**
+
 ## Scope
 
 This document fixes the model layer's interface: what a call takes, what it returns, how

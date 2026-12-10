@@ -7,9 +7,13 @@
 ;;; classifies a change into one of three levels so the caller knows how much to rebuild.
 
 (define-module (eutopia plugin-manager)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (change-classify
+  #:export (
+            component-provides component-version
+            plugin-manager-effect-body plugin-manager-service service-ref
+            change-classify
             plugin-manager-add plugin-manager-remove plugin-manager-replace
             plugin-manager-entries
             ;; keyword forms
@@ -52,36 +56,43 @@
 ;; The set of entries
 ;; ---------------------------------------------------------------------------
 
-(define *entries* '())
+;; The entry set belongs to a load of this component. A module-level list would make two
+;; loads one set: a change to one deployment's entries would be a change to another's.
+(define current-load-param (make-parameter #f))
+(define default-load (vector '()))
+
+(define (this-load) (or (current-load-param) default-load))
+(define (plugin-entries) (vector-ref (this-load) 0))
+(define (set-plugin-entries! v) (vector-set! (this-load) 0 v))
 
 (define (plugin-manager-entries)
-  (reverse *entries*))
+  (reverse (plugin-entries)))
 
 (define (plugin-manager-add entry)
   "Add a new entry. A new `id` activates a component and changes nothing else."
   (when (not (pair? entry))
     (error "plugin-manager: an entry is a pair"))
-  (set! *entries* (cons entry *entries*))
-  (length *entries*))
+  (set-plugin-entries! (cons entry (plugin-entries)))
+  (length (plugin-entries)))
 
 (define (plugin-manager-remove . fields)
   "Remove the entry with the given ID. The kernel unloads what that entry activated."
   (let ((target (field-of fields 'id)))
-    (let ((before (length *entries*)))
-      (set! *entries* (remove (lambda (e) (equal? (entry-id e) target)) *entries*))
-      (if (= before (length *entries*))
+    (let ((before (length (plugin-entries))))
+      (set-plugin-entries! (remove (lambda (e) (equal? (entry-id e) target)) (plugin-entries)))
+      (if (= before (length (plugin-entries)))
           (error "plugin-manager: no entry with id " target)
-          (length *entries*)))))
+          (length (plugin-entries))))))
 
 (define (plugin-manager-replace . fields)
   "Replace the entry with the given ID. Replacing means writing an entry with the same id."
   (let ((target (field-of fields 'id))
         (new-config (field-of fields 'config)))
-    (let loop ((acc '()) (rest *entries*) (found #f))
+    (let loop ((acc '()) (rest (plugin-entries)) (found #f))
       (cond
        ((null? rest)
         (if found
-            (begin (set! *entries* (reverse acc)) #t)
+            (begin (set-plugin-entries! (reverse acc)) #t)
             (error "plugin-manager: no entry with id " target)))
        (else
         (let ((e (car rest)))
@@ -102,3 +113,29 @@
       (cons (list 'config new-config) (cdr items)))
      (else (cons (car items) (walk (cdr items))))))
   (cons (car entry) (walk (cdr entry))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-plugin-manager))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "eutopia-plugin-manager: the service has no" key))))
+
+(define (plugin-manager-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'classify change-classify)
+        (cons 'add plugin-manager-add)
+        (cons 'remove plugin-manager-remove)
+        (cons 'replace plugin-manager-replace)
+        (cons 'entries plugin-manager-entries)))
+
+(define (plugin-manager-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-plugin-manager (plugin-manager-service)))
+

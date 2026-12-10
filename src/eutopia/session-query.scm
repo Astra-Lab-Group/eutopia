@@ -12,9 +12,13 @@
 ;;; seam where an approximate backend goes.
 
 (define-module (eutopia session-query)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (query-index-build query-index-drop query-index-built?
+  #:export (
+            component-provides component-version
+            session-query-effect-body session-query-service service-ref
+            query-index-build query-index-drop query-index-built?
             query-score
             query-structural
             ;; keyword forms
@@ -143,3 +147,29 @@
                                       (string-contains c text))))))
                     es)))
     (map (lambda (e) (list (cdr (assq 'session e)) (cdr (assq 'id e)))) matching)))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-session-query))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "eutopia-session-query: the service has no" key))))
+
+(define (session-query-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'index-build query-index-build)
+        (cons 'index-drop query-index-drop)
+        (cons 'index-built? query-index-built?)
+        (cons 'score query-score)
+        (cons 'structural query-structural)))
+
+(define (session-query-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-session-query (session-query-service)))
+

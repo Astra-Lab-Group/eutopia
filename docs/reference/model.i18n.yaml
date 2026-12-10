@@ -4,35 +4,38 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Model
-  en: 89f0a9af6b9fd90c
-  zh: 6eaf367a274b2516
-/2/2:  # Model › Scope
+  en: ce2da648c96a3080
+  zh: 396c46eee557e6b9
+/2/2:  # Model › The service
+  en: aab90b8fa4455e41
+  zh: 52ea8e54e4b4f4e5
+/3/3:  # Model › Scope
   en: 3e4b8e03bc4f9794
   zh: 7671b743232b8b37
-/3/3:  # Model › The interface
+/4/4:  # Model › The interface
   en: 0ce115f027cf9e42
   zh: 200e30fa49769e60
-/4/4:  # Model › One vocabulary
+/5/5:  # Model › One vocabulary
   en: dec0375d01f41536
   zh: 6474d9ffe8e52716
-/5/5:  # Model › The call
+/6/6:  # Model › The call
   en: 1c1b3a9ed8b0e0c3
   zh: fdba8a03c1b57d77
-/6/6:  # Model › What this layer does not know
+/7/7:  # Model › What this layer does not know
   en: 4a8dc4afe2659257
   zh: 343a4b5b7f4d5bbf
-/7/7:  # Model › Providers
+/8/8:  # Model › Providers
   en: 4bfb6530b3396679
   zh: 580e33111b018436
-/7/8/8:  # Model › Providers › The window of a model
+/8/9/9:  # Model › Providers › The window of a model
   en: c44e0d82f2de0373
   zh: d6e2c6d4973d315d
-/7/9/9:  # Model › Providers › An overflow is a kind
+/8/10/10:  # Model › Providers › An overflow is a kind
   en: ac159cd5563883e1
   zh: 583a0dc66a01c7d1
-/8/8:  # Model › Retry
+/9/9:  # Model › Retry
   en: a72c770b80f2bcd1
   zh: 0d0f53b715b610b1
-/9/9:  # Model › What the model layer guarantees
+/10/10:  # Model › What the model layer guarantees
   en: 8a2f0bec02ead500
   zh: add00fa90f652fb5

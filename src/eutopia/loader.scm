@@ -9,9 +9,13 @@
 ;;; second lifecycle authority.
 
 (define-module (eutopia loader)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (loader-read loader-resolve loader-graph
+  #:export (
+            component-provides component-version
+            loader-effect-body loader-service service-ref
+            loader-read loader-resolve loader-graph
             ;; keyword forms
             path))
 
@@ -113,3 +117,27 @@
     (list 'graph
           (cons 'entries entries)
           (cons 'edges edges))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-loader))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "eutopia-loader: the service has no" key))))
+
+(define (loader-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'read loader-read)
+        (cons 'resolve loader-resolve)
+        (cons 'graph loader-graph)))
+
+(define (loader-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-loader (loader-service)))
+

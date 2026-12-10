@@ -7,9 +7,16 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
-  #:export (session-open session-append session-entries
-            record? entry?
-            session-entry is-entry?
+  #:use-module (eutopia cordis)
+  ;; The component contract: what this module provides, its version, the effect body the
+  ;; kernel calls, and the service a consumer reads from the context.
+  #:export (component-provides component-version
+            session-effect-body session-service service-ref
+            ;; The record is a value: its constructors and accessors are the types the
+            ;; service's operations pass through, not a call path to the component.
+            session-open session-append session-entries
+            record? entry? is-entry?
+            session-entry
             entry-id-of entry-time-of entry-kind-of entry-content-of entry-producer-of
             record-id-of record-entries-of
             ;; the keyword forms the contract is written in
@@ -107,3 +114,33 @@
                          (loop (cdr es) #t out))
                         (seen? (loop (cdr es) #t (cons (car es) out)))
                         (else (loop (cdr es) #f out))))))))
+
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-session))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE. Asking for one the service does not carry is an error
+   at the call site rather than a #f discovered later."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "session: the service has no" key))))
+
+(define (session-service)
+  "What a consumer of this component may call. A record is a value the caller holds; the
+   record has no instance state, so the effect body provides the operations and nothing
+   else."
+  (list 'service
+        (cons 'open session-open)
+        (cons 'append session-append)
+        (cons 'entries session-entries)
+        (cons 'entry session-entry)
+        (cons 'record-id record-id-of)
+        (cons 'record-entries record-entries-of)))
+
+(define (session-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-session (session-service)))

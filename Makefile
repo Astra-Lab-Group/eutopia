@@ -58,7 +58,7 @@ invariants:
 	  echo "the contract suite cannot run"; \
 	  exit 1; \
 	fi
-	guile -L src test/invariants.scm
+	guile -L src -L ../eutopia-cordis/src test/invariants.scm
 
 # The components assembled and driven: a task, a model, a tool call, a result, a conclusion,
 # and the record that holds them. The model is scripted, so this runs with no key, no network
@@ -74,4 +74,4 @@ acceptance:
 # still reported `passed: 8 failed: 0`. Clearing the cache before the run is the
 # difference between testing the source and testing last week's build.
 	rm -f test/acceptance.scm.go
-	guile -L src test/acceptance.scm
+	guile -L src -L ../eutopia-cordis/src test/acceptance.scm

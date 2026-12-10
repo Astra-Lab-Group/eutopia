@@ -5,10 +5,14 @@
 ;;; tools exist: it returns a tool call as a block, and interpreting it belongs to the loop.
 
 (define-module (eutopia llm)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
-  #:export (llm-call llm-configure! llm-window
+  #:export (
+            component-provides component-version
+            llm-effect-body llm-service service-ref
+            llm-call llm-configure! llm-window
             text-block tool-call-block tool-result-block
             llm-message
             block-text block-tool-call block?
@@ -53,9 +57,31 @@
 ;; One default, here, and one statement that overrides it. A window written in a second
 ;; place would be a second source of truth, and the two would disagree the moment either
 ;; changed.
+;; The deployment's window, used until one is stated. A single value, stated once.
 (define *default-window* 200000)
 
-(define *config* '())
+;; The provider and configuration belong to a load of this component, not to the module.
+;; A module-level pair would make two loads the same load: a second deployment configuring
+;; its own provider would reconfigure the first.
+(define (llm-make)
+  "One load's provider and configuration."
+  (vector #f '()))
+
+(define (llm-provider-of m) (vector-ref m 0))
+(define (llm-config-of m) (vector-ref m 1))
+(define (llm-set-provider! m p) (vector-set! m 0 p))
+(define (llm-set-config! m c) (vector-set! m 1 c))
+
+;; The load a call belongs to, as a dynamic parameter. A service closes over its load and
+;; calls run inside it, so two loads never see each other's provider. A deployment that
+;; calls `llm-configure!` outside any binding gets the default load below.
+(define current-load-param
+  (make-parameter #f))
+
+(define default-load (llm-make))
+
+(define (current-load)
+  (or (current-load-param) default-load))
 
 (define (llm-configure! provider . config)
   "Set the provider and the configuration these calls use. A provider is a value the
@@ -64,13 +90,16 @@
 
    CONFIG is a list of fields, each `(key value)`, the same shape
    `agent-loop-configure!` takes."
-  (set! *provider* provider)
-  (set! *config* config)
+  (let ((m (current-load)))
+    (llm-set-provider! m provider)
+    (llm-set-config! m config))
   (list 'configured))
 
 (define (configured-window)
   "The window the configuration states, or #f."
-  (let ((p (and (list? *config*) (assq 'window (filter pair? *config*)))))
+  (let* ((m (current-load))
+         (config (llm-config-of m))
+         (p (and (list? config) (assq 'window (filter pair? config)))))
     (and p (pair? (cdr p)) (cadr p))))
 
 (define (llm-window)
@@ -165,7 +194,6 @@
 ;; The call
 ;; ---------------------------------------------------------------------------
 
-(define *provider* #f)
 
 ;; model.md §Retry: "rate-limited | Yes, after a delay", "transport | Yes, after a
 ;; delay". The other two kinds are not retried: a refusal is an answer, and a
@@ -187,7 +215,7 @@
    one is used, which is what lets the layer's interface stay as model.md describes it."
   (or (let ((p (and (list? config) (assq 'provider (filter pair? config)))))
         (and p (procedure? (cadr p)) (cadr p)))
-      *provider*))
+      (llm-provider-of (current-load))))
 
 (define (output-event? event)
   "Whether EVENT carries something the model produced. A `usage` or `done` event reports
@@ -240,3 +268,33 @@
              (else
               (usleep *retry-delay-us*)
               (attempt (+ n 1) produced?))))))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-llm))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "llm: the service has no" key))))
+
+(define (llm-service load)
+  "What a consumer of this component may call. The load carries the provider and the
+   configuration, so a consumer holding one service cannot reconfigure another."
+  (list 'service
+        (cons 'call (lambda args (parameterize ((current-load-param load))
+                                   (apply llm-call args))))
+        (cons 'window (lambda args (parameterize ((current-load-param load))
+                                     (apply llm-window args))))
+        (cons 'configure! (lambda (provider . config)
+                            (parameterize ((current-load-param load))
+                              (apply llm-configure! provider config))))))
+
+(define (llm-effect-body ctx config)
+  "The component's effect body. The load is created here, so two loads are two providers."
+  (let ((load (llm-make)))
+    (when (pair? config) (llm-set-config! load config))
+    (ctx-provide ctx 'eutopia-llm (llm-service load))))
