@@ -152,7 +152,9 @@ a credential.
 ```
 
 **The format is the request and the reply: which path, which body, which shape comes back.**
-Four are built in, because four are in use.
+Four are built in, because four are in use. The entry's values travel with the request —
+endpoint, model and the resolved credential — because which path to send to is part of what the
+format fixes.
 
 | Format | Path | What it fixes |
 |:--|:--|:--|

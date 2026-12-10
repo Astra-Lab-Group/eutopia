@@ -13,7 +13,7 @@
   #:export (
             component-provides component-version
             llm-effect-body llm-service
-            llm-call llm-configure! llm-window
+            llm-call llm-configure! llm-window llm-register-format! llm-build-provider
             text-block tool-call-block tool-result-block
             llm-message
             block-text block-tool-call block?
@@ -113,6 +113,59 @@
     (unless (and (exact-integer? w) (positive? w))
       (error "llm: the window is a positive integer" w))
     w))
+
+;; ---------------------------------------------------------------------------
+;; Formats
+;; ---------------------------------------------------------------------------
+
+;; model.md §Providers: "A format is registered, not hard-coded ... The built-in four arrive
+;; through the same call." The table is a parameter rather than a module variable so that a
+;; load which registers a format does not hand it to the next one: registration belongs to the
+;; load that asked for it.
+(define default-formats '())
+(define current-formats (make-parameter default-formats))
+
+(define (llm-register-format! name implementation)
+  "Register NAME's implementation: a procedure taking a request and returning a reply.
+
+   The implementation is registered, not stored as the provider. A provider is built from the
+   entry's values by `llm-build-provider`; what is registered here is the shape of one format,
+   and two entries naming it build two providers."
+  (current-formats (cons (cons name implementation) (current-formats)))
+  (list 'registered name))
+
+(define (config-field config key)
+  "CONFIG's value for KEY, or #f. CONFIG is a list of `(key value)` pairs, the shape
+   `llm-configure!` takes."
+  (let ((p (and (list? config) (assq key (filter pair? config)))))
+    (and p (pair? (cdr p)) (cadr p))))
+
+(define (llm-build-provider config)
+  "Build the provider the entry in CONFIG describes: the format it names, shaped around the
+   endpoint, model and credential it carries.
+
+   A format nobody registered is an error rather than a format this layer tries instead. A
+   provider that cannot be built must not exist as one that quietly speaks something else,
+   and the error is raised where the provider is built — before any request is made — so a
+   deployment learns of it before it can be billed for a call."
+  (let* ((format-name (config-field config 'format))
+         (implementation (and format-name
+                              (let ((p (assq format-name (current-formats))))
+                                (and p (cdr p))))))
+    (unless implementation
+      (throw 'llm-unknown-format format-name))
+    (let ((endpoint (config-field config 'endpoint))
+          (model (config-field config 'model))
+          ;; The effect body resolves a credential reference before the provider is built, so
+          ;; what travels here is a value. A provider that needs one asks for one; this layer
+          ;; does not read the environment to find it.
+          (credential (config-field config 'credential)))
+      (lambda (request)
+        (implementation
+         (append (list (cons 'endpoint endpoint)
+                       (cons 'model model)
+                       (cons 'credential credential))
+                 request))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Content blocks
