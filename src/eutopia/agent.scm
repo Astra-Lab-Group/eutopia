@@ -104,8 +104,11 @@
 ;; ---------------------------------------------------------------------------
 
 (define (make-handle agent)
-  (vector 'handle agent))
+  (vector 'handle agent #f))
 
+;; A handle is a vector whose first slot names it and whose second holds the agent. The third
+;; is the reclaimed flag, which is why the length is three and why the tag alone does not
+;; identify one.
 (define (agent-handle? h)
   (and (vector? h) (= 3 (vector-length h)) (eq? (vector-ref h 0) 'handle)))
 

@@ -164,6 +164,23 @@ model layer and reads it back from there rather than keeping a copy: one stateme
 default, one value in flight. The meter receives it as an argument and has no default of
 its own.
 
+### Where the provider comes from
+
+**The loop is given the model service's `call`, not a provider of its own.** A deployment that
+loads both names the loop's provider as the service the model layer publishes:
+
+```scheme
+;; what an assembled instance does, once both components are active
+(agent-loop-configure!
+  (list 'provider (service-ref (ctx-ref root 'eutopia-llm) 'call))
+  (list 'window   ((service-ref (ctx-ref root 'eutopia-llm) 'window))))
+```
+
+**This is the one wire the composition has to make.** The model layer publishes a call and
+knows nothing of a loop; the loop needs a call and knows nothing of a provider. Connecting them
+is the composition's work, and it is why a document listing one without the other assembles
+components that cannot complete a task.
+
 ```scheme
 (agent-loop-configure! (list 'window 1048576))
 ;; => the model layer resolves it; the loop reads (llm-window) when it measures
