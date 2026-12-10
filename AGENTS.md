@@ -5,13 +5,17 @@ stay true, not how to do a task.
 
 ## What this repository is
 
-A design repository first. The harness does not exist yet; the documents are
-the deliverable until [PLAN.md](PLAN.md) says otherwise. A change that adds
-source before its design document is reviewed is rejected.
+The harness core: the components that turn an instance document into a running harness, and the
+program that starts it. The documents are the contract and the source implements it; where the
+two disagree the document is right and the source is the bug.
+
+A change that adds source before its contract document states the rule is rejected. A change
+that edits a contract to match what the source already does is the same error in the other
+direction.
 
 ## Hard rules
 
-1. **`docs/design-rationale.md` sets the judge.** It is reviewed before any other
+1. **`docs/explanation/design-rationale.md` sets the judge.** It is reviewed before any other
    document is changed. A change that would contradict a claim there requires
    editing the claim in the same change, with the refutation condition updated.
 2. **Every document is bilingual, with a pairing record.** `foo.md`,
@@ -20,7 +24,7 @@ source before its design document is reviewed is rejected.
    it reports `OK`.
 3. **Isolation lives in the operating system.** No design, and no code, may put
    a security boundary behind an in-language predicate. See
-   `docs/architecture.md` §Boundaries.
+   `docs/explanation/architecture.md` §Boundaries.
 4. **One distribution path.** A module arrives from a pinned channel commit or
    from a Guix override evaluation. A second acquisition mechanism is refused.
 5. **No claim without a refutation condition.** If a sentence states that the
@@ -54,5 +58,5 @@ source before its design document is reviewed is rejected.
 - Do not add a second resolver, a directory scan, or an installable package to
   make development faster. Use the Guix override.
 - Do not use the size of a composition kernel as an argument for feasibility.
-  It is recorded in `docs/design-rationale.md` as a reason a project of this kind
+  It is recorded in `docs/explanation/design-rationale.md` as a reason a project of this kind
   fails.

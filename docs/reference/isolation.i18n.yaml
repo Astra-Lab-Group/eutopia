@@ -1,0 +1,32 @@
+# Bilingual-pair consistency record for isolation.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Isolation
+  en: 78fa1e3aed75716b
+  zh: 983af27213c1a769
+/2/2:  # Isolation › Scope
+  en: 3eb7f783fe177b4a
+  zh: 3f2e35c0fe1e8ff5
+/3/3:  # Isolation › The interface
+  en: c0cd403962bb0b8e
+  zh: dacf2deadd104227
+/4/4:  # Isolation › Principle
+  en: 22bb98653fd439df
+  zh: 94b5df11192e4be8
+/5/5:  # Isolation › Four classes of constraint
+  en: 7815375789cb9505
+  zh: 5f77caeacfbd269b
+/6/6:  # Isolation › Policy
+  en: 8195d8911dd8690a
+  zh: cbb83b43dcad9a86
+/7/7:  # Isolation › The decision precedes the start
+  en: 3135953f80268b1b
+  zh: 60305a6dbc803c17
+/8/8:  # Isolation › When a constraint is violated
+  en: 9927cd5479661b8e
+  zh: 4dac1a046cee9714
+/9/9:  # Isolation › Platform differences
+  en: ec9f2159c4d79c3b
+  zh: 083b0e71fc09ec15

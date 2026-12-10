@@ -1,0 +1,50 @@
+# Bilingual-pair consistency record for assembly.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Assembly
+  en: 47cb9c4632e99d46
+  zh: 3b6a5db46a2af410
+/2/2:  # Assembly › Scope
+  en: e6009fdc2d522537
+  zh: a885c76dedfbb55c
+/3/3:  # Assembly › The split
+  en: e03df07432abfe05
+  zh: 0a8eac344d7bde63
+/4/4:  # Assembly › The interface
+  en: 7fbad88ccfd98925
+  zh: 13daf86e0a4880d1
+/5/5:  # Assembly › Reading a document
+  en: 7c6487e5d513bc9b
+  zh: 14d4de6a8bd6fc29
+/6/6:  # Assembly › Composition
+  en: 5f9098d3307942b9
+  zh: d20477f8c07d5594
+/6/7/7:  # Assembly › Composition › Bundles and profiles are modules
+  en: 6a692361da05825a
+  zh: ffffaeaa4133e537
+/7/7:  # Assembly › Resolution
+  en: 1e94d62501d74e49
+  zh: a04649fec7e3b640
+/8/8:  # Assembly › What a component is
+  en: b7ff884f3e03c0b9
+  zh: 2157db1ac1dd568b
+/9/9:  # Assembly › Policy
+  en: 596336242ed44511
+  zh: ea7b47bc2cf41eb6
+/10/10:  # Assembly › Configuration reaches the component
+  en: f529188b1f96478e
+  zh: ed922e1522399abd
+/11/11:  # Assembly › Changing the set
+  en: 9d46ce85c3ecae53
+  zh: 069f2e5cd4f0563b
+/12/12:  # Assembly › Hot reload
+  en: 3c26629edf1b04d5
+  zh: d84980e139123d68
+/13/13:  # Assembly › Editing a document
+  en: eeec5b67a797cb15
+  zh: d795bdada632009f
+/14/14:  # Assembly › What the assembly layer guarantees
+  en: b6910545ca926762
+  zh: fbf73c4fbc200c80

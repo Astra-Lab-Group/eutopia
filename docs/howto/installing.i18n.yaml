@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for installing.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Installing
+  en: ff524d14f85dc5bc
+  zh: 5591beda45d7e3e7
+/2/2:  # Installing › Scope
+  en: baab266c05f72bd6
+  zh: c7f1c1d0c1c8a6f9
+/3/3:  # Installing › Prerequisites
+  en: fd9e8c295fc1073b
+  zh: d3f2df4d0c6e29d7
+/4/4:  # Installing › Add the channel
+  en: c894670038fe4be3
+  zh: 55ae6a12a0dd683b
+/5/5:  # Installing › Write an instance document
+  en: 97aabd803095ea82
+  zh: a68933cb6bbe8f13
+/6/6:  # Installing › Run
+  en: c508acff4bd3c568
+  zh: 36550dc05877757a
+/7/7:  # Installing › Verify
+  en: d9b5a4da08a960f0
+  zh: cf975dc99a369db9
+/8/8:  # Installing › Common failures
+  en: 1f8db30b39bee897
+  zh: 7ee063af6af2265e

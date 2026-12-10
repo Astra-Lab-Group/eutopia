@@ -1,0 +1,87 @@
+;;; The program's entry.
+;;;
+;;; program.md §The program is not a component: "A component is loaded by an instance document;
+;;; the program loads the document." Nothing reaches this module through a service key, and no
+;;; document names it — it is what reads the document, so it cannot be one of the things the
+;;; document declares.
+;;;
+;;; It does four things and adds no fifth: read and assemble, take the services the document
+;;; provided, wire them, answer one task.
+
+(define-module (eutopia program)
+  #:use-module (srfi srfi-1)
+  #:use-module (ice-9 format)
+  #:use-module (eutopia service)
+  #:use-module (eutopia cordis)
+  #:use-module (eutopia assembly)
+  #:use-module (eutopia agent)
+  #:use-module (eutopia session)
+  #:export (boot))
+
+;; ---------------------------------------------------------------------------
+;; Reading the services a document provided
+;; ---------------------------------------------------------------------------
+
+;; A service is reached by the key the component published. `boot` asks for the four it needs
+;; and reports a missing one as the document's fault rather than as its own: the document did
+;; not name that component, and a program that substituted a default would be configuring the
+;; deployment from a second place.
+(define (service root key)
+  (let ((s (catch #t
+             (lambda () (ctx-ref root key))
+             (lambda (k . a) #f))))
+    (unless s
+      (throw 'program-no-service key))
+    s))
+
+(define (operation root key op)
+  (service-ref (service root key) op))
+
+;; ---------------------------------------------------------------------------
+;; The program
+;; ---------------------------------------------------------------------------
+
+(define (boot path)
+  "PATH becomes a procedure of one task. The procedure answers with the loop's conclusion.
+
+   Assembling is `assembly-load`'s work and the kernel's; wiring is this module's only
+   contribution. The model layer publishes a call and knows nothing of a loop; the loop needs a
+   call and knows nothing of a provider. This is where those two become one running harness.
+
+   A document that cannot produce a running harness fails here, before any task starts, so a
+   deployment learns its document is wrong rather than watching a run produce nothing."
+  (let* ((instance (assembly-load (list 'path path)))
+         (root (assembly-instance-root instance))
+         (llm (service root 'eutopia-llm))
+         (loop (service root 'eutopia-agent-loop))
+         (registry (service root 'eutopia-agent))
+         (records (service root 'eutopia-session)))
+    ;; program.md: "the model service's call becomes the loop's provider". The window travels
+    ;; with it, because the loop hands it to the model layer and reads it back from there.
+    ((service-ref loop 'configure!)
+     (list 'provider (service-ref llm 'call))
+     (list 'window ((service-ref llm 'window))))
+    (lambda (task-text)
+      ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
+      ;; answer." The record is opened per task: the shell holds no state between runs, so a
+      ;; second task is a new record rather than a continuation.
+      (let* ((record (apply (service-ref records 'open) (list (list 'id task-text))))
+             (created (apply (service-ref registry 'create)
+                             (list (list 'session record)
+                                   (list 'config (list (list 'id 'agent)))))))
+        (unless (eq? (car created) 'created)
+          (throw 'program-no-agent (cadr created)))
+        (let ((entry (agent-handle-agent (cadr created))))
+          ;; `run` is variadic and its field reader takes `(key value)`: the fields are spread,
+          ;; not passed as one list.
+          (let ((outcome (apply (service-ref loop 'run) entry
+                                (list (list 'task task-text)))))
+            (unpack outcome)))))))
+
+;; The loop's conclusion is a tagged value and the program's answer is not: `(concluded "x")`
+;; reaches the caller as `"x"`, and a failure reaches it as the kind the layer named.
+(define (unpack outcome)
+  (cond ((not (pair? outcome)) outcome)
+        ((eq? (car outcome) 'concluded) (cadr outcome))
+        ((eq? (car outcome) 'failed) outcome)
+        (else outcome)))

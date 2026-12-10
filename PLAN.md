@@ -69,7 +69,7 @@ that derives one from the other.
 **Repositories do not line up with layers, and are not meant to.** A repository holds the
 components that are developed against one another — the harness core, the tools, the
 security boundary, the protocol surfaces, the extensions — and a single repository may
-supply components in more than one layer. Fourteen repositories in total; the mapping is in [Architecture](docs/architecture.md).
+supply components in more than one layer. Fourteen repositories in total; the mapping is in [Architecture](docs/explanation/architecture.md).
 
 **What is not a repository.** A model provider is a module inside `eutopia-llm`, not a
 repository: it has no independent lifecycle and no consumer that would install it alone.
@@ -120,6 +120,146 @@ the components they are written against.
 `eutopia-cordis` is already built and is not rebuilt here; it is the first row because
 everything below it is written against it.
 
+## Work in progress
+
+**This section is the queue, and it is kept here so that the order survives a change of
+context.** A row moves to the table under its batch when it lands; the ones at the top are
+the next actions.
+
+### `eutopia` — the core repository
+
+The thirteen components of the core, their contracts written in `docs/reference/`. Every
+assertion in `test/invariants.scm` passes; `make check` is green.
+
+| # | Component | State |
+|--:|:--|:--|
+| 1 | `session` | built |
+| 2 | `session-projection` | built |
+| 3 | `llm` | built |
+| 4 | `tools` | built |
+| 5 | `session-persistence` | built |
+| 6 | `session-query` | built (direct comparison; no approximate backend yet) |
+| 7 | `loader` | built |
+| 8 | `plugin-manager` | built |
+| 9 | `agent` | built |
+| 10 | `agent-loop` | built |
+| 11 | `system-prompt` | built |
+| 12 | `agent-instructions` | built |
+| 13 | `hmr` | built |
+| 14 | `config-editor` | built |
+
+`hmr` and `config-editor` are in the core's contract but not in 0.1.0's component list; they are
+built with this repository rather than left for a later release, because a repository is built
+once and completely.
+
+### Documentation language, across every repository
+
+**Five repositories carry their Chinese inline, in a `## 中文` section of the same file; three
+carry it as a translated file beside the original with a recorded pairing.** The standard is
+the second: `foo.md` + `foo.zh.md` + `foo.i18n.yaml`, checked by `verify-pairing.py`, which is
+what `eutopia`, `eutopia-cordis` and `eutopia-execution` use.
+
+**The choice covers the README as well as the documents.** One repository, one rule: a reader
+who has learned where the Chinese lives in the README should not meet a second convention in the
+reference documents. GNU and most large projects settle this by carrying one English README and
+no second language at all, so there is no upstream convention to inherit; Gitea does carry
+`README.zh-cn.md`, and its three READMEs had drifted to 187 and 200 lines with nothing
+reporting it. The pairing check is what makes the split safe, and it is the reason the split is
+allowed here.
+
+Every README and every document moves to the paired form. This is mechanical but it touches
+twenty documents and five READMEs across five repositories, plus their `mkdocs.yml` navigation,
+so it is its own piece of work rather than a side effect of building a component.
+
+| # | Repository | Documents | README | State |
+|--:|:--|--:|:--|:--|
+| 1 | `eutopia-storage` | 5 | yes | converted |
+| 2 | `eutopia-tools` | 10 | yes | pending |
+| 3 | `eutopia-context` | 3 | yes | pending |
+| 4 | `eutopia-delegation` | 2 | yes | pending |
+| 5 | `eutopia-protocol` | 4 | yes | pending |
+
+Each repository's `verify-bilingual.py` becomes `verify-pairing.py` with the same interface as
+the three that already use it, so `make check` is the same command everywhere.
+
+### A combined Scheme check tool
+
+**Two tools answer two different questions, and both are needed.** `guild compile -W3` checks
+that a file compiles and reports unbound names, wrong argument counts and macro order; Gradus's
+`scripts/check-syntax.scm` reads every form and reports the first that cannot be read. Measured
+on the same file, the reader accepts a file with an unbound name and a wrong argument count —
+the compiler is the semantic half, the reader the syntactic one.
+
+**They should be one command.** A contributor asked to run two tools in the right order will run
+one of them. A combined tool reads first, compiles second, and reports both in one report.
+
+This is an independent project, not a file in this repository: it needs a name, a release line
+and its own documentation, and it serves every Scheme repository here rather than this one.
+Recorded rather than started.
+
+**The community tools are style checkers, and the semantic half is already Guile's.** Measured
+on one file with an unbound name and a wrong argument count: `sift lint` reports 0 warnings and
+0 errors, while `guild compile -W3` reports both. `scm-checker` is a style linter, `skint` is an
+interpreter, and Guix's 210 Guile packages contain no Scheme linter at all. So the semantic
+check is `guild compile -W3` (already the `make compile` gate) and nothing here needs writing.
+
+**What remains is `sift`, and it is now a fork with a fix rather than a dependency.** Its rules
+are 111 style checks the project does well; its compiler integration existed but only the
+language server used it. The fork adds `--compiler` to `lint` and `ci`, and the patch is at
+`https://github.com/jjba23/sift/pull/36`.
+
+**It is packaged in `capsa`, not `astra-guix`.** Capsa is the channel that publishes this
+project's own tools — `gradus` is already there, with a launcher whose store paths are baked in —
+while `astra-guix` carries the infrastructure the fleet runs on. A tool a contributor installs
+to check their own work belongs with the first. Packaging the *fork* rather than the upstream
+package is deliberate: upstream is one author, five weeks old, and `sift` is not in Guix, so a
+package of it would pin a commit we do not control.
+
+| # | Work | State |
+|--:|:--|:--|
+| 1 | `--compiler` on `lint` and `ci` | done, in the fork; PR open |
+| 2 | A `capsa` package from the fork, after `capsa/packages/gradus.scm` | next |
+| 3 | Use it as a suggestion, not a gate: `guild compile` is the gate | decided |
+
+### `astra-guix` — the vector backend
+
+The organisation's Guix channel carries the vector library that `session-query` uses above a few
+thousand entries.
+
+| # | Work | Why |
+|--:|:--|:--|
+| 1 | A `usearch-c` package: build with `-DUSEARCH_BUILD_LIB_C=ON`, install `libusearch_c.so` and `c/usearch.h` | Guix's `usearch` installs headers only, so nothing can link it from another language |
+| 2 | Send the same change upstream | A package that cannot be used from C is incomplete for every C caller, not just this one |
+
+`session-query` does not depend on this work: it compares directly, and that is the right answer
+below a few thousand entries.
+
+### `eutopia` — the vector binding, after `astra-guix`
+
+| # | Work |
+|--:|:--|
+| 1 | Bind `usearch_init`, `usearch_add`, `usearch_search`, `usearch_size`, `usearch_free` through `(system foreign)` |
+| 2 | Fill `usearch_init_options_t` in the order the header declares, and verify it by round-trip rather than by reading |
+| 3 | Keep the direct-comparison path: an index is an optimisation, and the contract says so |
+
+### Repository order, resumed
+
+| # | Repository | Components | Note |
+|--:|:--|--:|:--|
+| 3 | `eutopia-execution` | 6 | built: process, permission, confinement, approval, jobs, keyring |
+| 4 | `eutopia-storage` | 4 | next after the core |
+| 5 | `eutopia-tools` | 8 | built: registry and ten tools, 66/66 assertions |
+| 6 | `eutopia-context` | 2 | built: token-meter and compaction, 20/20 assertions |
+| 7 | `eutopia-delegation` | 4 | |
+| 8 | `eutopia-protocol` | 4 | |
+| 9 | `eutopia-agency` | 2 | |
+| 10 | `eutopia-rsi` | 1 | |
+| 11 | `eutopia-cli` | 1 | built: one task, one run, one output, 9/9 assertions |
+| 12 | `eutopia-security` | 2 | built: keyring and access, 21/21 assertions |
+| 13 | `eutopia-extensions` | 7 | |
+| 14 | `eutopia-ui-server` | 1 | |
+| 15 | `eutopia-desktop` | 1 | |
+
 ## 0.1.0 — smallest running system
 
 **What it proves.** The kernel can drive a real agent task: accept a task, call a
@@ -130,22 +270,32 @@ is not in this release.
 
 **Components.**
 
-`eutopia-cordis`, `eutopia-loader`, `eutopia-plugin-manager`, `eutopia-agent`,
+`eutopia-cordis`, `eutopia-loader`, `eutopia-composition`, `eutopia-assembly`,
+`eutopia-plugin-manager`, `eutopia-agent`,
 `eutopia-agent-loop`, `eutopia-system-prompt`, `eutopia-llm`, `eutopia-session`,
 `eutopia-session-persistence`, `eutopia-session-projection`, `eutopia-compaction`,
 `eutopia-token-meter`, `eutopia-tools`, `eutopia-tool-terminal`, `eutopia-subprocess`,
 `eutopia-sandbox`, `eutopia-permission`, `eutopia-keyring`,
-`eutopia-tool-credential`, `eutopia-cli`.
+`eutopia-tool-credential`, `eutopia-session-query`, `eutopia-cli`.
+
+**All twenty components of this release are built**, each with assertions written from its own
+document, and `make check` — documents, compiler, suite — is green in every repository that
+ships one.
 
 **Build order within this release.** The release chooses the set; dependencies order it.
 Four batches, each buildable once the batch before it exists:
 
-| Batch | Components | Count |
-|:--|:--|--:|
-| 1 | `eutopia-cordis` | 1 |
-| 2 | agent, keyring, llm, loader, permission, session, subprocess, tool-credential, tools | 9 |
-| 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 |
-| 4 | cli, compaction, tool-terminal | 3 |
+| Batch | Components | Count | Delivered |
+|:--|:--|--:|:--|
+| 1 | `eutopia-cordis` | 1 | `eutopia-cordis` |
+| 2 | agent, keyring, llm, loader, permission, session, subprocess, tool-credential, tools | 9 | permission, subprocess |
+| 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 | sandbox, sandbox-policy |
+| 4 | cli, compaction, tool-terminal | 3 | |
+
+**The batches order dependencies, and the dependencies have not changed; what has changed is
+which components already exist.** `eutopia-execution` delivered `sandbox` alongside its batch-2
+components, so `tool-terminal` (batch 4) and `compaction` (batch 4) now have their dependencies
+met and can be built.
 
 **Components inside a batch are independent and can be built in any order.** A component
 appears in the batch after the last component it depends on.
@@ -156,10 +306,20 @@ land; that number is not a commitment.
 
 **Acceptance.**
 
+- An instance document alone produces a running harness: its `profile` expands, its `patch`
+  applies, and a task submitted through the assembled components is answered
+- A document naming a component no module provides fails before any component starts
 - One command completes a task that needs several tool calls
 - A session persists and resumes after a restart
 - Context compacts when it exceeds the window, and the task continues afterwards
 - The sandbox refuses a write outside the working directory
+- A provider reaches a model and the reply returns through the loop
+
+**The last condition is verified by hand, against a real model, with a credential.** The
+other six run from `make check` with no network and no key; this one cannot, because a
+credential is not something a suite should hold. An automated run left to attempt it would
+report its own inability as a result, so it is a manual gate. What was run, and what it
+answered, is recorded in [acceptance](docs/acceptance-0.1.0.md).
 
 **Brake.** If the terminal tool cannot be confined at the process boundary and
 would need an in-language filter to be safe, this release does not ship — that
@@ -239,7 +399,14 @@ composition model does not hold across process boundaries. Stop and report.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-session-query`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-sandbox-darwin`,
+`eutopia-sandbox-windows`.
+
+**The execution layer becomes a backend set.** `eutopia-sandbox` selects a backend by
+platform and probes it for the classes it declares; a backend that governs only part of
+what a mode promises reports `partial` with its boundary. The Windows and macOS backends
+are separate components because confinement on those hosts is a different mechanism, not a
+branch of the Linux one. See [Design rationale](docs/explanation/design-rationale.md).
 
 **Additional model providers are modules inside `eutopia-llm`**, not components: a
 provider has no independent lifecycle. **Which shell the terminal tool starts is a
@@ -293,8 +460,10 @@ its reason and its consequence.
 Recorded here rather than in a design document, because they are cheap and
 unsettled:
 
-- Which sandbox mechanism the terminal tool uses on macOS; `sandbox-exec` is
-  deprecated and no replacement is verified.
+- Which sandbox mechanism the terminal tool uses on macOS; Seatbelt is intended, and
+  `sandbox-exec` is deprecated with no verified replacement.
+- Whether a Guile native Windows build becomes usable; the confinement backend is
+  independent of that answer.
 - The session persistence format: one record per line, or a whole S-expression
   document.
 - Whether observation segments are written per component or per instance.
