@@ -100,15 +100,18 @@
 ;; is a construction failure, not a partial start."
 (check-that "a declared dependency with no provider is a construction failure"
   (if (assembly-ready?)
-      (let* ((read (module-ref (resolve-module '(eutopia loader)) 'loader-read))
+      (let* ((read-doc (module-ref (resolve-module '(eutopia loader)) 'loader-read))
              (resolve (module-ref (resolve-module '(eutopia loader)) 'loader-resolve))
-             (doc (read (path "/tmp/eutopia-missing-provider.scm")))
+             (doc (read-doc (path "/tmp/eutopia-missing-provider.scm")))
              (outcome (catch #t
                         (lambda () (resolve doc))
                         (lambda (key . args) (cons key args)))))
-        ;; Either the document could not be read at all (no such file), which is also a
-        ;; construction failure, or resolution rejected the missing provider.
-        (pair? outcome))
+        ;; The document must load — otherwise a read error would pass this assertion and
+        ;; prove nothing about resolution. Resolution must then fail, and fail by naming the
+        ;; dependency rather than by a later accident.
+        (and (pair? doc)
+             (pair? outcome)
+             (eq? (car outcome) 'loader-missing-provider)))
       #f))
 
 
