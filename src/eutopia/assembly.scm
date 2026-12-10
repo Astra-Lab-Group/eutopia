@@ -1,21 +1,28 @@
-;;; eutopia-assembly — rows become a running instance, through the kernel.
+;;; eutopia-assembly — a document path becomes a running instance, through the kernel.
 ;;;
 ;;; Written from docs/reference/assembly.md §The interface and §The split. Assembly is the
-;;; first stage that causes anything: it resolves no names and reads no document, so what it
-;;; runs is what composition produced.
+;;; first stage that causes anything: it resolves no names.
+;;;
+;;; Two entry points, and the difference between them is where the document comes from.
+;;; `assembly-start` takes rows and never reads a document, so what it runs is what
+;;; composition produced — a change between composing and starting is not silently picked
+;;; up. `assembly-load` reads the document once, composes it and starts it, so a caller
+;;; that has only a path reaches a running instance in one call.
 ;;;
 ;;; The kernel is `eutopia-cordis`. Assembly calls it; a component that could activate
 ;;; without the kernel would be a second lifecycle authority.
 
 (define-module (eutopia assembly)
   #:use-module (eutopia service)
+  #:use-module (eutopia loader)
+  #:use-module (eutopia composition)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
   #:use-module (eutopia cordis)
   #:export (component-provides component-version
             assembly-effect-body assembly-service
-            assembly-start assembly-stop assembly-instance?
+            assembly-load assembly-start assembly-stop assembly-instance?
             assembly-instance-root assembly-instance-components))
 
 ;; ---------------------------------------------------------------------------
@@ -105,6 +112,16 @@
 ;; ---------------------------------------------------------------------------
 ;; Start and stop
 ;; ---------------------------------------------------------------------------
+
+(define (assembly-load . fields)
+  "A document path becomes a running instance: read, compose, start.
+
+   The document is read once, here, and what starts is what that read produced — the three
+   stages are not re-run against a later version of the file. FIELDS is what `loader-read`
+   takes, so a caller passes `(path \"...\")` and nothing else."
+  (let* ((doc (apply loader-read fields))
+         (rows (composition-compose doc)))
+    (assembly-start rows)))
 
 (define (assembly-start rows)
   "ROWS become a running instance. Each row's effect body runs through the kernel, in

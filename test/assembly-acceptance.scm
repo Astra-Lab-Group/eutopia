@@ -13,6 +13,7 @@
              (eutopia session)
              (eutopia cordis)
              (eutopia composition)
+             (eutopia loader)
              (eutopia assembly))
 
 (define passed 0)
@@ -37,12 +38,12 @@
 ;;; ---------------------------------------------------------------------------
 
 (check-that "a document naming only a profile composes to the profile's rows"
-  (let ((rows (composition-compose (list (cons 'profile 'base)))))
+  (let ((rows (composition-compose (list (list 'profile 'base)))))
     (and (pair? rows)
          (if (every (lambda (r) (assq 'module (cdr r))) rows) #t #f))))
 
 (check-that "the rows the base profile produces name modules, not paths"
-  (let ((rows (composition-compose (list (cons 'profile 'base)))))
+  (let ((rows (composition-compose (list (list 'profile 'base)))))
     (if (every (lambda (r) (list? (cdr (assq 'module (cdr r))))) rows) #t #f)))
 
 (check-that "a document naming a component no module provides fails before anything starts"
@@ -58,7 +59,7 @@
   (eq? #t (catch #t
             (lambda ()
               (composition-compose
-               (list (cons 'profile 'base)
+               (list (list 'profile 'base)
                      (cons 'components (list (a-row 's 'eutopia-session
                                                      (list 'version "0.1.0"))))))
               #f)
@@ -69,14 +70,14 @@
 ;;; ---------------------------------------------------------------------------
 
 (check-that "assembly starts the composed rows, and stops them again"
-  (let* ((rows (composition-compose (list (cons 'profile 'base))))
+  (let* ((rows (composition-compose (list (list 'profile 'base))))
          (instance (assembly-start rows)))
     (and (assembly-instance? instance)
          (pair? (assembly-instance-components instance))
          (eq? (assembly-stop instance) 'stopped))))
 
 (check-that "the components an instance activated are the rows it was given"
-  (let* ((rows (composition-compose (list (cons 'profile 'base))))
+  (let* ((rows (composition-compose (list (list 'profile 'base))))
          (instance (assembly-start rows))
          (activated (assembly-instance-components instance)))
     (let ((same (every (lambda (id)
@@ -98,6 +99,28 @@
     (let ((service (ctx-ref root 'eutopia-llm)))
       (assembly-stop instance)
       (and service (procedure? (service-ref service 'call))))))
+
+
+;;; ---------------------------------------------------------------------------
+;;; One call takes a document path to a running instance.
+;;;
+;;; assembly.md §The interface: the three stages are documented separately, and a caller
+;;; that needs a running instance needs all three. Combining them is what makes "an instance
+;;; document alone produces a running harness" one action rather than three.
+;;; ---------------------------------------------------------------------------
+
+(check-that "a document path alone produces a running instance"
+  (let ((instance (assembly-load (path "/tmp/eutopia-boot-acceptance.scm"))))
+    (and (assembly-instance? instance)
+         (pair? (assembly-instance-components instance))
+         (begin (assembly-stop instance) #t))))
+
+(check-that "a path with no document fails, and nothing starts"
+  (eq? #t (catch #t
+            (lambda ()
+              (assembly-load (path "/tmp/eutopia-no-such-document.scm"))
+              #f)
+            (lambda (key . args) #t))))
 
 (format #t "~%~a passed, ~a failed~%" passed failed)
 (exit (if (zero? failed) 0 1))

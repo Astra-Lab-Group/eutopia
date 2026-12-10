@@ -54,6 +54,9 @@ lifecycle authority.
 ;; eutopia-assembly — rows become a running instance
 (assembly-start (rows ...))                           ;; => (instance ...) | error
 (assembly-stop instance)                              ;; => stopped
+
+;; the three stages in one call, for a caller that has only a path
+(assembly-load (path "/etc/eutopia/instance.scm"))    ;; => (instance ...) | error
 ```
 
 **`composition-compose` has no side effects and needs no lifecycle.** It is a function from
@@ -63,6 +66,11 @@ without an instance existing.
 **`assembly-start` takes rows and returns an instance handle.** It does not re-read the
 document, so what runs is what composition produced — a change between composing and
 starting is not silently picked up.
+
+**`assembly-load` reads the document once, composes it and starts it.** A caller that has
+only a path reaches a running instance in one call, and the three stages are not re-run
+against a later version of the file. A path with no document is an error, and nothing
+starts.
 
 **The plugin manager changes entries, not processes.** Removing an entry causes the kernel to
 unload the component, which is an effect of the change rather than an action the manager
