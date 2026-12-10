@@ -7,29 +7,35 @@
   en: 47cb9c4632e99d46
   zh: 3b6a5db46a2af410
 /2/2:  # Assembly › Scope
-  en: b6e984585a9df02b
-  zh: b605fbdf1e425bd3
+  en: e6009fdc2d522537
+  zh: a885c76dedfbb55c
 /3/3:  # Assembly › The split
-  en: 363ee92f4ebad36c
-  zh: 9a0a61203caea305
+  en: e03df07432abfe05
+  zh: 0a8eac344d7bde63
 /4/4:  # Assembly › The interface
-  en: 6a4d3ca8b724e8a4
-  zh: 4dfc43b6ae5f1804
+  en: d0026d5d28ed59b2
+  zh: b855384ea52e9f62
 /5/5:  # Assembly › Reading a document
-  en: cf5a3834c8d0db4b
-  zh: 84a8e9d10086d1e8
-/6/6:  # Assembly › Policy
-  en: 17f6d02efed0ecc8
-  zh: 475ac958eb6ce3e2
-/7/7:  # Assembly › Changing the set
+  en: 7c6487e5d513bc9b
+  zh: 14d4de6a8bd6fc29
+/6/6:  # Assembly › Composition
+  en: 5f9098d3307942b9
+  zh: d20477f8c07d5594
+/7/7:  # Assembly › Resolution
+  en: 1e94d62501d74e49
+  zh: a04649fec7e3b640
+/8/8:  # Assembly › Policy
+  en: 596336242ed44511
+  zh: ea7b47bc2cf41eb6
+/9/9:  # Assembly › Changing the set
   en: 9d46ce85c3ecae53
   zh: 069f2e5cd4f0563b
-/8/8:  # Assembly › Hot reload
+/10/10:  # Assembly › Hot reload
   en: 3c26629edf1b04d5
   zh: d84980e139123d68
-/9/9:  # Assembly › Editing a document
+/11/11:  # Assembly › Editing a document
   en: eeec5b67a797cb15
-  zh: f08d2e748b273a04
-/10/10:  # Assembly › What the assembly layer guarantees
-  en: 182f620d40fceddf
-  zh: e0a74a1c285b8ed8
+  zh: d795bdada632009f
+/12/12:  # Assembly › What the assembly layer guarantees
+  en: b6910545ca926762
+  zh: fbf73c4fbc200c80
