@@ -21,6 +21,9 @@
 /6/6:  # Design rationale › Claim 3 — configuration is a program
   en: 56a05104e6680375
   zh: 4a7add0c42d9cdc2
-/7/7:  # Design rationale › Platform scope, and the condition that reopens it
-  en: 6652dd3982c0777c
-  zh: 9b6ebd879510d945
+/7/7:  # Design rationale › Platform support is carried by backends
+  en: ca6521164483ff93
+  zh: 5d047eeccf3b9ad5
+/8/8:  # Design rationale › Two independent conditions for a host
+  en: 97a8daedfb48cf8d
+  zh: 6fabf4acc5b45f48

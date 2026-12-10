@@ -388,7 +388,14 @@ composition model does not hold across process boundaries. Stop and report.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-sandbox-darwin`,
+`eutopia-sandbox-windows`.
+
+**The execution layer becomes a backend set.** `eutopia-sandbox` selects a backend by
+platform and probes it for the classes it declares; a backend that governs only part of
+what a mode promises reports `partial` with its boundary. The Windows and macOS backends
+are separate components because confinement on those hosts is a different mechanism, not a
+branch of the Linux one. See [Design rationale](docs/explanation/design-rationale.md).
 
 **Additional model providers are modules inside `eutopia-llm`**, not components: a
 provider has no independent lifecycle. **Which shell the terminal tool starts is a
@@ -442,8 +449,10 @@ its reason and its consequence.
 Recorded here rather than in a design document, because they are cheap and
 unsettled:
 
-- Which sandbox mechanism the terminal tool uses on macOS; `sandbox-exec` is
-  deprecated and no replacement is verified.
+- Which sandbox mechanism the terminal tool uses on macOS; Seatbelt is intended, and
+  `sandbox-exec` is deprecated with no verified replacement.
+- Whether a Guile native Windows build becomes usable; the confinement backend is
+  independent of that answer.
 - The session persistence format: one record per line, or a whole S-expression
   document.
 - Whether observation segments are written per component or per instance.

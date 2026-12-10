@@ -127,10 +127,12 @@ call, indistinguishable from a command that failed on its own.
 
 | Host | Mechanism | Status |
 |:--|:--|:--|
-| Linux | Namespaces + cgroup + seccomp | Target platform |
-| macOS | Undetermined; `sandbox-exec` is deprecated | Not verified |
-| Windows | Out of scope | See [Design rationale](../explanation/design-rationale.md) |
+| Linux | `bwrap` | Supported |
+| macOS | Seatbelt | Intended; no backend yet |
+| Windows | ACL restricted token | Intended; no backend yet |
 
-**The macOS mechanism is undetermined.** A harness on a macOS host provides no
-isolation guarantee until it is settled: the harness runs, but tool processes are
-constrained only by filesystem permission.
+**A host with no backend runs without confinement.** The harness starts, and tool
+processes are constrained only by filesystem permission. This is never a mode of
+a backend that exists: a policy asking for a class no backend declares fails to
+resolve, and no process starts. The per-platform matrix and the selection rule
+are in [Design rationale](../explanation/design-rationale.md).
