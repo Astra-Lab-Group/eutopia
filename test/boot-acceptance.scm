@@ -24,6 +24,7 @@
              (eutopia agent)
              (eutopia agent-loop)
              (eutopia session)
+             (eutopia program)
              (eutopia cli))
 
 (define passed 0)
@@ -43,6 +44,12 @@
 ;; ---------------------------------------------------------------------------
 ;; The document a user writes
 ;; ---------------------------------------------------------------------------
+
+(define no-module-path
+  (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-boot-no-module.scm"))
+
+(define no-llm-path
+  (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-boot-no-llm.scm"))
 
 (define document-path
   (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-boot-acceptance.scm"))
@@ -119,6 +126,59 @@
 ;; The first of 0.1.0's conditions, in full: the document assembles the components, the
 ;; model layer builds its provider from what the document says, and the answer reaches the
 ;; shell's answer port.
+;; program.md §The program is not a component: "`boot` is the program's entry, and it is a
+;; procedure, not a component. It takes a document path and returns a procedure of one task."
+(check-that "a document path becomes a procedure of one task"
+  (lambda ()
+    (let ((run (boot document-path)))
+      (procedure? run))))
+
+;; program.md: "The answer is what the model produced. The program does not reformat it."
+(check-that "that procedure answers a task with the model's answer"
+  (lambda ()
+    (let ((run (boot document-path)))
+      (equal? (run "what is this") "answered by scripted-model"))))
+
+;; program.md: "A document that cannot produce a running harness fails before a task starts.
+;; A component no module provides ... is reported at boot."
+(check-that "a document naming a component no module provides fails at boot"
+  (lambda ()
+   (call-with-output-file no-module-path
+    (lambda (port)
+      (display "(eutopia\n" port)
+      (display "  (instance (name \"broken\") (role executor))\n" port)
+      (display "  (components\n" port)
+      (display "    (component (id x) (name eutopia-nobody-provides-this) (version \"0.1.0\"))))\n" port)))
+  (catch 'composition-no-module
+    (lambda () (boot no-module-path) #f)
+    (lambda (key . args) #t))))
+
+;; program.md: "A document that cannot produce a running harness fails before a task starts.
+;; ... each is reported at boot". A document that names a loop but no model assembles fine and
+;; still cannot answer: the report names the service that is missing, so the deployment knows
+;; which component to add rather than that something is wrong.
+(check-that "a document missing a component names the service it lacks"
+  (lambda ()
+    (call-with-output-file no-llm-path
+      (lambda (port)
+        (display "(eutopia\n" port)
+        (display "  (instance (name \"no-llm\") (role executor))\n" port)
+        (display "  (components\n" port)
+        (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+        (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+        (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))))\n" port)))
+    (catch 'program-no-service
+      (lambda () (boot no-llm-path) #f)
+      (lambda (key expected . args) (eq? expected 'eutopia-llm)))))
+
+;; program.md: "It carries no default instance. There is no document built in ... a path that
+;; names nothing is an error before anything starts."
+(check-that "a path with no document is an error at boot"
+  (lambda ()
+    (catch #t
+      (lambda () (boot "/nonexistent/instance.scm") #f)
+      (lambda (key . args) #t))))
+
 (check-that "the document's components answer a task through the shell"
   (lambda ()
     (let* ((instance (assembly-load (list 'path document-path)))
