@@ -27,7 +27,7 @@
   #:export (
             component-provides component-version
             agent-loop-effect-body agent-loop-service
-            agent-loop-start agent-loop-step agent-loop-stop agent-loop-register-factory
+            agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
             agent-loop-configure! tools-of compaction-of
             ;; keyword forms
             agent task reason))
@@ -219,6 +219,27 @@
      ((eq? state 'stopped) (list 'done 'cancelled))
      ((not registry) (list 'done (list 'failed 'no-provider)))
      (else (run-one-turn agent-entry identity)))))
+
+;; ---------------------------------------------------------------------------
+;; Driving the loop to the end
+;; ---------------------------------------------------------------------------
+
+(define (agent-loop-run agent-entry . fields)
+  "Start the task and step until a step reports `done`, then return what that step carried —
+   the conclusion, or the failure.
+
+   It adds no end condition the loop did not have: the model's own answer still ends it. No
+   step budget appears either, because a caller asking for one call has not asked for a limit;
+   a caller that wants a turn at a time uses `agent-loop-step`.
+
+   A step reports one of two things, never both and never neither, so a step that reports
+   neither is an error here rather than a loop that walks forever."
+  (apply agent-loop-start agent-entry fields)
+  (let walk ()
+    (let ((step (agent-loop-step agent-entry)))
+      (cond ((eq? (car step) 'done) (cadr step))
+            ((eq? (car step) 'continue) (walk))
+            (else (error "agent-loop-run: a step reported neither continue nor done" step))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Compaction
