@@ -57,15 +57,73 @@ untouched.
 
 ## What the channel must contain
 
-Each module is a package definition in this repository; the channel points at
-this repository. The definition names the source commit and the hash, so the
-same channel file evaluated on two machines produces the same store path.
+The channel repository defines every package in the official set. One file, or one module per
+package — the channel's own choice — but a single place that names what the release contains:
+a reader who wants to know what this version ships reads it in one repository rather than seven.
+
+```scheme
+;; in the channel repository
+(define-public eutopia-context
+  (package
+    (name "eutopia-context")
+    (version "0.1.0")
+    (source (origin (method git-fetch)
+                    (uri (git-reference (url "<forge>/Astra-Lab-Group/eutopia-context.git")
+                                        (commit "<sha>")))
+                    (sha256 (base32 "<hash>"))))
+    (build-system guile-build-system)
+    (inputs (list guile-3.0))
+    (synopsis "Context management for the Eutopia harness")
+    (home-page "...")))
+```
+
+**A component repository's own `guix.scm` is a development environment, not a package.** It
+exists so `guix shell -D -f guix.scm -- make check` works on a checkout, and it installs no
+program. The package that a deployment installs is the channel's definition, built from the
+commit the channel pins.
+
+**A plugin's package lives where its plugin lives.** The official set is defined here because
+the project owns it; a component written by someone else carries its own package definition and
+the channel adds a row naming it. The rule is that the release names what it ships, not that
+every definition sits in one file.
 
 | Layer | Owner | Format |
 |:--|:--|:--|
 | Module source | the module's own repository | any |
-| Package definition | this repository | Guile Scheme |
+| Package definition | the channel repository | Guile Scheme |
 | Channel membership and pins | the channel repository | Guile Scheme |
+
+## What the release delivers
+
+The channel's packages are the **library** a deployment composes from. A user who wants to run
+an agent needs the next layer, and it is part of the release:
+
+| Layer | What a user gets | Consumes |
+|:--|:--|:--|
+| Package | one package per component, installable and replaceable singly | the channel |
+| Program | `eutopia`, an executable that loads an instance document and runs one task | the package layer |
+| Instance | the user's own instance document | nothing — it is a deployment decision |
+
+**The program is `boot`: a document path becomes a runnable harness.** It lives in `eutopia`,
+the core package, because it is the composition's own work — read, compose, start, hand the
+loop to the shell — and it depends on no frontend. A deployment that runs no command line
+carries no shell; the program that starts it is not a frontend either.
+
+```sh
+eutopia --instance ./local.scm "list the files here"
+```
+
+**Instance documents are never distributed.** They are governed as code, because they reach the
+trust level of the process they start, but the release ships none: the one in the how-to is a
+worked example, not a default.
+
+**A self-contained artefact is the same pins, not a second path.** `guix pack` produces a
+tarball or an image from these definitions, and a user unpacks and runs it without Guix
+installed. The delivery format varies; the set of pins does not.
+
+**This release has no platform-specific or split-frontend artefact.** There is one POSIX build
+and one program. A per-platform or per-frontend arrangement is a later release's concern, and
+naming it now would promise a shape that does not exist.
 
 ## Rules
 

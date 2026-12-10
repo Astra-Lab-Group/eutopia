@@ -50,14 +50,64 @@ guix build --with-commit=eutopia-kernel=<sha> -f guix.scm
 
 ## channel 必须包含什么
 
-每个模块是本仓库中的一个包定义；channel 指向本仓库。定义写明源码 commit 与
-哈希，因此同一份 channel 文件在两台机器上求值得到同一个 store path。
+channel 仓库定义官方集合中的每一个包。一个文件，还是每个包一个模块——由 channel 自己决定——
+但必须是**一处**命名这次发布包含什么：想知道这一版交付了什么的人，读一个仓库而不是七个。
+
+```scheme
+;; 在 channel 仓库里
+(define-public eutopia-context
+  (package
+    (name "eutopia-context")
+    (version "0.1.0")
+    (source (origin (method git-fetch)
+                    (uri (git-reference (url "<forge>/Astra-Lab-Group/eutopia-context.git")
+                                        (commit "<sha>")))
+                    (sha256 (base32 "<hash>"))))
+    (build-system guile-build-system)
+    (inputs (list guile-3.0))
+    (synopsis "Context management for the Eutopia harness")
+    (home-page "...")))
+```
+
+**组件仓库自带的 `guix.scm` 是开发环境，不是包。** 它的存在是为了在检出上能跑
+`guix shell -D -f guix.scm -- make check`，它不安装任何程序。部署安装的包是 channel 的定义，
+按 channel 钉住的 commit 构建。
+
+**插件的包跟着插件走。** 官方集合在这里定义，因为项目拥有它；别人写的组件自带包定义，channel
+增加一行引用它。规则是**发布命名它交付的东西**，而不是每个定义都必须在一个文件里。
 
 | 层 | 所有者 | 格式 |
 |:--|:--|:--|
 | 模块源码 | 模块自己的仓库 | 任意 |
-| 包定义 | 本仓库 | Guile Scheme |
+| 包定义 | channel 仓库 | Guile Scheme |
 | channel 成员与钉版本 | channel 仓库 | Guile Scheme |
+
+## 发布交付什么
+
+channel 的包是部署用来组合的**库**。想运行一个智能体的用户需要下一层，而它属于这次发布：
+
+| 层 | 用户得到什么 | 消费 |
+|:--|:--|:--|
+| 包 | 每个组件一个包，可单独安装与替换 | channel |
+| 程序 | `eutopia`，一个加载实例文档并运行一个任务的可执行文件 | 包层 |
+| 实例 | 用户自己的实例文档 | 不消费任何东西——它是部署决定 |
+
+**程序就是 `boot`：一个文档路径变成一个可运行的 harness。** 它住在 `eutopia`（核心包）里，
+因为那是组合自己的工作——读、组合、启动、把循环交给外壳——并且它不依赖任何前端。不跑命令行的
+部署不带外壳；启动它的那个程序也不是前端。
+
+```sh
+eutopia --instance ./local.scm "列出这里的文件"
+```
+
+**实例文档从不被分发。** 它作为代码治理，因为它能达到它所启动进程的信任级别，但发布不携带任何
+实例：使用指南里的那份是示例，不是默认值。
+
+**自包含产物是同一组钉版本，不是第二条路。** `guix pack` 从这些定义产出一个 tarball 或镜像，
+用户解开并运行，无需安装 Guix。交付格式可以变，钉版本的集合不变。
+
+**这次发布没有按平台或按前端拆分的产物。** 只有一个 POSIX 构建和一个程序。按平台或按前端排列
+是后续发布的事，现在写下来就是承诺一个并不存在的形状。
 
 ## 规则
 
