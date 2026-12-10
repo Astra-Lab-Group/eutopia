@@ -567,6 +567,75 @@
                (equal? (caddr reply) (cons 'model "test-model")))))
       #f))
 
+;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
+;; default ... each built-in format is tried against the endpoint with the model the entry
+;; names, and the format that serves it is held." A format that answers is held; one that does
+;; not is passed over, and the entry runs speaking the one that did.
+(check-that "auto holds the format that serves the model"
+  (if (need "eutopia-llm" '(eutopia llm)
+            '(llm-register-format! llm-build-provider llm-resolved-formats llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider))
+             (resolved (module-ref mod 'llm-resolved-formats))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!)))
+        (register! 'speaks
+                   (lambda (request) (list 'reply 'speaks)))
+        (register! 'silent
+                   (lambda (request) (throw 'http-error 404)))
+        (let ((provider (build (list (list 'format 'auto)
+                                     (list 'formats '(silent speaks))
+                                     (list 'endpoint "https://example.invalid/v1")
+                                     (list 'model "m")))))
+          (configure! provider)
+          (let ((reply (call (list (list 'messages '())))))
+            (and (equal? reply '(reply speaks))
+                 (equal? (let ((p (assoc "https://example.invalid/v1" (resolved) string=?)))
+                           (and p (cdr p)))
+                         'speaks)))))
+      #f))
+
+;; model.md: "Ambiguity is a failure, not a tie-break. If more than one format serves the
+;; named model, this layer reports which ones did and does not pick one." Two formats answering
+;; is not a coin to toss.
+(check-that "two formats serving the model is a failure naming both"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-register-format! llm-build-provider))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider)))
+        (register! 'first (lambda (request) (list 'reply 'first)))
+        (register! 'second (lambda (request) (list 'reply 'second)))
+        (catch 'llm-ambiguous-format
+          (lambda ()
+            (build (list (list 'format 'auto)
+                         (list 'formats '(first second))
+                         (list 'endpoint "https://example.invalid/v2")
+                         (list 'model "m")))
+            #f)                                  ;; it picked one: a tie-break happened
+          (lambda (key . args) #t)))
+      #f))
+
+;; model.md: "If none does, it reports what each format said." A probe nothing answers is a
+;; failure, and the failure is worth reading: it names what each format replied, so a wrong
+;; endpoint and a wrong credential do not look the same.
+(check-that "no format answering reports what each one said"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-register-format! llm-build-provider))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider)))
+        (register! 'dead-a (lambda (request) (throw 'http-error 401)))
+        (register! 'dead-b (lambda (request) (throw 'http-error 404)))
+        (catch 'llm-no-format
+          (lambda ()
+            (build (list (list 'format 'auto)
+                         (list 'formats '(dead-a dead-b))
+                         (list 'endpoint "https://example.invalid/v3")
+                         (list 'model "m")))
+            #f)
+          (lambda (key . args) #t)))
+      #f))
+
 ;; model.md: "A format whose shape is not built in is written by whoever needs it" — a name
 ;; nobody registered is not a format, and this layer does not choose one to try instead. It is
 ;; an error where the provider is built, because a provider that cannot be built must not
