@@ -193,44 +193,56 @@ checked; a field that is written and never read is a comment.
 a development build states the commit it was made from — but a row carrying both is a
 warning, because the deployment asked for two different things.
 
-## A component's interface is its service
+## What a component is
 
-**A component is reached through the context, and through nothing else.** The module that
-provides a component exports three things and no interface: what it provides, what version it
-is, and the effect body assembly runs.
+Every component in this harness has the same shape. This section states it once; each
+component's own document states what its service carries, and nothing re-states the shape.
 
-```scheme
-;; the whole exported surface of a component module
-(component-provides)   ;; => (eutopia-token-meter)
-(component-version)    ;; => "0.1.0"
-meter-effect-body      ;; the body the kernel calls
-```
+**A component module exports exactly four things.**
 
-**An operation is reached by asking the service for it**, not by calling the module:
+| Export | What it is |
+|:--|:--|
+| `component-provides` | The component names this module provides, as a list of symbols |
+| `component-version` | The version this module is, as a string |
+| `<name>-effect-body` | The procedure the kernel calls as `(body instance-ctx config)` |
+| `<name>-service` | The keyed set of procedures this component offers |
+
+**An operation is reached by asking the service for it, not by calling the module.**
 
 ```scheme
 ;; a consumer
 ((service-ref (ctx-ref ctx 'eutopia-token-meter) 'pressure) session)
 
-;; not this: it would hold the implementation rather than the binding
+;; not this: it holds the implementation, not the binding
 (pressure session)
 ```
 
 **Why the module's procedures are not the interface.** A consumer that imports the module
 holds the implementation, so replacing the component means changing every consumer. A
 consumer that reads the key holds a binding, so a different module can serve the same key
-while the consumer keeps running. This is the whole reason a component is replaceable, and
+while the consumer keeps running. That is the whole reason a component is replaceable, and
 it is lost the moment a second way to reach the component exists.
 
-**The rule binds the component, not its internals.** A module may keep whatever internal
-procedures it likes; what it may not do is export one as a way to call the component. The
-test is whether a consumer can work without the module being loaded by name — if it can, the
-component has a second interface.
+**A service is a keyed set of procedures.** A consumer asks for an operation by name, and an
+operation the service does not carry is an error at the call site — not a `#f` the caller
+discovers later.
+
+**The key names the component, not an operation.** A component publishes one key. What a
+consumer may call is decided by that key's value, and the component's own document states it.
 
 **State belongs to the instance.** A module-level variable is one value shared by every load,
-so a component holding one is a component that cannot exist twice. The effect body creates
-the state, and the service closes over it; two loads are then two states, and unloading one
-leaves the other untouched.
+so a component holding one cannot exist twice. The effect body creates the state and the
+service closes over it; two loads are then two states, and unloading one leaves the other
+untouched.
+
+**The shape binds the component, not its internals.** A module may keep whatever internal
+procedures it likes; what it may not do is export one as a way to call the component. The
+test: a consumer can work without the module being loaded by name. If it can, the component
+has a second interface.
+
+**A component's own document does not repeat this section.** It states which key the component
+publishes, what operations the service carries and what each means — the part that is
+particular to it. The shape above is the same for every component and is stated here once.
 
 ## Policy
 
