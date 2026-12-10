@@ -138,14 +138,24 @@ Each entry is one component row.
 | Field | Required | Meaning |
 |:--|:--|:--|
 | `id` | Yes | Unique within the instance. A second row with the same `id` replaces the first |
-| `name` | Yes | Resolution key, resolved to loadable source |
-| `version` | No | Semantic version, resolved to a tag |
+| `name` | Yes | The component to resolve, stated as the module providing it states it |
+| `version` | No | The version the module must report; a mismatch is a construction failure |
 | `commit` | No | Locks a specific commit; used during development |
-| `inject` | No | Service names this component depends on |
+| `inject` | No | Component ids this component depends on |
 | `config` | No | Configuration passed to the component; its shape is the component's own |
 
 **At least one of `version` and `commit` is required.** Neither is a construction
 error; both means `commit` wins and loading records a warning.
+
+**`name` is resolved, not derived.** A component's name describes what it does; the module
+that provides it states which components it provides, and resolution checks the name appears
+there. `eutopia-sandbox` comes from `(eutopia confinement)`, so a rule deriving one from the
+other would be wrong for a documented case. The resolution rule is in
+[Assembly](assembly.md).
+
+**`version` is checked against the module, not merely recorded.** A module reports the
+version it is; a row naming a different one is a construction failure. The alternative — a
+field that is written and never read — makes the document state something no one verifies.
 
 **`id` decides replacement.** An instance's component set is keyed by `id`; a later row
 with the same `id` replaces the earlier one rather than accumulating.

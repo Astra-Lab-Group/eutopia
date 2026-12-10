@@ -7,55 +7,62 @@ while the instance runs.
 
 ## Scope
 
-This document fixes the four components that turn a document into a running instance:
-what each owns, the order in which they act, and what each may not do. It does not fix the
-document's syntax, which is in [Instance](instance.md), and it does not define activation —
-that belongs to `eutopia-cordis`.
+This document fixes the components that turn a document into a running instance: what each
+owns, the order in which they act, and what each may not do. It does not fix the document's
+syntax, which is in [Instance](instance.md), and it does not define activation — that
+belongs to `eutopia-cordis`.
 
 ## The split
 
-| Component | Owns | Does not own |
-|:--|:--|:--|
-| `eutopia-loader` | Reading a document into entries, and the dependency graph they imply | Activation, unloading, lifecycle |
-| `eutopia-plugin-manager` | Changing the set of entries while the instance runs | Reading source, deciding when a change applies |
-| `eutopia-hmr` | Watching source and configuration, and reloading what changed | Where the change came from, or what the new entries should be |
-| `eutopia-config-editor` | Reading and writing an instance document as data | Applying anything it writes |
+Turning a document into running components takes four stages, and the boundary between them
+is **whether anything has happened yet**: three produce data, the fourth starts processes.
 
-**The loader stops at the graph.** It resolves each entry's name to a module, checks that
-every declared dependency has a provider, and hands the result on. It does not decide
-activation order: with the composition model, order is not a decision anyone makes — a
-component activates when its dependencies are available and deactivates when one is lost.
+| Stage | Component | Owns | Does not own |
+|:--|:--|:--|:--|
+| Read | `eutopia-loader` | A path becomes a document value | Interpreting what the document means |
+| Compose | `eutopia-composition` | Bundles and profiles expand, patches apply, names and versions resolve to modules | Loading a module, activating anything |
+| Check | `eutopia-composition` | The whole graph resolves, or the instance does not exist | Which dependency order activation takes |
+| Assemble | `eutopia-assembly` | Resolved rows become running components through `eutopia-cordis` | Deciding what is in the rows |
+| Change | `eutopia-plugin-manager` | Changing the set of entries while the instance runs | Reading source, deciding when a change applies |
+| Watch | `eutopia-hmr` | Watching source and configuration, and reloading what changed | Where the change came from, or what the new entries should be |
+| Edit | `eutopia-config-editor` | Reading and writing an instance document as data | Applying anything it writes |
 
-**The loader has no notion of a running component at all.**
+**`eutopia-composition` is pure and `eutopia-assembly` is not.** Composition takes a
+document value and returns rows; it opens no module and starts nothing, so a document can be
+composed to find out what it would assemble without assembling it. Assembly is the first
+stage that causes anything: it loads what composition resolved and hands each row to the
+kernel.
+
+**The loader stops at the document, composition stops at rows, assembly stops at the
+kernel.** No stage reaches past the next: the loader does not know what a bundle is,
+composition does not know what a context is, and assembly does not know what a profile is.
+
+**The kernel is `eutopia-cordis`.** Assembly calls it; nothing in this document defines
+activation, and a component that could activate without the kernel would be a second
+lifecycle authority.
 
 ## The interface
 
 ```scheme
-;; eutopia-loader — a document becomes entries and a graph
+;; eutopia-loader — a path becomes a document value
 (loader-read (path "/etc/eutopia/instance.scm"))     ;; => (document ...) | error
-(loader-resolve document)                             ;; => (entries ...) | error
-;; the graph is what the loader hands on; it never activates anything
-(loader-graph entries)                                ;; => (graph (entry ...) (edge ...))
 
-;; eutopia-plugin-manager — changing the set while the instance runs
-(plugin-manager-add entry)
-(plugin-manager-remove (id 'tool-web))
-(plugin-manager-replace (id 'llm) (config ...))
+;; eutopia-composition — a document becomes rows, without loading anything
+(composition-compose document)                        ;; => (rows ...) | error
+;; applying it again yields the same rows, and no module has been opened
 
-;; eutopia-hmr — watching and reloading
-(hmr-watch (paths '("src" "config")) (on-change (lambda (path) ...)))
-
-;; eutopia-config-editor — the document as data
-(config-editor-read (path "/etc/eutopia/instance.scm"))    ;; => document value
-(config-editor-write document (path "/etc/eutopia/instance.scm"))
+;; eutopia-assembly — rows become a running instance
+(assembly-start (rows ...))                           ;; => (instance ...) | error
+(assembly-stop instance)                              ;; => stopped
 ```
 
-**The loader stops at the graph.** `loader-graph` returns entries and the edges between them;
-it does not return anything runnable. Activation belongs to `eutopia-cordis`, which takes the
-entries and applies them.
+**`composition-compose` has no side effects and needs no lifecycle.** It is a function from
+a document to rows, which is what lets the same document be inspected, diffed and validated
+without an instance existing.
 
-**`config-editor-write` applies nothing.** It writes the document; the change reaches the
-running instance only if something loads it, which is `eutopia-hmr`'s job or the operator's.
+**`assembly-start` takes rows and returns an instance handle.** It does not re-read the
+document, so what runs is what composition produced — a change between composing and
+starting is not silently picked up.
 
 **The plugin manager changes entries, not processes.** Removing an entry causes the kernel to
 unload the component, which is an effect of the change rather than an action the manager
@@ -65,15 +72,17 @@ performs.
 
 ```mermaid
 flowchart LR
-    D["instance document"] --> R["resolve names<br/>to modules"]
+    D["instance document"] --> X["expand bundles<br/>and profiles"]
+    X --> P["apply the patch"]
+    P --> R["resolve names<br/>and versions to modules"]
     R --> G["build the<br/>dependency graph"]
     G --> V{"every declared<br/>dependency has<br/>a provider?"}
     V -->|no| E["construction fails<br/>before anything starts"]
-    V -->|yes| H["hand the entries<br/>to the kernel"]
+    V -->|yes| A["assemble through<br/>the kernel"]
 ```
 
-**Resolution is by name, not by path.** An instance document names a component; where its
-source lives is a question for the distribution channel.
+**Every stage completes before the next begins.** A document that fails to compose never
+reaches assembly, so a partially expanded profile cannot produce a partial instance.
 
 **The whole graph is checked before any component activates.** A missing provider is a
 construction failure, not a partial start. An instance either has every component it names
@@ -83,15 +92,85 @@ or it does not run, which is what makes "it loaded" mean something.
 read is an expansion-time check against the declaring component's set: reading a key the
 component did not declare is a compile error, not an undefined value discovered later.
 
+## Composition
+
+Composition is one function with four steps, and each step is a rewrite of the same value:
+rows in, rows out.
+
+| Step | Input | Output |
+|:--|:--|:--|
+| Expand | A document naming a `profile`, or naming `components` directly | The rows the profile's bundles contain, in the order the bundles are listed |
+| Apply | Those rows, and the document's `patch` | The rows with the patch applied |
+| Resolve | Rows naming components | Rows naming a module and a version |
+| Check | Resolved rows | The same rows, or a construction failure |
+
+**Bundles stack in the order they are named.** A later bundle's row with an `id` already
+present replaces the earlier one, because replacement is keyed by `id` and a bundle is
+written by someone who expects to be able to override what it builds on. The last writer
+wins, and the order is the document's, not the filesystem's.
+
+**A patch applies after every bundle.** A patch is the deployment's own final word: it is
+applied once to the fully expanded set, so a patch field wins over the same field from any
+bundle or profile step. Applying a patch per bundle would make its effect depend on which
+bundle it landed beside.
+
+**`components` and `profile` are alternatives, and composition is where that is enforced.**
+A document writing both describes the same thing twice and can disagree with itself, so it
+is a construction error rather than one of the two silently winning.
+
+**A profile is loaded by name, the same way a component is.** A profile that cannot be found
+is a construction failure, and there is no empty profile to fall back to.
+
+## Resolution
+
+**Resolution is by name, not by path.** An instance document names a component; where its
+source lives is a question for the distribution channel.
+
+**A component names the module that provides it, and the module confirms it.** An instance
+document names a component; Guile resolves modules by name, so the name has to reach a
+module. The module states the components it provides, and composition checks that the name
+it was given appears in that statement.
+
+```scheme
+;; every module that provides components exports what it provides
+(define (component-provides) '(eutopia-token-meter))
+(define (component-version) "0.1.0")
+```
+
+**Why the module states it rather than the name implying it.** `eutopia-sandbox` is provided
+by `(eutopia confinement)`, and `eutopia-tool-fs` by `(eutopia tool-files)`: a component's
+name describes what it does, and a module's name describes where the code lives. Deriving one
+from the other makes the naming convention a hidden requirement, and a component whose name
+and module disagree would fail with no statement of which was wrong.
+
+**A module provides one component, or several.** `(eutopia confinement)` provides
+`eutopia-sandbox` and `eutopia-sandbox-policy` and says so. Two components in one module
+cannot be replaced independently; splitting them is the change to make when they must be.
+
+**Resolution fails on ambiguity, not on order.** Guile searches the load path in order and
+takes the first match, so two directories holding the same module name yield whichever came
+first, silently. Composition counts the candidates and refuses when there is more than one:
+an instance either names a component that resolves once or it does not run. This is the one
+thing Guix gives a package definition and a bare load path does not — a name that means one
+thing.
+
+**A version is the module's own statement.** A row naming a version is checked against what
+the module reports, and a mismatch is a construction failure. The version exists to be
+checked; a field that is written and never read is a comment.
+
+**A `commit` wins over a `version`, and says so.** Both are inputs to the same resolution —
+a development build states the commit it was made from — but a row carrying both is a
+warning, because the deployment asked for two different things.
+
 ## Policy
 
-**The loader attaches the instance's `policy` to every entry it resolves.** The policy is
+**Composition attaches the instance's `policy` to every row it resolves.** The policy is
 instance-level, so each component receives it beside its own `config` rather than merged
 into it.
 
 ```scheme
-(loader-resolve document)
-;; => every entry carries its own (config ...) and the instance's (policy ...)
+(composition-compose document)
+;; => every row carries its own (config ...) and the instance's (policy ...)
 ```
 
 **A component reads the policy fields its own contract names.** The policy arrives whole;
@@ -158,6 +237,11 @@ not a document. An edit producing an invalid document is refused before it is wr
 | Guarantee | Consequence |
 |:--|:--|
 | Every declared dependency resolves before anything activates | A half-loaded instance does not exist |
+| Composition has no side effects | A document can be inspected without an instance existing |
+| A name resolves to exactly one module or to none | No component silently takes a second candidate's place |
+| A stated version is checked against the module | A version field cannot be written and ignored |
+| Bundles stack in the document's order | A bundle's override does not depend on the filesystem |
+| A patch applies once, after every bundle | The same patch has the same effect wherever it sits |
 | The instance's policy reaches every component | No component reaches back into the document |
 | Activation order is not decided by the loader | Two instances loading the same document activate independently |
 | A configuration write and a structural change are distinguishable | `volatile` fields do not restart a component |

@@ -270,7 +270,8 @@ is not in this release.
 
 **Components.**
 
-`eutopia-cordis`, `eutopia-loader`, `eutopia-plugin-manager`, `eutopia-agent`,
+`eutopia-cordis`, `eutopia-loader`, `eutopia-composition`, `eutopia-assembly`,
+`eutopia-plugin-manager`, `eutopia-agent`,
 `eutopia-agent-loop`, `eutopia-system-prompt`, `eutopia-llm`, `eutopia-session`,
 `eutopia-session-persistence`, `eutopia-session-projection`, `eutopia-compaction`,
 `eutopia-token-meter`, `eutopia-tools`, `eutopia-tool-terminal`, `eutopia-subprocess`,
@@ -305,6 +306,9 @@ land; that number is not a commitment.
 
 **Acceptance.**
 
+- An instance document alone produces a running harness: its `profile` expands, its `patch`
+  applies, and a task submitted through the assembled components is answered
+- A document naming a component no module provides fails before any component starts
 - One command completes a task that needs several tool calls
 - A session persists and resumes after a restart
 - Context compacts when it exceeds the window, and the task continues afterwards
