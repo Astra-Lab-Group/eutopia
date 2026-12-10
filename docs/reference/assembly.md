@@ -240,6 +240,16 @@ procedures it likes; what it may not do is export one as a way to call the compo
 test: a consumer can work without the module being loaded by name. If it can, the component
 has a second interface.
 
+**Types a service passes through stay exported.** A record, an entry, a reading — a value
+whose operations travel through a service is still a value the consumer holds, and reading a
+field of it is not calling the component. `session-open` builds a record the service then
+appends to; `entry-kind-of` reads a field of one. What stays unexported is the operation that
+*does* the component's work: a consumer reaches it through the service or not at all.
+
+**The distinction is whether the procedure acts on the instance.** A constructor makes a
+value the caller owns; an accessor reads a field of it; a per-instance operation reads or
+changes what the component holds, and that one belongs behind the key.
+
 ## Policy
 
 **Composition attaches the instance's `policy` to every row it resolves.** The policy is

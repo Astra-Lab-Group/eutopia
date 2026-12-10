@@ -5,6 +5,24 @@ English | [中文](agent.zh.md)
 The registry that owns an instance's agents, the loop that drives one, and the two
 components that contribute text to a prompt without building it.
 
+`eutopia-agent` is a component. Its shape — the four exports, the service read by key,
+state owned by the instance — is the component contract in the core repository, under
+Assembly, §What a component is.
+
+## The service
+
+**The component publishes the key `eutopia-agent`.**
+
+| Operation | Answers |
+|:--|:--|
+| `register` | Adds an agent to this load's registry |
+| `lookup` | The agent with a given id, or #f |
+| `list` | The ids of every registered agent |
+| `remove` | Removes an agent, and reclaims its handle |
+| `create` | Creates an agent from a session and a role |
+
+**The registry belongs to the load: two deployments loading this component keep separate agents.**
+
 ## Scope
 
 This document fixes the agent layer: what the registry owns, what the loop supplies, and

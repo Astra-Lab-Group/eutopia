@@ -16,13 +16,17 @@
 ;;; either without touching the loop.
 
 (define-module (eutopia agent-loop)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:use-module ((eutopia agent) #:hide (id role))
   #:use-module ((eutopia session) #:hide (id))
   #:use-module (eutopia session-projection)
   #:use-module (eutopia llm)
-  #:export (agent-loop-start agent-loop-step agent-loop-stop agent-loop-register-factory
+  #:export (
+            component-provides component-version
+            agent-loop-effect-body agent-loop-service service-ref
+            agent-loop-start agent-loop-step agent-loop-stop agent-loop-register-factory
             agent-loop-configure! tools-of compaction-of
             ;; keyword forms
             agent task reason))
@@ -489,4 +493,27 @@
 (define (next-entry-id record)
   (set! *entry-counter* (+ *entry-counter* 1))
   (format #f "e~a-~a" (or (and record (record-id-of record)) "s") *entry-counter*))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-agent-loop))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "eutopia-agent-loop: the service has no" key))))
+
+(define (agent-loop-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'start agent-loop-start)
+        (cons 'step agent-loop-step)
+        (cons 'stop agent-loop-stop)))
+
+(define (agent-loop-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-agent-loop (agent-loop-service)))
 

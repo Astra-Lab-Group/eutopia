@@ -11,6 +11,27 @@ This document fixes the record-and-projection level: the structure of a session 
 how state derives from it, and the semantics of compaction. It does not fix the byte
 format of storage, and it does not describe how a model consumes messages.
 
+`eutopia-session` is a component. Its shape — the four exports, the service read by key,
+state owned by the instance — is the component contract in the core repository, under
+Assembly, §What a component is.
+
+## The service
+
+**The session publishes the key `eutopia-session`.**
+
+| Operation | Answers |
+|:--|:--|
+| `open` | A new record, in memory, before anything is persisted |
+| `append` | The entry, written to the record |
+| `entries` | The record's entries in time order |
+| `entry` | A new entry, with its identifier and time assigned once |
+| `record-id` | The record's identifier |
+| `record-entries` | The record's entries |
+
+**The record is a value the caller holds.** `open` returns it, `append` mutates it, and the
+accessors read fields of it. The record carries no instance state: two loads of this
+component serve the same operations because the operations hold nothing.
+
 ## The record is appended
 
 **A session does not store "current state", only what happened.**

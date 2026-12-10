@@ -5,9 +5,12 @@
 
 (define-module (eutopia session-projection)
   #:use-module (srfi srfi-1)
+  #:use-module (eutopia cordis)
   #:use-module (eutopia session)
   #:use-module (ice-9 format)
-  #:export (session-project))
+  #:export (component-provides component-version
+            projection-effect-body projection-service service-ref
+            session-project))
 
 (define-syntax window
   (syntax-rules () ((_ value) (list 'window value))))
@@ -108,3 +111,26 @@
                       (else
                        (replace (cdr xs) (+ n 1) (cons (car xs) out)))))
                    #f))))))))
+
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-session-projection))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; an operation it does not carry is an error at the call
+   site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "session-projection: the service has no" key))))
+
+(define (projection-service)
+  "What a consumer of this component may call. Projection is a pure fold, so the service is
+   the fold and nothing else: there is no state to hold."
+  (list 'service (cons 'project session-project)))
+
+(define (projection-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-session-projection (projection-service)))

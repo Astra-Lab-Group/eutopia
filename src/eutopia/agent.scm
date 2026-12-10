@@ -7,9 +7,13 @@
 ;;; given rather than knowing how to run one.
 
 (define-module (eutopia agent)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (agent-register agent-lookup agent-list agent-remove agent-create
+  #:export (
+            component-provides component-version
+            agent-effect-body agent-service service-ref
+            agent-register agent-lookup agent-list agent-remove agent-create
             agent-handle? agent-handle-agent agent-handle-reclaim
             agent-register-factory
             ;; keyword forms
@@ -36,12 +40,32 @@
 ;; The registry
 ;; ---------------------------------------------------------------------------
 
-(define *agents* '())     ; list of agent entries, newest first
-(define *factory* #f)     ; the loop's builder, registered by agent-loop
+;; The registry belongs to a load of this component, not to the module. A module-level
+;; list would make two loads one registry: a second deployment would see, and could
+;; remove, the first one's agents.
+(define (agent-make-load)
+  "One load's registry and factory."
+  (vector '() #f))                    ; agents (newest first), factory
+
+(define (load-agents l) (vector-ref l 0))
+(define (load-factory l) (vector-ref l 1))
+(define (set-load-agents! l v) (vector-set! l 0 v))
+(define (set-load-factory! l v) (vector-set! l 1 v))
+
+(define current-load-param (make-parameter #f))
+(define default-load (agent-make-load))
+
+(define (this-load)
+  (or (current-load-param) default-load))
+
+(define (agents) (load-agents (this-load)))
+(define (set-agents! v) (set-load-agents! (this-load) v))
+(define (factory) (load-factory (this-load)))
+(define (set-factory! v) (set-load-factory! (this-load) v))
 
 (define (agent-register-factory factory)
   "The loop registers how to build an agent. The registry does not know how to run one."
-  (set! *factory* factory)
+  (set-factory! factory)
   (if factory #t #f))
 
 (define (agent-register agent)
@@ -51,26 +75,26 @@
     (error "agent: not an agent entry"))
   (let ((target (agent-value agent 'id)))
     (when (not target) (error "agent: an agent has an id"))
-    (set! *agents*
-          (cons agent (remove (lambda (a) (equal? (agent-value a 'id) target)) *agents*)))
+    (set-agents!
+          (cons agent (remove (lambda (a) (equal? (agent-value a 'id) target)) (agents))))
     agent))
 
 (define (agent-lookup . fields)
   "Return the agent with this identity, or #f. A bare lookup returns the agent; only the
    handle returned by creation can reclaim it."
   (let ((target (field fields 'id)))
-    (let ((hit (find (lambda (a) (equal? (agent-value a 'id) target)) *agents*)))
+    (let ((hit (find (lambda (a) (equal? (agent-value a 'id) target)) (agents))))
       (or hit #f))))
 
 (define (agent-list)
   "Every registered agent's identity. An instance may hold several."
-  (map (lambda (a) (list (agent-value a 'id))) (reverse *agents*)))
+  (map (lambda (a) (list (agent-value a 'id))) (reverse (agents))))
 
 (define (agent-remove . fields)
   (let ((target (field fields 'id)))
-    (let ((before (length *agents*)))
-      (set! *agents* (remove (lambda (a) (equal? (agent-value a 'id) target)) *agents*))
-      (if (= before (length *agents*))
+    (let ((before (length (agents))))
+      (set-agents! (remove (lambda (a) (equal? (agent-value a 'id) target)) (agents)))
+      (if (= before (length (agents)))
           (error "agent: no agent with id " target)
           #t))))
 
@@ -108,14 +132,14 @@
      ;; nowhere to record what it does, so its absence ends the transaction.
      ((not sess)
       (list 'failed 'no-session))
-     ((not *factory*)
+     ((not (factory))
       ;; "creating an agent when none is registered is an error — no agent factory
       ;; registered — rather than an agent that does nothing."
       (list 'failed 'no-agent-factory))
      (else
       (catch #t
         (lambda ()
-          (let ((built (*factory* sess cfg)))
+          (let ((built ((factory) sess cfg)))
             ;; "Announcement comes after registration."
             (agent-register built)
             (list 'created (make-handle built))))
@@ -124,3 +148,29 @@
           (if identity (catch #t (lambda () (agent-remove (id identity)) (and #f #t))
                               (lambda (k . a) #f)))
           (list 'failed (if (symbol? key) key 'factory-error))))))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-agent))
+(define (component-version) "0.1.0")
+
+(define (service-ref service key)
+  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
+  (let ((p (assq key (cdr service))))
+    (if p (cdr p) (error "eutopia-agent: the service has no" key))))
+
+(define (agent-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'register agent-register)
+        (cons 'lookup agent-lookup)
+        (cons 'list agent-list)
+        (cons 'remove agent-remove)
+        (cons 'create agent-create)))
+
+(define (agent-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-agent (agent-service)))
+

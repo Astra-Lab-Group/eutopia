@@ -6,9 +6,13 @@
 ;;; add to the context; this reads from it.
 
 (define-module (eutopia system-prompt)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (system-prompt-section system-prompt-assemble system-prompt-sections
+  #:export (
+            component-provides component-version
+            system-prompt-effect-body system-prompt-service service-ref
+            system-prompt-section system-prompt-assemble system-prompt-sections
             ;; keyword forms
             name position text agent task))
 

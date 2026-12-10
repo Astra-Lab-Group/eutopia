@@ -17,6 +17,13 @@
 (define failed 0)
 (define reported '())
 
+(define (module-export-list name)
+  "The names the module called NAME exports."
+  (let ((iface (resolve-interface name))
+        (out '()))
+    (module-for-each (lambda (sym var) (set! out (cons sym out))) iface)
+    out))
+
 (define (exports? module name)
   (let ((m (resolve-module module #:ensure #f)))
     (and m (module-variable m name) #t)))
@@ -749,6 +756,52 @@
       #f))
 
 ;;; ===========================================================================
+
+
+;;; ---------------------------------------------------------------------------
+;;; A component states what it provides, its version, and a reader for its service.
+;;;
+;;; assembly.md §What a component is: a component module exports what it provides, the
+;;; version it is, its effect body and its service; an operation reachable by calling the
+;;; module is a second interface.
+;;; ---------------------------------------------------------------------------
+
+(define (component-contract-holds? module)
+  (let ((iface (module-export-list module)))
+    ;; `memq` returns the tail, not #t: the harness treats only #t as a pass.
+    (and (if (memq 'component-provides iface) #t #f)
+         (if (memq 'component-version iface) #t #f)
+         (if (memq 'service-ref iface) #t #f))))
+
+(check-that "eutopia-session exports the component contract"
+  (component-contract-holds? '(eutopia session)))
+
+(check-that "eutopia-session-persistence exports the component contract"
+  (component-contract-holds? '(eutopia session-persistence)))
+
+(check-that "eutopia-session-projection exports the component contract"
+  (component-contract-holds? '(eutopia session-projection)))
+
+(check-that "eutopia-session-query exports the component contract"
+  (component-contract-holds? '(eutopia session-query)))
+
+(check-that "eutopia-llm exports the component contract"
+  (component-contract-holds? '(eutopia llm)))
+
+(check-that "eutopia-loader exports the component contract"
+  (component-contract-holds? '(eutopia loader)))
+
+(check-that "eutopia-agent exports the component contract"
+  (component-contract-holds? '(eutopia agent)))
+
+(check-that "eutopia-agent-loop exports the component contract"
+  (component-contract-holds? '(eutopia agent-loop)))
+
+(check-that "eutopia-system-prompt exports the component contract"
+  (component-contract-holds? '(eutopia system-prompt)))
+
+(check-that "eutopia-plugin-manager exports the component contract"
+  (component-contract-holds? '(eutopia plugin-manager)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

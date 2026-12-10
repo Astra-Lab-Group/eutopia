@@ -7,50 +7,53 @@
   en: 1a794f9ae9050cd1
   zh: 56e088199c8f8c24
 /2/2:  # Session › Scope
-  en: 13c96eba35a02aa5
-  zh: 5930b9876ae8cf20
-/3/3:  # Session › The record is appended
+  en: 1c24b27aa5ec5011
+  zh: a52772e17d8997eb
+/3/3:  # Session › The service
+  en: 64db59d0428da855
+  zh: 3a07e76f844df888
+/4/4:  # Session › The record is appended
   en: c68f341570b31a19
   zh: 07c8b7414e2e09f1
-/4/4:  # Session › The record and the surface
+/5/5:  # Session › The record and the surface
   en: f45babb20471378f
   zh: 6f26ed76a1e2934e
-/5/5:  # Session › The interface
+/6/6:  # Session › The interface
   en: 5a37decc477ac988
   zh: 2b86d25704f69c47
-/5/6/6:  # Session › The interface › Two kinds of question
+/6/7/7:  # Session › The interface › Two kinds of question
   en: 1382f6076aab2596
   zh: 863cf19de42ccd13
-/5/7/7:  # Session › The interface › The index is a derived view
+/6/8/8:  # Session › The interface › The index is a derived view
   en: bf3cb539bebd87a1
   zh: 852302a26694768e
-/6/6:  # Session › Record entries
+/7/7:  # Session › Record entries
   en: 97dd260e47360cab
   zh: 0cb307fb02007b41
-/7/7:  # Session › Projection
+/8/8:  # Session › Projection
   en: 28a7964cceb03332
   zh: 47a979984319daf5
-/8/8:  # Session › Compaction
+/9/9:  # Session › Compaction
   en: 248aae5fe6c1ce76
   zh: 4568ccd23695c24c
-/9/9:  # Session › State
+/10/10:  # Session › State
   en: 5b06cb272101f446
   zh: 6f543236cc6d60dc
-/10/10:  # Session › Storage
+/11/11:  # Session › Storage
   en: 21dfab17deaae806
   zh: 7bcde1e3f2f86999
-/11/11:  # Session › Privacy
+/12/12:  # Session › Privacy
   en: 71c45b0e4bd1cbc4
   zh: d051fffb0d4d0148
-/12/12:  # Session › Recovery
+/13/13:  # Session › Recovery
   en: a7041fd69eddaa28
   zh: 4877edb01ce4732f
-/13/13:  # Session › Relation to observations
+/14/14:  # Session › Relation to observations
   en: 51460e5985a867d4
   zh: 518b7564d7db18d8
-/14/14:  # Session › The four components
+/15/15:  # Session › The four components
   en: ca7193094d925f9a
   zh: bce8d89fd6e2808f
-/15/15:  # Session › What compaction preserves
+/16/16:  # Session › What compaction preserves
   en: 038d7ac92e130a61
   zh: 99985cd7e9e86127
