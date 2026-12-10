@@ -27,13 +27,16 @@
 /8/8:  # Model › Providers
   en: 9b163d5a799e1441
   zh: 93ff18ef540e6679
-/8/9/9:  # Model › Providers › Finding which format an endpoint speaks
+/8/9/9:  # Model › Providers › What the built-in formats cost
+  en: 685c8d0daf0acc80
+  zh: 0ffd93d3da41f15b
+/8/10/10:  # Model › Providers › Finding which format an endpoint speaks
   en: 0fcb23fb380c2b38
   zh: 9a36b3bb3ecf508c
-/8/10/10:  # Model › Providers › The window of a model
+/8/11/11:  # Model › Providers › The window of a model
   en: c44e0d82f2de0373
   zh: d6e2c6d4973d315d
-/8/11/11:  # Model › Providers › An overflow is a kind
+/8/12/12:  # Model › Providers › An overflow is a kind
   en: ac159cd5563883e1
   zh: 583a0dc66a01c7d1
 /9/9:  # Model › Retry

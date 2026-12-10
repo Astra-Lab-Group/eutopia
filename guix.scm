@@ -17,6 +17,7 @@
   (arguments
    (list #:builder #~(mkdir-p (string-append #$output "/share"))))
   (inputs (list guile-3.0
+                guile-json-4
                 python
                 python-mkdocs
                 python-mkdocs-material
