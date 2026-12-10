@@ -14,6 +14,7 @@
             component-provides component-version
             llm-effect-body llm-service
             llm-call llm-configure! llm-window llm-register-format! llm-build-provider
+            llm-resolved-formats
             text-block tool-call-block tool-result-block
             llm-message
             block-text block-tool-call block?
@@ -134,6 +135,15 @@
   (current-formats (cons (cons name implementation) (current-formats)))
   (list 'registered name))
 
+;; model.md: "The format that serves it is held for the life of the load." A provider is built
+;; once and its format is decided once; what was decided is readable so a surface can say it.
+(define default-resolved '())
+(define current-resolved (make-parameter default-resolved))
+
+(define (llm-resolved-formats)
+  "What this load resolved: one entry per endpoint whose format was found rather than named."
+  (current-resolved))
+
 (define (config-field config key)
   "CONFIG's value for KEY, or #f. CONFIG is a list of `(key value)` pairs, the shape
    `llm-configure!` takes."
@@ -148,18 +158,24 @@
    provider that cannot be built must not exist as one that quietly speaks something else,
    and the error is raised where the provider is built — before any request is made — so a
    deployment learns of it before it can be billed for a call."
-  (let* ((format-name (config-field config 'format))
+  (let* ((named (config-field config 'format))
+         (endpoint (config-field config 'endpoint))
+         (model (config-field config 'model))
+         (format-name
+          (if (eq? named 'auto)
+              (resolve-auto config (current-formats) endpoint model)
+              named))
          (implementation (and format-name
                               (let ((p (assq format-name (current-formats))))
                                 (and p (cdr p))))))
     (unless implementation
       (throw 'llm-unknown-format format-name))
-    (let ((endpoint (config-field config 'endpoint))
-          (model (config-field config 'model))
-          ;; The effect body resolves a credential reference before the provider is built, so
-          ;; what travels here is a value. A provider that needs one asks for one; this layer
-          ;; does not read the environment to find it.
-          (credential (config-field config 'credential)))
+    (when (eq? named 'auto)
+      (current-resolved (acons endpoint format-name (current-resolved))))
+    ;; The effect body resolves a credential reference before the provider is built, so what
+    ;; travels here is a value. A provider that needs one asks for one; this layer does not
+    ;; read the environment to find it.
+    (let ((credential (config-field config 'credential)))
       (lambda (request)
         (implementation
          (append (list (cons 'endpoint endpoint)
@@ -239,6 +255,44 @@
 
 (define (failure-kind-of f) (failure-kind f))
 (define (failure-message-of f) (failure-message f))
+
+(define (resolve-auto config registered endpoint model)
+  "The format that serves MODEL at ENDPOINT, tried in the order the entry lists them.
+
+   model.md §Finding which format an endpoint speaks: an entry that names `formats` narrows what
+   is tried, and an entry that names none has every registered format tried. A probe that
+   nothing answers is a failure naming what each format said, and one that more than one answers
+   is a failure naming them. Neither is a tie to break — the deployment asked a question and
+   this layer answers it or reports why it cannot."
+  (let* ((narrowed (config-field config 'formats))
+         (candidates (if (and (list? narrowed) (pair? narrowed))
+                         (filter-map (lambda (n) (and (assq n registered) (cons n (cdr (assq n registered)))))
+                                     narrowed)
+                         registered))
+         (answers (fold-right
+                   (lambda (candidate acc)
+                     (let ((name (car candidate)) (impl (cdr candidate)))
+                       (catch #t
+                         (lambda ()
+                           (let ((reply (impl (list (cons 'endpoint endpoint)
+                                                    (cons 'model model)
+                                                    (cons 'probe #t)))))
+                             (if (failure? reply)
+                                 (append acc (list (list name 'no (failure-message-of reply))))
+                                 (append acc (list (list name 'yes reply))))))
+                         (lambda (key . args)
+                           (append acc (list (list name 'no (format #f "~a" key))))))))
+                   '()
+                   candidates)))
+    (let ((serving (filter (lambda (p) (eq? (cadr p) 'yes)) answers)))
+      (cond
+       ((null? serving)
+        (throw 'llm-no-format endpoint (map (lambda (p) (cons (car p) (caddr p))) answers)))
+       ((null? (cdr serving))
+        (car (car serving)))
+       (else
+        (throw 'llm-ambiguous-format (map car serving)))))))
+
 
 (define (llm-usage . fields)
   (list (cons 'prompt (field fields 'prompt))

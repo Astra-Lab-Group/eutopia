@@ -197,7 +197,13 @@ resolves it when the provider is activated: each built-in format is tried agains
 with the model the entry names, and the format that serves it is held for the life of the load.
 
 **Resolution is reported.** A run whose format was inferred says so, the way an enforcement
-level reports `partial`. A deployment that asked this layer to find out is told what it found.
+level reports `partial`. `(llm-resolved-formats)` answers what was resolved for this load — the
+format held for each endpoint — so a surface can say it rather than the layer asserting it
+somewhere nobody reads.
+
+**An entry may narrow which formats are tried.** A deployment that knows its endpoint speaks a
+subset names them in `formats`, and only those are probed; an entry that names none has every
+registered format tried. Narrowing is a saving, not a correctness claim.
 
 **A probe's result is held for the load, not per model.** Several entries on one endpoint cost
 one probe per format, so a provider with a thousand models does not cost a thousand probes.
