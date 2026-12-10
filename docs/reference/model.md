@@ -174,9 +174,36 @@ deployment names one when the vendor differs.**
 **Two vendors that speak the same format differ in endpoint, model and credential.** Those are
 values, and adding one is an edit to a document rather than a new module.
 
+**A format is registered, not hard-coded.** This layer holds a table of formats, and a module
+in another repository adds one:
+
+```scheme
+(llm-register-format! 'chat-completion implementation)   ;; request -> reply
+```
+
+**The built-in four arrive through the same call.** A third-party format is not a special case,
+and cannot be less than a built-in one.
+
 **A format whose shape is not built in is written by whoever needs it**, in its own repository,
 against this component's contract. That is a distribution, not a component, and it adds no row
 to the component tables.
+
+### Detecting the format
+
+**A provider may ask this layer to detect the format.** `(format auto)` makes the first request
+a probe: each built-in format is tried, and the first that answers becomes the provider's
+format for the life of the load. A gateway that serves several vendors behind one endpoint is
+the case this exists for, and there each model is its own provider entry.
+
+**Detection costs requests, and the cost is stated.** One minimal request is sent per format
+tried; a deployment that knows its format names it and pays nothing.
+
+**A probe no format answers is a failure that names what each format said.** The provider does
+not pick one and proceed.
+
+**The detected format is reported and held.** A deployment that asked which format answered is
+told; a later request does not probe again, and a format that changes under the endpoint is not
+silently adopted.
 
 ### The window of a model
 
