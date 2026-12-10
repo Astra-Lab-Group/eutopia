@@ -46,6 +46,9 @@
 (agent-loop-step agent)                 ;; => (continue) | (done 结论)
 (agent-loop-stop agent (reason 'cancelled))
 
+;; 同样三步，驱动到底
+(agent-loop-run agent (task task-id))   ;; => 结论 | (failed reason)
+
 ;; eutopia-system-prompt —— 有续的节，每次调用时组装
 (system-prompt-section (name 'environment) (position 10) (text "..."))
 (system-prompt-assemble (agent eunomia) (task task-id))   ;; => 字符串
@@ -118,6 +121,10 @@ sequenceDiagram
 
 **循环不决定何时停止。** 停止条件是模型不再请求工具，或者任务被取消。没有步数预算、没有
 目标检测器、也没有「已经做得够多」这个概念。
+
+**`agent-loop-run` 把循环驱动到它的结论。** 它启动任务并逐步推进，直到某一步报告 `done`，然后
+返回那一步所携带的东西——结论，或者失败。它不引入循环原本没有的终止条件：模型自己的回答仍然
+是终点，而一个步数预算不会因为调用方要的是一次调用而不是多次就出现。
 
 **循环解释工具调用；模型层不解释。** 模型返回内容块，其中一种就是工具调用。把它们筛出来、
 执行、再把结果返回，是循环的工作。换一个提供者不需要改任何工具。
