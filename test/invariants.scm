@@ -10,6 +10,7 @@
 ;;; implementation must do, so "not implemented yet" is a visible failure.
 
 (use-modules (srfi srfi-1)
+             (eutopia service)
              (ice-9 format)
              (ice-9 receive))
 
@@ -18,15 +19,33 @@
 (define reported '())
 
 (define (module-export-list name)
-  "The names the module called NAME exports."
+  "The names the module called NAME exports, and that it defines.
+
+   `module-for-each' walks the interface, which lists a name the module declares in its
+   export list whether or not anything is bound to it: a module exporting a name it never
+   defines still satisfies a membership test against this list. Binding is what the check
+   is about, so an unbound name is not an export here."
   (let ((iface (resolve-interface name))
         (out '()))
-    (module-for-each (lambda (sym var) (set! out (cons sym out))) iface)
+    (module-for-each (lambda (sym var)
+                       (when (variable-bound? var)
+                         (set! out (cons sym out))))
+                     iface)
     out))
 
 (define (exports? module name)
-  (let ((m (resolve-module module #:ensure #f)))
-    (and m (module-variable m name) #t)))
+  "Whether a consumer importing MODULE can reach NAME.
+
+   Looking the name up in the module's own bindings finds private definitions too, so an
+   operation moved behind a component's key would still answer yes. The interface is what
+   an export list decides, and a name declared there but never defined is not reachable —
+   its variable is present and unbound."
+  (catch #t
+    (lambda ()
+      (let* ((iface (resolve-interface module))
+             (v (module-variable iface name)))
+        (and v (variable-bound? v) #t)))
+    (lambda (key . args) #f)))
 
 
 (define (need component module names)
@@ -435,7 +454,11 @@
            '(agent-instructions-load agent-instructions-contribute))
       (and (not (exports? '(eutopia agent-instructions) 'assemble-prompt))
            (not (exports? '(eutopia agent-instructions) 'build-prompt))
-           (if (exports? '(eutopia system-prompt) 'system-prompt-assemble) #t #f))
+           ;; The assembler is the component's, reached through its key: the module must
+           ;; not hand a contributor a way to build a prompt by importing it.
+           (and (not (exports? '(eutopia system-prompt) 'system-prompt-assemble))
+                (let ((iface (resolve-interface '(eutopia system-prompt))))
+                  (if (module-variable iface 'system-prompt-service) #t #f))))
       #f))
 
 ;;; ===========================================================================
@@ -620,9 +643,12 @@
 ;; component's `config`... A deployment that omits `policy` gets `threshold` 0.8,
 ;; `retain` 0.16 and `target` 20000."
 (check-that "the loop reads the three numbers from the policy"
-  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(policy-value))
-      (let* ((mod (resolve-module '(eutopia agent-loop)))
-             (policy-value (module-ref mod 'policy-value))
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(component-provides agent-loop-effect-body))
+      (let* ((iface (resolve-interface '(eutopia agent-loop)))
+             (policy-value
+              (service-ref ((variable-ref (module-variable iface 'agent-loop-service)))
+                           'policy-value))
              (defaults '((threshold . 0.8) (retain . 0.16) (target . 20000))))
         (and (equal? (map (lambda (k) (cons k (policy-value '() k)))
                           '(threshold retain target))
