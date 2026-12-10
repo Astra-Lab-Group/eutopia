@@ -81,3 +81,6 @@ jobs:
 
       - name: Pairing, contract, links and privacy
         run: guix shell -D -f guix.scm -- make docs
+
+      - name: The contracts as assertions, and the harness assembled
+        run: guix shell -D -f guix.scm -- make impl acceptance

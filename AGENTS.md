@@ -5,9 +5,13 @@ stay true, not how to do a task.
 
 ## What this repository is
 
-A design repository first. The harness does not exist yet; the documents are
-the deliverable until [PLAN.md](PLAN.md) says otherwise. A change that adds
-source before its design document is reviewed is rejected.
+The harness core: the components that turn an instance document into a running harness, and the
+program that starts it. The documents are the contract and the source implements it; where the
+two disagree the document is right and the source is the bug.
+
+A change that adds source before its contract document states the rule is rejected. A change
+that edits a contract to match what the source already does is the same error in the other
+direction.
 
 ## Hard rules
 
