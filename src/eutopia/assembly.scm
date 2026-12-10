@@ -35,7 +35,23 @@
   (let ((p (assq key (cdr row))))
     (and p (cadr p))))
 
-(define (definition-for row)
+(define (dependency-keys rows row)
+  "The keys ROW's injected ids resolve to.
+
+   `inject` names ids, because an instance is keyed by id; the kernel waits on keys, because a
+   service is reached by the name its provider publishes. The mapping is the providing row's
+   `name`, and an id with no row is a construction failure rather than a component that waits
+   forever."
+  (map (lambda (id)
+         (let ((provider (find (lambda (r) (eq? (row-field r 'id) id)) rows)))
+           (unless provider
+             (throw 'assembly-no-provider
+                    (format #f "~a injects ~a, and no row carries that id"
+                            (row-field row 'id) id)))
+           (row-field provider 'name)))
+       (composition-inject-of row)))
+
+(define (definition-for rows row)
   "The component definition ROW names: its name, its dependencies, its effect body."
   (let* ((module-name (row-field row 'module))
          (iface (catch #t
@@ -50,8 +66,7 @@
              (format #f "~a exports no ~a" module-name body-name)))
     ;; The body's arity is the kernel's contract: it is called as (body ctx config).
     (component (row-field row 'name)
-               (let ((p (assq 'inject (cdr row))))
-                 (if p (cdr p) '()))
+               (dependency-keys rows row)
                (variable-ref v))))
 
 (define (component-body-name row)
@@ -130,7 +145,7 @@
          (root (root-context))
          (unloads
           (fold (lambda (row acc)
-                  (let* ((def (definition-for row))
+                  (let* ((def (definition-for rows row))
                          (unload (ctx-use root def (row-config row))))
                     (append acc (list (cons (composition-id-of row) unload)))))
                 '()

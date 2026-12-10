@@ -122,5 +122,27 @@
               #f)
             (lambda (key . args) #t))))
 
+
+;;; ---------------------------------------------------------------------------
+;;; A row that injects is a row that reads.
+;;;
+;;; assembly.md §Configuration reaches the component: a component that declares `inject`
+;;; reads those services from the context. The kernel waits on keys, and `inject` names ids,
+;;; so a row whose ids are passed through unresolved waits forever and its effect body never
+;;; runs — the component is loaded and provides nothing.
+;;; ---------------------------------------------------------------------------
+
+(check-that "a row that injects another activates, and both services are reachable"
+  (let* ((rows (composition-compose (list (list 'profile 'base))))
+         (instance (assembly-start rows))
+         (root (assembly-instance-root instance)))
+    ;; `session-projection` injects `session` in the base bundle: if the injected id reached
+    ;; the kernel instead of the provider's key, this row would be waiting and the key would
+    ;; read #f.
+    (let ((session (ctx-ref root 'eutopia-session))
+          (projection (ctx-ref root 'eutopia-session-projection)))
+      (assembly-stop instance)
+      (if (and session projection) #t #f))))
+
 (format #t "~%~a passed, ~a failed~%" passed failed)
 (exit (if (zero? failed) 0 1))

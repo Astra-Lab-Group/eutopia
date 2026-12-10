@@ -279,6 +279,29 @@ which fields belong to a component is decided by the document that defines them.
 deployment for that component; `policy` is what the deployment decides about how the instance
 behaves. The same components with a different `policy` are a different instance.
 
+## Configuration reaches the component
+
+**The effect body applies its row's `config`.** A row's `config` is that component's own
+setting, and the body is where it lands. A component whose body ignores it has a field the
+document can state and nothing reads — the same defect as a version written and never checked.
+
+**A component that declares `inject` reads those services from the context.** The kernel makes
+a provider's service readable to its consumers; the consumer's body is what reads it.
+
+```scheme
+;; inside an effect body, for a row that injects `tools`
+(service-ref (ctx-ref ctx 'eutopia-tools) 'run)
+```
+
+**A dependency is read from the context, not passed in.** A component that takes a dependency
+as a parameter, or imports the module, has bypassed `inject`: the instance document no longer
+decides whether that dependency is present.
+
+**The two are separate, and a component does not treat one as the other.** `config` is what
+the deployment states about this component; an injected service is what another component
+provides. A component that reads a dependency out of its own `config` has made the document
+state something the composition already decides.
+
 ## Changing the set
 
 **Replacing a component means writing an entry with the same `id`.** The document is the
