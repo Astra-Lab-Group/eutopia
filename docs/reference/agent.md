@@ -49,6 +49,9 @@ component that owns it:
 (agent-loop-step agent)                 ;; => (continue) | (done conclusion)
 (agent-loop-stop agent (reason 'cancelled))
 
+;; the same three, driven to the end
+(agent-loop-run agent (task task-id))   ;; => conclusion | (failed reason)
+
 ;; eutopia-system-prompt — ordered sections, assembled per call
 (system-prompt-section (name 'environment) (position 10) (text "..."))
 (system-prompt-assemble (agent eunomia) (task task-id))   ;; => string
@@ -128,6 +131,11 @@ prompt  →  model  →  tool calls?  →  execute  →  prompt
 **The loop does not decide when to stop.** It stops when the model requests no further tool,
 or when the task is cancelled. There is no step budget, no goal detector, and no notion of
 having done enough.
+
+**`agent-loop-run` drives the loop to its conclusion.** It starts the task and steps until a
+step reports `done`, then returns what that step carried — the conclusion, or the failure. It
+introduces no end condition the loop did not have: the model's own answer still ends it, and
+a step budget does not appear because a caller asked for one call instead of many.
 
 **The loop interprets tool calls; the model layer does not.** The model returns content
 blocks, one kind of which is a tool call. Filtering them out, executing them and returning
