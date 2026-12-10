@@ -188,22 +188,24 @@ and cannot be less than a built-in one.
 against this component's contract. That is a distribution, not a component, and it adds no row
 to the component tables.
 
-### Detecting the format
+### Finding which format an endpoint speaks
 
-**A provider may ask this layer to detect the format.** `(format auto)` makes the first request
-a probe: each built-in format is tried, and the first that answers becomes the provider's
-format for the life of the load. A gateway that serves several vendors behind one endpoint is
-the case this exists for, and there each model is its own provider entry.
+**`(format auto)` is a statement, not a default.** The document says it, and this layer
+resolves it when the provider is activated: each built-in format is tried against the endpoint
+with the model the entry names, and the format that serves it is held for the life of the load.
 
-**Detection costs requests, and the cost is stated.** One minimal request is sent per format
-tried; a deployment that knows its format names it and pays nothing.
+**Resolution is reported.** A run whose format was inferred says so, the way an enforcement
+level reports `partial`. A deployment that asked this layer to find out is told what it found.
 
-**A probe no format answers is a failure that names what each format said.** The provider does
-not pick one and proceed.
+**A probe's result is held for the load, not per model.** Several entries on one endpoint cost
+one probe per format, so a provider with a thousand models does not cost a thousand probes.
 
-**The detected format is reported and held.** A deployment that asked which format answered is
-told; a later request does not probe again, and a format that changes under the endpoint is not
-silently adopted.
+**Ambiguity is a failure, not a tie-break.** If more than one format serves the named model,
+this layer reports which ones did and does not pick one. If none does, it reports what each
+format said.
+
+**Nothing is stored.** The next load probes again, and a format that changes under the endpoint
+is not silently adopted.
 
 ### The window of a model
 
