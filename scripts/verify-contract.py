@@ -2,7 +2,7 @@
 """Check the documents against the rules the project states about them.
 
 These are contract tests, not style checks. Each assertion is a clause from
-`docs/architecture.md`, `AGENTS.md`, or a document's own scope section, turned into
+`docs/explanation/architecture.md`, `AGENTS.md`, or a document's own scope section, turned into
 something that either holds or does not. A failure means a document has drifted from a
 rule the project committed to, which is the failure this suite exists to catch.
 
@@ -38,7 +38,7 @@ def read(path: Path) -> str:
 
 
 def en_docs() -> list[Path]:
-    return sorted(p for p in (ROOT / "docs").glob("*.md") if not p.name.endswith(".zh.md"))
+    return sorted(p for p in (ROOT / "docs").rglob("*.md") if not p.name.endswith(".zh.md"))
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +50,7 @@ def en_docs() -> list[Path]:
 # ---------------------------------------------------------------------------
 
 def component_tables() -> tuple[set[str], dict[str, list[str]]]:
-    text = read(ROOT / "docs/architecture.md")
+    text = read(ROOT / "docs/explanation/architecture.md")
     seg = text[text.index("## Components"):text.index("## Component and repository")]
     components = set(re.findall(r"^\| `(eutopia-[a-z0-9-]+)` \|", seg, re.M))
 
@@ -138,7 +138,7 @@ def test_documents_name_only_known_components() -> None:
 # ---------------------------------------------------------------------------
 
 def test_counts_match_tables() -> None:
-    arch = read(ROOT / "docs/architecture.md")
+    arch = read(ROOT / "docs/explanation/architecture.md")
     m = re.search(r"\|\s*Components\s*\|\s*(\d+)\s*\|", arch)
     declared_components = int(m.group(1)) if m else -1
     m = re.search(r"\|\s*Repositories\s*\|\s*(\d+)\s*\|", arch)
@@ -216,7 +216,7 @@ def test_no_in_language_security_boundary() -> None:
 # ---------------------------------------------------------------------------
 
 def test_one_distribution_path() -> None:
-    text = read(ROOT / "docs/distribution.md")
+    text = read(ROOT / "docs/explanation/distribution.md")
     check("distribution names the channel as the acquisition path",
           "channel" in text.lower())
     # A second mechanism would be named as an alternative: "or you can install via ...".

@@ -1,0 +1,29 @@
+# Bilingual-pair consistency record for design-rationale.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Design rationale
+  en: e0b6371f412152ed
+  zh: e87c849462e5995a
+/2/2:  # Design rationale › Scope
+  en: 1647b49fb7599507
+  zh: 34d64f51bd0acc3f
+/3/3:  # Design rationale › The position
+  en: 322ce704f1782096
+  zh: 7d0191c61f16b4cb
+/4/4:  # Design rationale › Claim 1 — the judge is unreachable, not merely protected
+  en: 40f5131e8c7f3b2b
+  zh: 777ae8bd3220dc7e
+/5/5:  # Design rationale › Claim 2 — role is data about an instance, not a build of it
+  en: 5a27fd0d68d37bd2
+  zh: aa5848b8585852c9
+/6/6:  # Design rationale › Claim 3 — configuration is a program
+  en: 56a05104e6680375
+  zh: 4a7add0c42d9cdc2
+/7/7:  # Design rationale › Platform support is carried by backends
+  en: ca6521164483ff93
+  zh: 5d047eeccf3b9ad5
+/8/8:  # Design rationale › Two independent conditions for a host
+  en: 97a8daedfb48cf8d
+  zh: 6fabf4acc5b45f48

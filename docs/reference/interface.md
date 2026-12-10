@@ -1,0 +1,124 @@
+# Interface
+
+English | [中文](interface.zh.md)
+
+The web and desktop clients: what they are, how they talk to the harness, and where
+their boundary lies.
+
+## Scope
+
+This document fixes the interface's position and contract: where it sits, what it uses
+to communicate, and which capabilities belong to it. It does not describe how an
+interface is implemented, and it does not cover visual design.
+
+The interface's visual design is in the interface project's own documentation.
+What the desktop shell is built with is not fixed here; this document fixes only what it must not do.
+
+## The interface
+
+```scheme
+;; eutopia-ui-server — the protocol messages the interface consumes
+(ui-sessions)                              ;; => ((id title state) ...)
+(ui-attach (session id) (on-event (lambda (event) ...)))   ;; => subscription
+(ui-prompt (session id) (text "…"))
+(ui-answer (question id) (selection ...))
+
+;; an event is one of: message, tool-call, result, question, done
+;; the interface renders what arrives; it infers nothing about what has not arrived
+```
+
+**The interface speaks protocol, in both directions.** It reads the same messages a command-line
+client reads and sends the same ones; that is what keeps it a client rather than a second
+harness.
+
+**Nothing is inferred outside the stream.** An indicator that says "thinking" when no event says
+so is the interface inventing a state, and a user reading it is reading something false.
+
+**A capability gap is a protocol gap.** If the interface needs something the protocol does not
+carry, the answer is to add a method — not to read the harness's state directly.
+
+## An interface is a client
+
+**An interface is not inside the harness process.** It is a separate process that
+connects through the [protocol](protocol.md), on equal footing with a command-line
+client or a third-party ACP client.
+
+An interface cannot bypass the protocol.
+
+## Two form factors
+
+| Form | Host | Communication |
+|:--|:--|:--|
+| Web | A browser | Server-side rendering plus a real-time channel |
+| Desktop | A native shell carrying a WebView | The same server |
+
+**Both share the interface code.** The desktop build differs only in its shell: a host
+providing a window and local file access, not a second interface implementation.
+
+## The server
+
+The interface server is a separate process that:
+
+| Does | Does not |
+|:--|:--|
+| Turns protocol messages into interface state | Read the harness's internal state |
+| Holds one or more sessions with the harness | Decide anything on the harness's behalf |
+| Pushes streaming updates to the browser | Cache data — it becomes a second source of truth |
+
+**The server decides nothing for the user.** An approval, a cancellation, a session
+switch — each originates from the user, passes through the server, and reaches the
+harness.
+
+## One task in the interface
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant W as Interface server
+    participant H as Harness
+
+    U->>W: Enter a task
+    W->>H: session/prompt
+    loop Until the task ends
+        H-->>W: session/update
+        W-->>U: Render the delta
+        opt A decision is needed
+            H-->>W: session/request
+            W-->>U: Present the options
+            U->>W: Choose
+            W->>H: Answer
+        end
+    end
+    H-->>W: End update
+    W-->>U: Done
+```
+
+**The interface infers no state beyond the stream.** It displays what the harness pushes;
+a "thinking" indicator the interface invents is not part of the protocol.
+
+## Capability gaps
+
+An interface that needs a capability the protocol lacks has two routes:
+
+| Route | Method |
+|:--|:--|
+| Correct | Add a method to the protocol |
+| Forbidden | Let the interface read the harness's internal state |
+
+**The second is the brake condition for 0.6.0.** A feature that can only be built through
+a back door means the protocol is missing a capability. Add the protocol, not the back
+door.
+
+## The desktop shell
+
+A shell does three things:
+
+| Does | Statement |
+|:--|:--|
+| Provides a window | Carries the WebView |
+| Points at an address | The local server's URL |
+| Forwards window events | Close, minimise, file drop |
+
+**A shell holds no business logic.** It does not parse the protocol, hold a session, or
+know what a tool call is. Replacing the shell — a different WebView, a different language,
+a plain launcher — does not affect the interface code.

@@ -4,10 +4,21 @@
 
 SHELL := /bin/bash
 
-.PHONY: check pairing contract links privacy flow
+.PHONY: check docs impl pairing contract links privacy flow invariants acceptance
 
-# Everything a change must satisfy before it can land.
-check: pairing contract links privacy flow
+# Everything a change must satisfy before it can land. `impl` runs the assertions written
+# from the component contracts, which fail while a component is unimplemented: that is the
+# suite doing its job, not a broken build. `acceptance` then runs the components assembled:
+# the per-repository checks can each be green while the parts do not fit together, and that
+# is the failure this target exists to catch.
+check: docs impl acceptance
+
+# The documents: pairing, the project rules they state, links, and privacy. Green whenever
+# the documents are consistent, independent of whether any component is implemented.
+docs: pairing contract links privacy
+
+# The component contracts, as executable assertions.
+impl: invariants
 
 # Every bilingual pair was edited together.
 pairing:
@@ -38,3 +49,37 @@ flow:
 privacy:
 	@! grep -rInE '(astra-lab\.org|nb\.internal|10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.|\.kdbx|KeePass)' \
 	  docs/ README.md PLAN.md AGENTS.md
+
+# Every assertion names the document clause it came from, so a failure points at a
+# disagreement rather than at a test.
+invariants:
+	@if [ ! -d src/eutopia ]; then \
+	  echo "no implementation at src/eutopia"; \
+	  echo "the contract suite cannot run"; \
+	  exit 1; \
+	fi
+	guile -L src -L ../eutopia-cordis/src test/invariants.scm
+
+# The components assembled and driven: a task, a model, a tool call, a result, a conclusion,
+# and the record that holds them. The model is scripted, so this runs with no key, no network
+# and no cost. What it proves is that the parts fit — each repository's own suite cannot.
+acceptance:
+	@if [ ! -d src/eutopia ]; then \
+	  echo "no implementation at src/eutopia"; \
+	  echo "the assembled run cannot happen"; \
+	  exit 1; \
+	fi
+# Guile caches compiled modules beside their source and will happily run a stale
+# `.go` whose source no longer matches it: a failed assertion edited in by hand
+# still reported `passed: 8 failed: 0`. Clearing the cache before the run is the
+# difference between testing the source and testing last week's build.
+	rm -f test/acceptance.scm.go
+	guile -L src -L ../eutopia-cordis/src test/acceptance.scm
+	@echo ""
+	@echo "# The assembly path: a document alone produces a running instance."
+	rm -f test/assembly-acceptance.scm.go
+	guile -L src -L ../eutopia-cordis/src test/assembly-acceptance.scm
+	@echo ""
+	@echo "# The boot path: a document's components answer a task through the shell."
+	rm -f test/boot-acceptance.scm.go
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src test/boot-acceptance.scm

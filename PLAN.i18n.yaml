@@ -16,38 +16,59 @@
   en: cc9c1dcc9dcb1870
   zh: eb2508f3924df78a
 /5/5:  # Plan › Layers and repository count
-  en: 46a96cf660dea872
+  en: fb02c9bbc5f687db
   zh: 3cb9253e304fddb2
 /6/6:  # Plan › Acceptance
   en: 501f248a44a0ee77
   zh: 6b4aaf300e666fe8
 /7/7:  # Plan › Repository build order
   en: 727fa674bd0da629
-  zh: 79ba78231432ea92
-/8/8:  # Plan › 0.1.0 — smallest running system
-  en: 17d347fc1acd64c7
-  zh: 4c7e1b13bb8010ed
-/9/9:  # Plan › 0.2.0 — the basis of self-improvement
+  zh: 344beef84b035ee8
+/8/8:  # Plan › Work in progress
+  en: 4c42cee6127a6e4d
+  zh: 5debe888e6490f35
+/8/9/9:  # Plan › Work in progress › `eutopia` — the core repository
+  en: 5f9e4b6d37bb4169
+  zh: 2f3523d65746372d
+/8/10/10:  # Plan › Work in progress › Documentation language, across every repository
+  en: dc636eb90f10eb8c
+  zh: fe17510b733188c2
+/8/11/11:  # Plan › Work in progress › A combined Scheme check tool
+  en: adacefcad3c0bf90
+  zh: 51ccf1349b6b15b1
+/8/12/12:  # Plan › Work in progress › `astra-guix` — the vector backend
+  en: 72071376133a0957
+  zh: a4ba609404a6afff
+/8/13/13:  # Plan › Work in progress › `eutopia` — the vector binding, after `astra-guix`
+  en: d0b6a584461dccb1
+  zh: 84a1891983c27237
+/8/14/14:  # Plan › Work in progress › Repository order, resumed
+  en: 4ad2e9fabf50e250
+  zh: 6c6e69ed28fb36a2
+/9/9:  # Plan › 0.1.0 — smallest running system
+  en: 98024b808f48a017
+  zh: d8d64e366b2c1baf
+/10/10:  # Plan › 0.2.0 — the basis of self-improvement
   en: daf837bad713d6e8
   zh: dbf9be9a66e10f9a
-/10/10:  # Plan › 0.3.0 — complete tools and the protocol door
+/11/11:  # Plan › 0.3.0 — complete tools and the protocol door
   en: dc7c1ba9d9f77670
   zh: 5167a1bf6aae9b4a
-/11/11:  # Plan › 0.4.0 — delegation and long tasks
+/12/12:  # Plan › 0.4.0 — delegation and long tasks
   en: ad4b6a025b3f1689
   zh: cc2724a079b84ee9
-/12/12:  # Plan › 0.5.0 — aligned with the reference implementation
-  en: 2230e44b494ca718
-  zh: 8b0ffa6221ab4d50
-/13/13:  # Plan › 0.6.0 — web interface
+/13/13:  # Plan › 0.5.0 — aligned with the reference implementation
+  en: f317de81e5ae2085
+  zh: 2e5a3a09aa21ce47
+/14/14:  # Plan › 0.6.0 — web interface
   en: 54e492ec0809d32b
   zh: 50d2a6d40020bcf0
-/14/14:  # Plan › 0.7.0 — desktop interface
+/15/15:  # Plan › 0.7.0 — desktop interface
   en: c9cc92338b339e43
   zh: 08f472305d247700
-/15/15:  # Plan › Not migrated
+/16/16:  # Plan › Not migrated
   en: f9fb3632ca28ee0c
   zh: 4ed76a26a3d0c86f
-/16/16:  # Plan › Open questions
-  en: e795538c3bf5c0ca
-  zh: 1532eb635a6592f3
+/17/17:  # Plan › Open questions
+  en: f7be2a3cb8a67d10
+  zh: 2666b4f60383da10

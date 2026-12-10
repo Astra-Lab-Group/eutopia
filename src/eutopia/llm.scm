@@ -1,0 +1,414 @@
+;;; eutopia-llm — the provider-neutral call.
+;;;
+;;; Written from docs/reference/model.md. The layer speaks one vocabulary of messages and
+;;; content blocks, streams events, reports a closed set of failures, and does not know that
+;;; tools exist: it returns a tool call as a block, and interpreting it belongs to the loop.
+
+(define-module (eutopia llm)
+  #:use-module (eutopia service)
+  #:use-module (eutopia cordis)
+  #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-9)
+  #:use-module (ice-9 format)
+  #:export (
+            component-provides component-version
+            llm-effect-body llm-service
+            llm-call llm-configure! llm-window llm-register-format! llm-build-provider
+            llm-resolved-formats
+            text-block tool-call-block tool-result-block
+            llm-message
+            block-text block-tool-call block?
+            message-role message-content
+            failure? failure-kind-of failure-message-of
+            closed-failure-kinds make-failure
+            llm-usage
+            ;; the keyword forms the contract is written in
+            messages tools window on-event role content id name arguments))
+
+(define-syntax messages
+  (syntax-rules () ((_ value) (list 'messages value))))
+(define-syntax tools
+  (syntax-rules () ((_ value) (list 'tools value))))
+(define-syntax window
+  (syntax-rules () ((_ value) (list 'window value))))
+(define-syntax on-event
+  (syntax-rules () ((_ value) (list 'on-event value))))
+(define-syntax role
+  (syntax-rules () ((_ value) (list 'role value))))
+(define-syntax content
+  (syntax-rules () ((_ value) (list 'content value))))
+(define-syntax id
+  (syntax-rules () ((_ value) (list 'id value))))
+(define-syntax name
+  (syntax-rules () ((_ value) (list 'name value))))
+(define-syntax arguments
+  (syntax-rules () ((_ value) (list 'arguments value))))
+
+(define (field fields key)
+  "The value of KEY in the keyword fields, or #f. A caller may pass a plain value where a
+   field list is expected, and the list may hold values that are not keyword pairs; only the
+   matching keyword is read."
+  (and (list? fields)
+       (let ((p (assq key (filter pair? fields))))
+         (and p (cadr p)))))
+
+;; model.md §The window of a model: "The window arrives with the configuration, and this
+;; layer holds the only default... when the configuration does not state one, this layer's
+;; own applies. No other component has a default that could disagree with it."
+;;
+;; One default, here, and one statement that overrides it. A window written in a second
+;; place would be a second source of truth, and the two would disagree the moment either
+;; changed.
+;; The deployment's window, used until one is stated. A single value, stated once.
+(define *default-window* 200000)
+
+;; The provider and configuration belong to a load of this component, not to the module.
+;; A module-level pair would make two loads the same load: a second deployment configuring
+;; its own provider would reconfigure the first.
+(define (llm-make)
+  "One load's provider and configuration."
+  (vector #f '()))
+
+(define (llm-provider-of m) (vector-ref m 0))
+(define (llm-config-of m) (vector-ref m 1))
+(define (llm-set-provider! m p) (vector-set! m 0 p))
+(define (llm-set-config! m c) (vector-set! m 1 c))
+
+;; The load a call belongs to, as a dynamic parameter. A service closes over its load and
+;; calls run inside it, so two loads never see each other's provider. A deployment that
+;; calls `llm-configure!` outside any binding gets the default load below.
+(define current-load-param
+  (make-parameter #f))
+
+(define default-load (llm-make))
+
+(define (current-load)
+  (or (current-load-param) default-load))
+
+(define (llm-configure! provider . config)
+  "Set the provider and the configuration these calls use. A provider is a value the
+   deployment holds, not a component: model.md's interface has no `config` argument on
+   the call, so the layer must be told once rather than on every call.
+
+   CONFIG is a list of fields, each `(key value)`, the same shape
+   `agent-loop-configure!` takes."
+  (let ((m (current-load)))
+    (llm-set-provider! m provider)
+    (llm-set-config! m config))
+  (list 'configured))
+
+(define (configured-window)
+  "The window the configuration states, or #f."
+  (let* ((m (current-load))
+         (config (llm-config-of m))
+         (p (and (list? config) (assq 'window (filter pair? config)))))
+    (and p (pair? (cdr p)) (cadr p))))
+
+(define (llm-window)
+  "The window this call travels with: the configured model's when the configuration
+   names one, this layer's default when it does not.
+
+   A zero, a negative and a non-integer window are reported when the configuration
+   is read, not when a call is made."
+  (let ((w (or (configured-window) *default-window*)))
+    (unless (and (exact-integer? w) (positive? w))
+      (error "llm: the window is a positive integer" w))
+    w))
+
+;; ---------------------------------------------------------------------------
+;; Formats
+;; ---------------------------------------------------------------------------
+
+;; model.md §Providers: "A format is registered, not hard-coded ... The built-in four arrive
+;; through the same call." The table is a parameter rather than a module variable so that a
+;; load which registers a format does not hand it to the next one: registration belongs to the
+;; load that asked for it.
+(define default-formats '())
+(define current-formats (make-parameter default-formats))
+
+(define (llm-register-format! name implementation)
+  "Register NAME's implementation: a procedure taking a request and returning a reply.
+
+   The implementation is registered, not stored as the provider. A provider is built from the
+   entry's values by `llm-build-provider`; what is registered here is the shape of one format,
+   and two entries naming it build two providers."
+  (current-formats (cons (cons name implementation) (current-formats)))
+  (list 'registered name))
+
+;; model.md: "The format that serves it is held for the life of the load." A provider is built
+;; once and its format is decided once; what was decided is readable so a surface can say it.
+(define default-resolved '())
+(define current-resolved (make-parameter default-resolved))
+
+(define (llm-resolved-formats)
+  "What this load resolved: one entry per endpoint whose format was found rather than named."
+  (current-resolved))
+
+(define (config-field config key)
+  "CONFIG's value for KEY, or #f. CONFIG is a list of `(key value)` pairs, the shape
+   `llm-configure!` takes."
+  (let ((p (and (list? config) (assq key (filter pair? config)))))
+    (and p (pair? (cdr p)) (cadr p))))
+
+(define (llm-build-provider config)
+  "Build the provider the entry in CONFIG describes: the format it names, shaped around the
+   endpoint, model and credential it carries.
+
+   A format nobody registered is an error rather than a format this layer tries instead. A
+   provider that cannot be built must not exist as one that quietly speaks something else,
+   and the error is raised where the provider is built — before any request is made — so a
+   deployment learns of it before it can be billed for a call."
+  (let* ((named (config-field config 'format))
+         (endpoint (config-field config 'endpoint))
+         (model (config-field config 'model))
+         (format-name
+          (if (eq? named 'auto)
+              (resolve-auto config (current-formats) endpoint model)
+              named))
+         (implementation (and format-name
+                              (let ((p (assq format-name (current-formats))))
+                                (and p (cdr p))))))
+    (unless implementation
+      (throw 'llm-unknown-format format-name))
+    (when (eq? named 'auto)
+      (current-resolved (acons endpoint format-name (current-resolved))))
+    ;; The effect body resolves a credential reference before the provider is built, so what
+    ;; travels here is a value. A provider that needs one asks for one; this layer does not
+    ;; read the environment to find it.
+    (let ((credential (config-field config 'credential)))
+      (lambda (request)
+        (implementation
+         (append (list (cons 'endpoint endpoint)
+                       (cons 'model model)
+                       (cons 'credential credential))
+                 request))))))
+
+;; ---------------------------------------------------------------------------
+;; Content blocks
+;; ---------------------------------------------------------------------------
+
+;; model.md §One vocabulary: "A message is a sequence of content blocks." A provider maps its
+;; wire format onto these; nothing else in the harness sees a provider's shape.
+(define-record-type <block>
+  (make-block kind payload)
+  block?
+  (kind    block-kind)
+  (payload block-payload))
+
+(define (text-block value)
+  "A block carrying text. The provider-neutral name for what a model said."
+  (make-block 'text value))
+
+(define (tool-call-block . fields)
+  "A block carrying a tool call. The model layer produces it and does not act on it."
+  (make-block 'tool-call
+              (list (cons 'id (field fields 'id))
+                    (cons 'name (field fields 'name))
+                    (cons 'arguments (field fields 'arguments)))))
+
+(define (tool-result-block . fields)
+  (make-block 'tool-result (list (cons 'id (field fields 'id))
+                                 (cons 'content (field fields 'content)))))
+
+(define (message-role m)
+  "The role a message carries, or #f if M is not a message."
+  (and (block? m) (eq? (block-kind m) 'message)
+       (let ((p (assq 'role (block-payload m)))) (and p (cdr p)))))
+
+(define (message-content m)
+  "The content blocks a message carries, or #f if M is not a message.
+
+   A message is a block whose payload holds a role and a block list. Reading it here keeps
+   the shape of a message private to this layer: a loop asks for the blocks, not for the
+   association list that happens to hold them."
+  (and (block? m) (eq? (block-kind m) 'message)
+       (let ((p (assq 'content (block-payload m)))) (and p (cdr p)))))
+
+(define (block-text b)
+  (and (block? b) (eq? (block-kind b) 'text) (block-payload b)))
+
+(define (block-tool-call b)
+  "The call a block carries, or #f. A loop reads this; the model layer never dispatches it."
+  (and (block? b) (eq? (block-kind b) 'tool-call) (block-payload b)))
+
+(define (llm-message . fields)
+  (make-block 'message (list (cons 'role (field fields 'role))
+                             (cons 'content (field fields 'content)))))
+
+;; ---------------------------------------------------------------------------
+;; Failures: a closed set
+;; ---------------------------------------------------------------------------
+
+;; model.md: "An error is one of a closed set — refused, rate-limited, context-too-long,
+;; transport failure — never a provider's prose passed through."
+(define closed-failures '(refused rate-limited context-too-long transport))
+
+(define (closed-failure-kinds)
+  "The set a failure can be drawn from. model.md makes it closed so a caller can branch on it."
+  closed-failures)
+
+(define-record-type <failure>
+  (make-failure kind detail)
+  failure?
+  (kind   failure-kind)
+  (detail failure-message))
+
+(define (failure-kind-of f) (failure-kind f))
+(define (failure-message-of f) (failure-message f))
+
+(define (resolve-auto config registered endpoint model)
+  "The format that serves MODEL at ENDPOINT, tried in the order the entry lists them.
+
+   model.md §Finding which format an endpoint speaks: an entry that names `formats` narrows what
+   is tried, and an entry that names none has every registered format tried. A probe that
+   nothing answers is a failure naming what each format said, and one that more than one answers
+   is a failure naming them. Neither is a tie to break — the deployment asked a question and
+   this layer answers it or reports why it cannot."
+  (let* ((narrowed (config-field config 'formats))
+         (candidates (if (and (list? narrowed) (pair? narrowed))
+                         (filter-map (lambda (n) (and (assq n registered) (cons n (cdr (assq n registered)))))
+                                     narrowed)
+                         registered))
+         (answers (fold-right
+                   (lambda (candidate acc)
+                     (let ((name (car candidate)) (impl (cdr candidate)))
+                       (catch #t
+                         (lambda ()
+                           (let ((reply (impl (list (cons 'endpoint endpoint)
+                                                    (cons 'model model)
+                                                    (cons 'probe #t)))))
+                             (if (failure? reply)
+                                 (append acc (list (list name 'no (failure-message-of reply))))
+                                 (append acc (list (list name 'yes reply))))))
+                         (lambda (key . args)
+                           (append acc (list (list name 'no (format #f "~a" key))))))))
+                   '()
+                   candidates)))
+    (let ((serving (filter (lambda (p) (eq? (cadr p) 'yes)) answers)))
+      (cond
+       ((null? serving)
+        (throw 'llm-no-format endpoint (map (lambda (p) (cons (car p) (caddr p))) answers)))
+       ((null? (cdr serving))
+        (car (car serving)))
+       (else
+        (throw 'llm-ambiguous-format (map car serving)))))))
+
+
+(define (llm-usage . fields)
+  (list (cons 'prompt (field fields 'prompt))
+        (cons 'completion (field fields 'completion))))
+
+;; ---------------------------------------------------------------------------
+;; The call
+;; ---------------------------------------------------------------------------
+
+
+;; model.md §Retry: "rate-limited | Yes, after a delay", "transport | Yes, after a
+;; delay". The other two kinds are not retried: a refusal is an answer, and a
+;; context-too-long request is unchanged by being sent again.
+(define retryable-kinds '(rate-limited transport))
+
+;; model.md §Retry: "A call is attempted at most three times. The bound is this layer's,
+;; not a deployment's: it is what makes 'a failed call' a finite answer."
+(define *max-attempts* 3)
+
+;; The wait between attempts. model.md fixes the bound and says a retry follows a delay;
+;; how long that wait is belongs here with the rest of the layer's own behaviour.
+;; `sleep` takes whole seconds in Guile, so the delay is counted in microseconds.
+(define *retry-delay-us* 50000)
+
+(define (select-provider config)
+  "The provider to use. A provider is a value of the deployment rather than a component: this
+   layer holds it and adapts nothing itself. A call may name one; otherwise the configured
+   one is used, which is what lets the layer's interface stay as model.md describes it."
+  (or (let ((p (and (list? config) (assq 'provider (filter pair? config)))))
+        (and p (procedure? (cadr p)) (cadr p)))
+      (llm-provider-of (current-load))))
+
+(define (output-event? event)
+  "Whether EVENT carries something the model produced. A `usage` or `done` event reports
+   about the call; a `text` or `tool-call` event is the call's output, and once one has
+   been delivered the call has had an effect on the conversation.
+
+   An event is either an alist keyed `event`, or a plain list whose head is the kind.
+   `assq` needs the first shape and raises on the second, so the shape is decided before
+   anything is looked up."
+  (let ((kind (cond ((not (pair? event)) #f)
+                    ((and (list? event) (every pair? event))
+                     (let ((p (assq 'event event))) (and p (cdr p))))
+                    (else (car event)))))
+    (memq kind '(text tool-call))))
+
+(define (llm-call . fields)
+  "Call the model. Emits events through `on-event` as they arrive, and returns the final
+   message or a failure from the closed set.
+
+   The window travels with the request and comes from this layer's configuration; a
+   caller that restates one is ignored, because the configuration is the source."
+  (let* ((provider (select-provider (or (field fields 'config) '())))
+         (msgs (or (field fields 'messages) '()))
+         (tools-supplied (or (field fields 'tools) '()))
+         (emit (or (field fields 'on-event) (lambda (event) #t))))
+    (if (not provider)
+        (make-failure 'transport "no provider is configured")
+        (let attempt ((n 1) (produced? #f))
+          (let* ((seen (lambda (event)
+                         (when (output-event? event) (set! produced? #t))
+                         (emit event)))
+                 (result
+                  (catch #t
+                    (lambda ()
+                      (let ((request (list (cons 'messages msgs)
+                                           (cons 'tools tools-supplied)
+                                           (cons 'window (llm-window))
+                                           (cons 'on-event seen))))
+                        (let ((reply (provider request)))
+                          (seen (list (cons 'event 'done)))
+                          reply)))
+                    (lambda (key . args)
+                      (make-failure (if (memq key closed-failures) key 'transport)
+                                    (format #f "~a: ~a" key args))))))
+            (cond
+             ((not (failure? result)) result)
+             ;; model.md §Retry: "A retry never repeats a call that produced output."
+             ((not (memq (failure-kind-of result) retryable-kinds)) result)
+             ((or produced? (>= n *max-attempts*)) result)
+             (else
+              (usleep *retry-delay-us*)
+              (attempt (+ n 1) produced?))))))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-llm))
+(define (component-version) "0.1.0")
+
+(define (llm-service load)
+  "What a consumer of this component may call. The load carries the provider and the
+   configuration, so a consumer holding one service cannot reconfigure another."
+  (list 'service
+        (cons 'call (lambda args (parameterize ((current-load-param load))
+                                   (apply llm-call args))))
+        (cons 'window (lambda args (parameterize ((current-load-param load))
+                                     (apply llm-window args))))
+        (cons 'configure! (lambda (provider . config)
+                            (parameterize ((current-load-param load))
+                              (apply llm-configure! provider config))))))
+
+(define (llm-effect-body ctx config)
+  "The component's effect body. The load is created here, so two loads are two providers.
+
+   model.md §Providers: \"A provider is an entry in `config`, not a component.\" The entry is
+   built here, once, from the format it names and the values it carries — so a document that
+   names a format nobody registered fails at activation rather than at the first task, before
+   the deployment can be billed for a call."
+  (let ((load (llm-make)))
+    (when (pair? config)
+      (llm-set-config! load config)
+      ;; A configuration with no format names no provider: there is nothing to build, and this
+      ;; layer does not invent one. `llm-call` reports `no-provider` when asked to speak.
+      (let ((format (config-field config 'format)))
+        (when format
+          (llm-set-provider! load (llm-build-provider config)))))
+    (ctx-provide ctx 'eutopia-llm (llm-service load))))

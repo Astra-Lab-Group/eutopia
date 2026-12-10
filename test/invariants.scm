@@ -1,0 +1,1090 @@
+;;; The core repository's components, as assertions.
+;;;
+;;; Every assertion below is written from a clause of one of the documents in docs/reference/:
+;;; assembly.md (loader, plugin-manager, hmr, config-editor), agent.md (agent, agent-loop,
+;;; system-prompt, agent-instructions), model.md (llm), session.md (session,
+;;; session-persistence, session-projection, session-query), tools.md (tools).
+;;;
+;;; Where an assertion and a document disagree, the document is right and the assertion is the
+;;; bug. The suite is written before the implementation exists: it states what a passing
+;;; implementation must do, so "not implemented yet" is a visible failure.
+
+(use-modules (srfi srfi-1)
+             (eutopia service)
+             (ice-9 format)
+             (ice-9 receive))
+
+(define passed 0)
+(define failed 0)
+(define reported '())
+
+(define (module-export-list name)
+  "The names the module called NAME exports, and that it defines.
+
+   `module-for-each' walks the interface, which lists a name the module declares in its
+   export list whether or not anything is bound to it: a module exporting a name it never
+   defines still satisfies a membership test against this list. Binding is what the check
+   is about, so an unbound name is not an export here."
+  (let ((iface (resolve-interface name))
+        (out '()))
+    (module-for-each (lambda (sym var)
+                       (when (variable-bound? var)
+                         (set! out (cons sym out))))
+                     iface)
+    out))
+
+(define (exports? module name)
+  "Whether a consumer importing MODULE can reach NAME.
+
+   Looking the name up in the module's own bindings finds private definitions too, so an
+   operation moved behind a component's key would still answer yes. The interface is what
+   an export list decides, and a name declared there but never defined is not reachable —
+   its variable is present and unbound."
+  (catch #t
+    (lambda ()
+      (let* ((iface (resolve-interface module))
+             (v (module-variable iface name)))
+        (and v (variable-bound? v) #t)))
+    (lambda (key . args) #f)))
+
+
+(define (need component module names)
+  "Fail once per component, naming every export it is missing."
+  (let ((missing (filter (lambda (n) (not (exports? module n))) names)))
+    (if (null? missing)
+        #t
+        (begin
+          (unless (memq component reported)
+            (set! reported (cons component reported))
+            (format #t "FAIL ~a is missing ~a~%" component
+                    (string-join (map symbol->string missing) ", "))
+            (set! failed (+ failed 1)))
+          #f))))
+
+;;; The keyword forms the contracts are written in.
+(define-syntax check-that
+  (syntax-rules ()
+    ((_ description expr)
+     (let ((result (catch #t
+                     (lambda () expr)
+                     (lambda (key . args) (cons 'raised (cons key args))))))
+       (if (eq? result #t)
+           (begin (format #t "ok   ~a~%" description) (set! passed (+ passed 1)))
+           (begin (format #t "FAIL ~a~%     got: ~s~%" description result)
+                  (set! failed (+ failed 1))))))))
+(define-syntax path
+  (syntax-rules () ((_ value) (list 'path value))))
+(define-syntax field
+  (syntax-rules () ((_ value) (list 'field value))))
+(define-syntax volatile?
+  (syntax-rules () ((_ value) (list 'volatile? value))))
+(define-syntax id
+  (syntax-rules () ((_ value) (list 'id value))))
+(define-syntax producer
+  (syntax-rules () ((_ value) (list 'producer value))))
+(define-syntax entry
+  (syntax-rules () ((_ rest ...) (list 'entry rest ...))))
+(define-syntax kind
+  (syntax-rules () ((_ value) (list 'kind value))))
+(define-syntax content
+  (syntax-rules () ((_ value) (list 'content value))))
+(define-syntax window
+  (syntax-rules () ((_ value) (list 'window value))))
+(define-syntax task
+  (syntax-rules () ((_ value) (list 'task value))))
+(define-syntax name
+  (syntax-rules () ((_ value) (list 'name value))))
+(define-syntax schema
+  (syntax-rules () ((_ value) (list 'schema value))))
+(define-syntax execute
+  (syntax-rules () ((_ value) (list 'execute value))))
+(define-syntax arguments
+  (syntax-rules () ((_ value) (list 'arguments value))))
+(define-syntax agent
+  (syntax-rules () ((_ rest ...) (list 'agent rest ...))))
+(define-syntax role
+  (syntax-rules () ((_ value) (list 'role value))))
+(define-syntax session
+  (syntax-rules () ((_ value) (list 'session value))))
+
+;;; ===========================================================================
+;;; assembly.md — a document becomes running components
+;;; ===========================================================================
+
+(define (assembly-ready?)
+  (need "eutopia-loader" '(eutopia loader) '(loader-read loader-resolve loader-graph)))
+
+;; assembly.md: "The loader stops at the graph. It does not decide activation order."
+(check-that "the loader yields entries and a graph, and nothing runnable"
+  (if (assembly-ready?)
+      (and (not (exports? '(eutopia loader) 'loader-activate))
+           (not (exports? '(eutopia loader) 'loader-load))
+           (not (exports? '(eutopia loader) 'loader-start)))
+      #f))
+
+;; assembly.md: "The whole graph is checked before any component activates. A missing provider
+;; is a construction failure, not a partial start."
+(check-that "a declared dependency with no provider is a construction failure"
+  (if (assembly-ready?)
+      (let* ((read-doc (module-ref (resolve-module '(eutopia loader)) 'loader-read))
+             (resolve (module-ref (resolve-module '(eutopia loader)) 'loader-resolve))
+             (doc (read-doc (path "/tmp/eutopia-missing-provider.scm")))
+             (outcome (catch #t
+                        (lambda () (resolve doc))
+                        (lambda (key . args) (cons key args)))))
+        ;; The document must load — otherwise a read error would pass this assertion and
+        ;; prove nothing about resolution. Resolution must then fail, and fail by naming the
+        ;; dependency rather than by a later accident.
+        (and (pair? doc)
+             (pair? outcome)
+             (eq? (car outcome) 'loader-missing-provider)))
+      #f))
+
+
+;; assembly.md: "A configuration field that the component declares as `volatile` is written
+;; back without a restart; any other configuration field restarts the component's fiber; a
+;; structural change rebuilds the entry. Three levels, not two."
+(check-that "a change is classified into one of three levels"
+  (if (need "eutopia-plugin-manager" '(eutopia plugin-manager) '(change-classify))
+      (let ((classify (module-ref (resolve-module '(eutopia plugin-manager)) 'change-classify)))
+        (and (eq? (classify (field 'config) (volatile? #t)) 'write-back)
+             (eq? (classify (field 'config) (volatile? #f)) 'restart)
+             (eq? (classify (field 'name) (volatile? #f)) 'rebuild)))
+      #f))
+
+
+;; assembly.md: "config-editor reads and writes the document; it applies nothing." and "A write
+;; is atomic and whole."
+(check-that "the document editor round-trips and applies nothing"
+  (if (need "eutopia-config-editor" '(eutopia config-editor)
+           '(config-editor-read config-editor-write config-editor-set))
+      (let* ((ed (resolve-module '(eutopia config-editor)))
+             (read* (module-ref ed 'config-editor-read))
+             (write* (module-ref ed 'config-editor-write))
+             (set* (module-ref ed 'config-editor-set))
+             (p "/tmp/eutopia-invariants-instance.scm")
+             (doc '(eutopia (instance (name "t") (role executor))
+                            (components (component (id llm) (name eutopia-llm)))))
+             (changed (set* doc (list 'key 'policy) (list 'value '((x 1))))))
+        (when (file-exists? p) (delete-file p))
+        (write* changed (list 'path p))
+        (let ((back (read* (list 'path p))))
+          ;; Setting a field adds it and leaves the rest; the file is the whole document.
+          (and (equal? back changed)
+               (equal? back (read* (list 'path p)))
+               ;; The editor applies nothing: no export that activates, loads or starts.
+               (not (exports? '(eutopia config-editor) 'config-editor-apply))
+               (not (exports? '(eutopia config-editor) 'config-editor-reload)))))
+      #f))
+
+;; assembly.md: "HMR watches, and reloads; it does not decide what the new entries are. Two
+;; changes in quick succession are serialised, not interleaved."
+(check-that "two reloads do not interleave"
+  (if (need "eutopia-hmr" '(eutopia hmr) '(hmr-watch hmr-reload hmr-detect))
+      (let* ((h (resolve-module '(eutopia hmr)))
+             (watch (module-ref h 'hmr-watch))
+             (reload (module-ref h 'hmr-reload))
+             (detect (module-ref h 'hmr-detect))
+             (log '()))
+        (watch (list 'paths (list "/tmp/watched")) (list 'on-change (lambda (p) p)))
+        ;; A change under a watched path is reported; one outside it is not.
+        (let ((seen (detect (list 'changed (list "/tmp/watched/a.scm" "/elsewhere/b.scm")))))
+          (and (equal? seen '("/tmp/watched/a.scm"))
+               ;; A reload that starts another reload queues it rather than interleaving.
+               (let ((outer (reload (list 'on-change
+                                          (lambda ()
+                                            (set! log (cons 'outer log))
+                                            (reload (list 'on-change
+                                                          (lambda () (set! log (cons 'inner log))))))))))
+                 (and (equal? '(outer inner) (reverse log)))))))
+      #f))
+
+
+;;; ===========================================================================
+;;; session.md — the record, and what is derived from it
+;;; ===========================================================================
+
+(define (session-ready?)
+  (need "eutopia-session" '(eutopia session)
+        '(session-open session-append session-entries session-entry is-entry?)))
+
+;; session.md: "An entry is never modified once written. Compaction does not delete entries."
+(check-that "the record has no operation that modifies or removes an entry"
+  (if (session-ready?)
+      (and (not (exports? '(eutopia session) 'session-delete))
+           (not (exports? '(eutopia session) 'session-replace))
+           (not (exports? '(eutopia session) 'session-edit)))
+      #f))
+
+;; session.md: "Each entry carries an identifier, a time, a kind and its content."
+(check-that "an appended entry carries an identifier, a time, a kind and its content"
+  (if (session-ready?)
+      (let* ((mod (resolve-module '(eutopia session)))
+             (open* (module-ref mod 'session-open))
+             (append* (module-ref mod 'session-append))
+             (entries (module-ref mod 'session-entries))
+             (build (module-ref mod 'session-entry))
+             (is-entry? (module-ref mod 'is-entry?))
+             (e-id (module-ref mod 'entry-id-of))
+             (e-time (module-ref mod 'entry-time-of))
+             (e-kind (module-ref mod 'entry-kind-of))
+             (e-content (module-ref mod 'entry-content-of))
+             (record (open* (id "task-1") (producer 'user)))
+             (e (append* record (build (kind 'task) (content "do the thing") (producer 'user)))))
+        (and (is-entry? e)
+             (string? (e-id e))
+             (number? (e-time e))
+             (eq? (e-kind e) 'task)
+             (equal? (e-content e) "do the thing")
+             (= 1 (length (entries record)))))
+      #f))
+
+;; session.md §Storage and §Recovery: a record is one document per task, and an incomplete
+;; last entry is discarded rather than failing the session.
+(check-that "a record round-trips through its document, and a torn tail is discarded"
+  (if (need "eutopia-session-persistence" '(eutopia session-persistence)
+           '(session-store session-load))
+      (let* ((sp (resolve-module '(eutopia session-persistence)))
+             (store (module-ref sp 'session-store))
+             (load* (module-ref sp 'session-load))
+             (sm (resolve-module '(eutopia session)))
+             (open* (module-ref sm 'session-open))
+             (append* (module-ref sm 'session-append))
+             (build (module-ref sm 'session-entry))
+             (entries (module-ref sm 'session-entries))
+             (p "/tmp/eutopia-invariants-session.scm"))
+        (when (file-exists? p) (delete-file p))
+        (let ((r (open* (id "t-rt") (producer 'user))))
+          (append* r (build (kind 'task) (content "first") (producer 'user)))
+          (append* r (build (kind 'reply) (content "second") (producer 'model)))
+          (store r (path p))
+          (let ((back (load* (path p))))
+            ;; Torn tail: the file ends mid-entry, as a partial write would leave it.
+            (call-with-output-file p (lambda (out)
+                                       (display "(record (schema 1) (task \"t-torn\") (entries " out)
+                                       (display "(entry (id \"e1\") (kind task)))" out)
+                                       (display "(entry (id \"e2\") (kind repl" out)))
+            (let ((torn (catch #t (lambda () (load* (path p))) (lambda (k . a) 'failed))))
+              (and (= 2 (length (entries back)))
+                   ;; An unreadable document is an error, never an empty session.
+                   (eq? torn 'failed))))))
+      #f))
+
+;; session.md: "a vector index is built from records, and it can be dropped" — rebuilding it
+;; from the same entries answers the same, and a structural query never needed it.
+(check-that "an index is rebuilt from records and answers the same"
+  (if (need "eutopia-session-query" '(eutopia session-query)
+           '(query-index-build query-index-drop query-score query-structural))
+      (let* ((q (resolve-module '(eutopia session-query)))
+             (build (module-ref q 'query-index-build))
+             (drop (module-ref q 'query-index-drop))
+             (score (module-ref q 'query-score))
+             (structural (module-ref q 'query-structural))
+             (es (list (cons "e1" #(1.0 0.0)) (cons "e2" #(0.0 1.0))))
+             (qw (vector 1.0 0.0)))
+        (build (list 'entries es) (list 'model "m"))
+        (let ((before (score (list 'query-vector qw) (list 'limit 1))))
+          (drop)
+          (let ((rows (structural
+                       (list 'entries
+                             (list (list (cons 'id "e1") (cons 'session "s")
+                                         (cons 'kind 'tool-call) (cons 'time 10)
+                                         (cons 'content "deploy failed"))))
+                       (list 'where '((kind tool-call))))))
+            (build (list 'entries es) (list 'model "m"))
+            (let ((after (score (list 'query-vector qw) (list 'limit 1))))
+              (and (equal? before after)
+                   (equal? '(("s" "e1")) rows))))))
+      #f))
+
+;; session.md: "Projection is pure. The same records and the same options yield the same
+;; messages."
+(check-that "projecting the same record twice yields the same messages"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (record (open* (id "t") (producer 'user)))
+             (_ (append* record (build (kind 'task) (content "x") (producer 'user))))
+             (a (project record (window 200000) (task "t")))
+             (b (project record (window 200000) (task "t"))))
+        (equal? a b))
+      #f))
+
+
+;; session.md §Record entries: "A compact entry names a range of surface positions as a
+;; start and an end. Both are inclusive, both count from the beginning of the surface, and
+;; the first position is 1."
+(check-that "a compact entry replaces the positions its range names"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (entry-id* (module-ref (resolve-module '(eutopia session)) 'entry-id-of))
+             (record (open* (id "t") (producer 'user))))
+        (append* record (build (kind 'task) (content "task") (producer 'user)))
+        (append* record (build (kind 'reply) (content "one") (producer 'model)))
+        (append* record (build (kind 'reply) (content "two") (producer 'model)))
+        (append* record (build (kind 'reply) (content "three") (producer 'model)))
+        (let ((before (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                           (project record (window 200000) (task "t")))))
+          ;; The surface is task one two three, so positions 2 and 3 are one and two.
+          ;; session.md §The record and the surface: "A `compact` entry, plus the summary as
+          ;; an entry" — the summary is written as its own entry and takes their place.
+          (append* record (build (kind 'summary) (content "summary") (producer 'model)))
+          (append* record (build (kind 'compact)
+                                 (content (list (cons 'shadowed (cons 2 3))))
+                                 (producer 'system)))
+          (let ((after (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                            (project record (window 200000) (task "t")))))
+            (and (equal? before '("task" "one" "two" "three"))
+                 (equal? after '("task" "summary" "three"))
+                 ;; The record keeps every message; only the surface stops showing them.
+                 (= 6 (length ((module-ref (resolve-module '(eutopia session)) 'session-entries)
+                               record)))))))
+      #f))
+
+;; session.md §Record entries: "A compact entry names a range of surface positions as a
+;; start and an end. Both are inclusive, both count from the beginning of the surface, and
+;; the first position is 1."
+;;
+;; The start and the end are not interchangeable. With a range wide enough that swapping
+;; them would move the summary, a projection that read the range backwards shows the
+;; summary at the wrong end of the span.
+(check-that "the summary takes the range's first position, not its last"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (record (open* (id "t3") (producer 'user))))
+        (for-each (lambda (text)
+                    (append* record (build (kind 'reply) (content text) (producer 'model))))
+                  '("a" "b" "c" "d" "e" "f"))
+        ;; Surface: a b c d e f. Range 2..5 covers b c d e; the summary takes position 2.
+        (append* record (build (kind 'summary) (content "S") (producer 'model)))
+        (append* record (build (kind 'compact)
+                               (content (list (cons 'shadowed (cons 2 5))))
+                               (producer 'system)))
+        (let ((after (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                          (project record (window 200000) (task "t3")))))
+          ;; Read backwards, the summary would sit at position 5 and c d would survive.
+          (equal? after '("a" "S" "f"))))
+      #f))
+
+;; session.md §Projection: "The projection applies each `compact` entry in the order the
+;; entries were written. A compact entry's positions refer to the surface as it stood when
+;; the entry was written, so a later compaction sees what an earlier one left."
+(check-that "a later compaction sees the surface the earlier one left"
+  (if (need "eutopia-session-projection" '(eutopia session-projection) '(session-project))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (project (module-ref (resolve-module '(eutopia session-projection)) 'session-project))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (record (open* (id "t2") (producer 'user))))
+        (for-each (lambda (text)
+                    (append* record (build (kind 'reply) (content text) (producer 'model))))
+                  '("a" "b" "c" "d"))
+        ;; First: drop positions 1 and 2, leaving S1 in their place. The surface is S1 c d.
+        (append* record (build (kind 'summary) (content "S1") (producer 'model)))
+        (append* record (build (kind 'compact)
+                               (content (list (cons 'shadowed (cons 1 2))))
+                               (producer 'system)))
+        ;; Second: drop position 2 of that surface — "c". A range read against the original
+        ;; surface would name "b", which is already gone.
+        (append* record (build (kind 'summary) (content "S2") (producer 'model)))
+        (append* record (build (kind 'compact)
+                               (content (list (cons 'shadowed (cons 2 2))))
+                               (producer 'system)))
+        (let ((after (map (lambda (m) (let ((c (assq 'content m))) (and c (cdr c))))
+                          (project record (window 200000) (task "t2")))))
+          (equal? after '("S1" "S2" "d"))))
+      #f))
+
+;;; ===========================================================================
+;;; tools.md — what the agent may call
+;;; ===========================================================================
+
+;;; The registry and the call protocol are one component, and they live in one
+;;; repository: `eutopia-tools`. This repository used to carry a second module of
+;;; the same name, which shadowed the real one whenever both source roots were on
+;;; the load path — whichever came first silently won.
+;;;
+;;; Two situations are correct and this invariant distinguishes them from the
+;;; wrong one. Alone, this repository resolves no `(eutopia tools)` at all. With
+;;; the owning repository on the path, the module resolves to it. What is
+;;; forbidden is a look-alike here, which would make the answer depend on path
+;;; order.
+(check-that "the core ships no second module under the registry's name"
+  (let ((iface (false-if-exception (resolve-interface '(eutopia tools)))))
+    (cond ((not iface) #t)
+          (else (let ((file (module-filename iface)))
+                  (and file (string-contains file "eutopia-tools") #t))))))
+
+
+;;; ===========================================================================
+;;; agent.md — the registry, the loop, and the text contributors
+;;; ===========================================================================
+
+;; agent.md: "The registry does not drive." and "A creation is a transaction."
+(check-that "the agent registry has no operation that drives, and creation is a transaction"
+  (if (need "eutopia-agent" '(eutopia agent) '(agent-register agent-create agent-lookup))
+      (and (not (exports? '(eutopia agent) 'agent-run))
+           (not (exports? '(eutopia agent) 'agent-loop))
+           (exports? '(eutopia agent-loop) 'agent-loop-start))
+      #f))
+
+;; agent.md: "An instance may hold several agents."
+(check-that "the registry holds several agents, not one"
+  (if (need "eutopia-agent" '(eutopia agent) '(agent-register agent-list))
+      (let* ((reg (module-ref (resolve-module '(eutopia agent)) 'agent-register))
+             (list* (module-ref (resolve-module '(eutopia agent)) 'agent-list)))
+        (reg (agent (id 'a) (session 's1) (role 'executor)))
+        (reg (agent (id 'b) (session 's2) (role 'orchestrator)))
+        (>= (length (list*)) 2))
+      #f))
+
+
+;; agent.md: "Contributing text is not assembling a prompt. Neither component builds the
+;; prompt... They add to the context; the assembler reads from it."
+(check-that "the text contributors do not assemble a prompt"
+  (if (need "eutopia-agent-instructions" '(eutopia agent-instructions)
+           '(agent-instructions-load agent-instructions-contribute))
+      (and (not (exports? '(eutopia agent-instructions) 'assemble-prompt))
+           (not (exports? '(eutopia agent-instructions) 'build-prompt))
+           ;; The assembler is the component's, reached through its key: the module must
+           ;; not hand a contributor a way to build a prompt by importing it.
+           (and (not (exports? '(eutopia system-prompt) 'system-prompt-assemble))
+                (let ((iface (resolve-interface '(eutopia system-prompt))))
+                  (if (module-variable iface 'system-prompt-service) #t #f))))
+      #f))
+
+;;; ===========================================================================
+;;; model.md — the provider-neutral call
+;;; ===========================================================================
+
+;; model.md: "The model layer does not know tools exist. It returns a `tool-call-block`;
+;; interpreting it belongs to `agent-loop`."
+(check-that "the model layer returns a tool call as a value and does not dispatch it"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call tool-call-block))
+      (and (not (exports? '(eutopia llm) 'llm-execute-tool))
+           (not (exports? '(eutopia llm) 'llm-dispatch)))
+      #f))
+
+;; model.md: "An error is one of a closed set — refused, rate-limited, context-too-long,
+;; transport failure — never a provider's prose passed through."
+(check-that "a call reports one of a closed set of failures"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call closed-failure-kinds failure-kind-of))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (kinds (module-ref mod 'closed-failure-kinds))
+             (kind-of (module-ref mod 'failure-kind-of))
+             ;; no provider configured: a transport failure, from the closed set.
+             (f (call '())))
+        (and (memq (kind-of f) (kinds))
+             (equal? (sort (map symbol->string (kinds)) string<?)
+                     '("context-too-long" "rate-limited" "refused" "transport"))))
+      #f))
+
+;; `failure?' and `make-failure' come out of `define-record-type' as macros, so they are
+;; reachable from source that names them and not through `module-ref'. The accessor is a
+;; procedure, so a test asks for the kind and treats a raise as "not a failure".
+(define (failure-kind* value mod)
+  "The failure kind VALUE carries, or #f when VALUE is not a failure."
+  (catch #t
+    (lambda () ((module-ref mod 'failure-kind-of) value))
+    (lambda (key . args) #f)))
+
+;;; ===========================================================================
+;;; model.md — the window, and retry
+;;; ===========================================================================
+
+;; model.md §The window of a model: "The window arrives with the configuration, and this
+;; layer holds the only default... The configuration names the model and the window it
+;; accepts, together."
+(check-that "the configured window is the one that travels with the request"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure! llm-window))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (seen '()))
+        (configure! (lambda (request)
+                      (set! seen request)
+                      (list 'reply))
+                    (list 'window 1048576))
+        ;; A caller that restates the window changes nothing: the configuration is the source.
+        (call (list (list 'messages '()) (list 'window 999)))
+        (equal? (let ((p (assq 'window seen))) (and p (cdr p))) 1048576))
+      #f))
+
+;; model.md: "when the configuration does not state one, this layer's own applies. No other
+;; component has a default that could disagree with it."
+(check-that "an unconfigured window falls back to this layer's own default"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure! llm-window))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (window-of (module-ref mod 'llm-window))
+             (seen '()))
+        (configure! (lambda (request)
+                      (set! seen request)
+                      (list 'reply))
+                    '())
+        (let ((w (window-of)))
+          (call (list (list 'messages '())))
+          (and (integer? w)
+               (> w 0)
+               (equal? (let ((p (assq 'window seen))) (and p (cdr p))) w))))
+      #f))
+
+;; model.md §Providers: "A provider is an entry in `config`, not a component" ... "The format
+;; is registered, not hard-coded" and "This layer holds a table of formats, and a module in
+;; another repository adds one." A provider is therefore not handed in as a procedure by the
+;; caller: it is built from what the entry says, which is the only reason a document can carry
+;; one at all.
+(check-that "a provider is built from the format the configuration names"
+  (if (need "eutopia-llm" '(eutopia llm)
+            '(llm-register-format! llm-build-provider llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!)))
+        (register! 'scripted
+                   (lambda (request)
+                     (list 'reply (assq 'endpoint request) (assq 'model request))))
+        (configure! (build (list (list 'format 'scripted)
+                                 (list 'endpoint "https://example.invalid/v1")
+                                 (list 'model "test-model"))))
+        (let ((reply (call (list (list 'messages '())))))
+          (and (pair? reply)
+               (eq? (car reply) 'reply)
+               ;; The entry's values travel with the request: which path to send to is part
+               ;; of what the format fixes, so a format that never sees them cannot fix it.
+               (equal? (cadr reply) (cons 'endpoint "https://example.invalid/v1"))
+               (equal? (caddr reply) (cons 'model "test-model")))))
+      #f))
+
+;; model.md §Providers: "chat-completion | /chat/completions | Messages with roles; tools as a
+;; flat list". The format turns the harness's vocabulary into that request.
+(check-that "chat-completion builds the request the endpoint expects"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-request))
+        #f
+        (let* ((llm-mod (resolve-module '(eutopia llm)))
+               (llm-message (module-ref llm-mod 'llm-message))
+               (text-block (module-ref llm-mod 'text-block))
+               (build (module-ref mod 'chat-completion-request))
+               (request (build (list (cons 'endpoint "https://example.invalid/v1")
+                                     (cons 'model "test-model")
+                                     (cons 'credential "sk-test")
+                                     (cons 'messages
+                                           (list (llm-message (list 'role 'user)
+                                                              (list 'content
+                                                                    (list (text-block "hi"))))))
+                                     (cons 'tools '())))))
+          (and (string=? (cdr (assq 'uri request)) "https://example.invalid/v1/chat/completions")
+               (let ((body (cdr (assq 'body request))))
+                 (and (equal? (assq 'model body) (cons 'model "test-model"))
+                      (pair? (assq 'messages body))))
+               (equal? (assq 'Authorization (cdr (assq 'headers request)))
+                       (cons 'Authorization "Bearer sk-test")))))))
+
+;; model.md §Streaming and the reply: "a field the format has no value for is omitted, not sent
+;; as a value that is not one". An endpoint that receives `tools` expects an array, so a request
+;; with no tools leaves the field out — sending `false` is refused.
+(check-that "a request with no tools omits the field"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-request))
+        #f
+        (let* ((build (module-ref mod 'chat-completion-request))
+               (body (cdr (assq 'body (build (list (cons 'endpoint "https://e.invalid/v1")
+                                                   (cons 'model "m")
+                                                   (cons 'credential "k")
+                                                   (cons 'messages '())
+                                                   (cons 'tools '())))))))
+          (and (not (assq 'tools body))
+               #t)))))
+
+;; model.md: "A message is a sequence of content blocks." A reply is read into that, so
+;; nothing above this layer sees the provider's shape.
+(check-that "a reply becomes the harness's message vocabulary"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-reply))
+        #f
+        (let* ((llm-mod (resolve-module '(eutopia llm)))
+               (read-reply (module-ref mod 'chat-completion-reply))
+              (message-role (module-ref llm-mod 'message-role))
+              (message-content (module-ref llm-mod 'message-content))
+              (block-text (module-ref llm-mod 'block-text))
+              (wire '((id . "x") (object . "chat.completion")
+                      (choices . (((index . 0)
+                                   (message . ((role . "assistant")
+                                               (content . "the answer")))))))))
+          (let ((message (read-reply wire)))
+            (and (equal? (message-role message) 'assistant)
+                 (equal? (apply string-append
+                                (filter-map block-text (message-content message)))
+                         "the answer")))))))
+
+;; model.md: "An error is one of a closed set — refused, rate-limited, context-too-long,
+;; transport failure — never a provider's prose passed through."
+(check-that "an error reply is reported as a kind, not as prose"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-status))
+        #f
+        (let ((kind-of (module-ref mod 'chat-completion-status)))
+          (and (eq? (kind-of 429) 'rate-limited)
+               (eq? (kind-of 400) 'refused)
+               (eq? (kind-of 401) 'refused)
+               (eq? (kind-of 500) 'transport))))))
+
+;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
+;; default ... each built-in format is tried against the endpoint with the model the entry
+;; names, and the format that serves it is held." A format that answers is held; one that does
+;; not is passed over, and the entry runs speaking the one that did.
+(check-that "auto holds the format that serves the model"
+  (if (need "eutopia-llm" '(eutopia llm)
+            '(llm-register-format! llm-build-provider llm-resolved-formats llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider))
+             (resolved (module-ref mod 'llm-resolved-formats))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!)))
+        (register! 'speaks
+                   (lambda (request) (list 'reply 'speaks)))
+        (register! 'silent
+                   (lambda (request) (throw 'http-error 404)))
+        (let ((provider (build (list (list 'format 'auto)
+                                     (list 'formats '(silent speaks))
+                                     (list 'endpoint "https://example.invalid/v1")
+                                     (list 'model "m")))))
+          (configure! provider)
+          (let ((reply (call (list (list 'messages '())))))
+            (and (equal? reply '(reply speaks))
+                 (equal? (let ((p (assoc "https://example.invalid/v1" (resolved) string=?)))
+                           (and p (cdr p)))
+                         'speaks)))))
+      #f))
+
+;; model.md: "Ambiguity is a failure, not a tie-break. If more than one format serves the
+;; named model, this layer reports which ones did and does not pick one." Two formats answering
+;; is not a coin to toss.
+(check-that "two formats serving the model is a failure naming both"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-register-format! llm-build-provider))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider)))
+        (register! 'first (lambda (request) (list 'reply 'first)))
+        (register! 'second (lambda (request) (list 'reply 'second)))
+        (catch 'llm-ambiguous-format
+          (lambda ()
+            (build (list (list 'format 'auto)
+                         (list 'formats '(first second))
+                         (list 'endpoint "https://example.invalid/v2")
+                         (list 'model "m")))
+            #f)                                  ;; it picked one: a tie-break happened
+          (lambda (key . args) #t)))
+      #f))
+
+;; model.md: "If none does, it reports what each format said." A probe nothing answers is a
+;; failure, and the failure is worth reading: it names what each format replied, so a wrong
+;; endpoint and a wrong credential do not look the same.
+(check-that "no format answering reports what each one said"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-register-format! llm-build-provider))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider)))
+        (register! 'dead-a (lambda (request) (throw 'http-error 401)))
+        (register! 'dead-b (lambda (request) (throw 'http-error 404)))
+        (catch 'llm-no-format
+          (lambda ()
+            (build (list (list 'format 'auto)
+                         (list 'formats '(dead-a dead-b))
+                         (list 'endpoint "https://example.invalid/v3")
+                         (list 'model "m")))
+            #f)
+          (lambda (key . args) #t)))
+      #f))
+
+;; model.md: "A format whose shape is not built in is written by whoever needs it" — a name
+;; nobody registered is not a format, and this layer does not choose one to try instead. It is
+;; an error where the provider is built, because a provider that cannot be built must not
+;; exist as one that quietly speaks something else.
+(check-that "a format nobody registered is an error, not a fallback"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-build-provider))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (build (module-ref mod 'llm-build-provider)))
+        (catch 'llm-unknown-format
+          (lambda ()
+            (build (list (list 'format 'nobody-registered-this)))
+            #f)                                   ;; it built: a fallback happened
+          (lambda (key . args) #t)))
+      #f))
+
+;; model.md §The window of a model: "Zero, a negative and a non-integer window are reported
+;; when the configuration is read, not when a call is made."
+(check-that "a window that is not a positive integer is reported"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-configure! llm-window))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (configure! (module-ref mod 'llm-configure!))
+             (window-of (module-ref mod 'llm-window))
+             (reported? (lambda (w)
+                          (catch #t
+                            (lambda () (configure! (lambda (r) (list 'reply)) (list 'window w))
+                                      (window-of)
+                                      #f)
+                            (lambda (key . args) #t)))))
+        (and (reported? 0)
+             (reported? -1)
+             (reported? 1.5)))
+      #f))
+
+;; model.md §Retry: "rate-limited | Yes, after a delay".
+(check-that "a rate-limited call is retried"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts 0))
+        (configure! (lambda (request)
+                      (set! attempts (+ attempts 1))
+                      (if (< attempts 2)
+                          (throw 'rate-limited "slow down")
+                          (list 'reply)))
+                    (list 'window 1048576))
+        (let ((r (call (list (list 'messages '())))))
+          (and (equal? r '(reply)) (= attempts 2))))
+      #f))
+
+;; model.md §Retry: "refused | No" and "context-too-long | No — the request is unchanged;
+;; making it smaller is the caller's work".
+(check-that "a refused or too-long call is not retried"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure! failure-kind-of))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts-of (lambda (kind)
+                            (let ((n 0))
+                              (configure! (lambda (request)
+                                            (set! n (+ n 1))
+                                            (throw kind "no"))
+                                          (list 'window 1048576))
+                              (let ((r (call (list (list 'messages '())))))
+                                (and (failure-kind* r mod) (cons n (failure-kind* r mod))))))))
+        (and (equal? (attempts-of 'refused) (cons 1 'refused))
+             (equal? (attempts-of 'context-too-long) (cons 1 'context-too-long))))
+      #f))
+
+;; model.md §Retry: "A call is attempted at most three times."
+(check-that "a call is attempted at most three times"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts 0))
+        (configure! (lambda (request)
+                      (set! attempts (+ attempts 1))
+                      (throw 'rate-limited "still slow"))
+                    (list 'window 1048576))
+        (call (list (list 'messages '())))
+        (= attempts 3))
+      #f))
+
+;; model.md §Retry: "A retry never repeats a call that produced output."
+(check-that "a call that produced output is not retried"
+  (if (need "eutopia-llm" '(eutopia llm) '(llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (attempts 0))
+        (configure! (lambda (request)
+                      (set! attempts (+ attempts 1))
+                      (let ((emit (let ((p (assq 'on-event request))) (and p (cdr p)))))
+                        (when emit (emit (list 'text "partial")))
+                        (throw 'rate-limited "after output")))
+                    (list 'window 1048576))
+        (let ((r (call (list (list 'messages '())
+                             (list 'on-event (lambda (event) #t))))))
+          (and (failure-kind* r mod) (= attempts 1))))
+      #f))
+
+;;; ===========================================================================
+;;; agent.md — the loop's policy, and compaction
+;;; ===========================================================================
+
+;; A record for a loop probe. `session-open` takes keyword fields; the macros that build
+;; them live in the session module, so the field lists are written out here.
+(define (loop-record)
+  ((module-ref (resolve-module '(eutopia session)) 'session-open)
+   (list 'id "loop-probe") (list 'producer 'user)))
+
+(define (loop-agent record)
+  (list 'agent (list 'id 'loop) (list 'session record)))
+
+;; agent.md §Compaction: "Three numbers come from the instance's `policy`, not from any
+;; component's `config`... A deployment that omits `policy` gets `threshold` 0.8,
+;; `retain` 0.16 and `target` 20000."
+(check-that "the loop reads the three numbers from the policy"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(component-provides agent-loop-effect-body))
+      (let* ((iface (resolve-interface '(eutopia agent-loop)))
+             (policy-value
+              (service-ref ((variable-ref (module-variable iface 'agent-loop-service)))
+                           'policy-value))
+             (defaults '((threshold . 0.8) (retain . 0.16) (target . 20000))))
+        (and (equal? (map (lambda (k) (cons k (policy-value '() k)))
+                          '(threshold retain target))
+                     defaults)
+             (equal? (policy-value '((threshold 0.9)) 'threshold) 0.9)
+             (equal? (policy-value '((threshold 0.9)) 'target) 20000)))
+      #f))
+
+;; agent.md §Compaction: "`retain` is less than `threshold`... so the pair is checked when
+;; the policy is read."
+(check-that "a policy whose retain reaches its threshold is refused"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-configure!))
+      (let ((configure! (module-ref (resolve-module '(eutopia agent-loop))
+                                    'agent-loop-configure!)))
+        (catch #t
+          (lambda ()
+            (configure! (list 'provider (lambda (request) (list 'reply)))
+                        (list 'window 1048576)
+                        (list 'policy '((threshold 0.5) (retain 0.6))))
+            #f)
+          (lambda (key . args) #t)))
+      #f))
+
+;; agent.md §Compaction: "The loop decides when to compact and which range to replace...
+;; Compaction executes the replacement; it does not choose it."
+(check-that "the loop compacts at the threshold and hands over a range of positions"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-start agent-loop-step compaction-of))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (compaction-of (module-ref mod 'compaction-of))
+             (record (loop-record))
+             (agent (loop-agent record))
+             (compacted '()))
+        ;; A meter that reports the surface as nearly full, and a compactor that records
+        ;; what it was asked to do. The loop's half of the contract is that it asks, at the
+        ;; threshold, with a range of surface positions.
+        (configure! (list 'provider (lambda (request) (list 'reply)))
+                    (list 'window 1000)
+                    (list 'tools #f)
+                    (list 'compaction
+                          (compaction-of
+                           (lambda (record window)
+                             (list 'pressure (cons 'fraction 0.95)
+                                   (cons 'window window)
+                                   (cons 'positions '(400 400 400 400))))
+                           (lambda (record range trigger target)
+                             (set! compacted (cons (list range trigger target) compacted))
+                             (list 'compaction-result (cons 'status 'ok))))))
+        (start agent (list 'task "grow"))
+        (step agent)
+        (and (pair? compacted)
+             (let ((range (car (car compacted))))
+               (and (pair? range)
+                    (exact-integer? (car range))
+                    (exact-integer? (cdr range))
+                    (= 1 (car range))
+                    (<= (car range) (cdr range))))))
+      #f))
+
+;; agent.md §When the provider refuses for length: "A `context-too-long` failure does not
+;; end a run... the loop compacts the range it would have compacted anyway, records the
+;; trigger as `overflow`, and calls again."
+(check-that "the loop recovers once from a context-too-long failure"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-start agent-loop-step compaction-of))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (compaction-of (module-ref mod 'compaction-of))
+             (record (loop-record))
+             (agent (loop-agent record))
+             (calls 0)
+             (triggers '()))
+        (configure! (list 'provider
+                          (lambda (request)
+                            (set! calls (+ calls 1))
+                            (if (< calls 2)
+                                (throw 'context-too-long "too long")
+                                (list 'reply))))
+                    (list 'window 1000)
+                    (list 'tools #f)
+                    (list 'compaction
+                          (compaction-of
+                           (lambda (record window)
+                             (list 'pressure (cons 'fraction 0.1)
+                                   (cons 'window window) (cons 'positions '(400 400 400))))
+                           (lambda (record range trigger target)
+                             (set! triggers (cons trigger triggers))
+                             (list 'compaction-result (cons 'status 'ok))))))
+        (start agent (list 'task "recover"))
+        (let ((result (step agent)))
+          ;; The run reaches a conclusion rather than ending as a failure, the compaction
+          ;; that recovered it carries the overflow trigger, and the model was called twice:
+          ;; once that was refused, once after the compaction.
+          (and (pair? result)
+               (eq? (car result) 'done)
+               (pair? (cadr result))
+               (eq? (car (cadr result)) 'concluded)
+               (member 'overflow triggers)
+               (= calls 2))))
+      #f))
+
+;; agent.md §When the provider refuses for length: "The loop recovers once. A run that
+;; exceeds the window a second time reports `(failed context-too-long)`."
+(check-that "a second context-too-long failure ends the run"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-start agent-loop-step compaction-of))
+      (let* ((mod (resolve-module '(eutopia agent-loop)))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (compaction-of (module-ref mod 'compaction-of))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (lambda (request) (throw 'context-too-long "still")))
+                    (list 'window 1000)
+                    (list 'tools #f)
+                    (list 'compaction
+                          (compaction-of
+                           (lambda (record window)
+                             (list 'pressure (cons 'fraction 0.1)
+                                   (cons 'window window) (cons 'positions '(400 400 400))))
+                           (lambda (record range trigger target)
+                             (list 'compaction-result (cons 'status 'ok))))))
+        (start agent (list 'task "give up"))
+        (equal? (step agent) '(done (failed context-too-long))))
+      #f))
+
+;;; ===========================================================================
+
+
+;;; ---------------------------------------------------------------------------
+;;; A component states what it provides, its version, and a reader for its service.
+;;;
+;;; assembly.md §What a component is: a component module exports what it provides, the
+;;; version it is, its effect body and its service; an operation reachable by calling the
+;;; module is a second interface.
+;;; ---------------------------------------------------------------------------
+
+(define (component-contract-holds? module)
+  (let ((iface (module-export-list module)))
+    ;; assembly.md §What a component is: the module exports what it provides and the
+    ;; version it is. `memq` returns the tail, not #t: the harness treats only #t as a pass.
+    (and (if (memq 'component-provides iface) #t #f)
+         (if (memq 'component-version iface) #t #f))))
+
+(check-that "eutopia-session exports the component contract"
+  (component-contract-holds? '(eutopia session)))
+
+(check-that "eutopia-session-persistence exports the component contract"
+  (component-contract-holds? '(eutopia session-persistence)))
+
+(check-that "eutopia-session-projection exports the component contract"
+  (component-contract-holds? '(eutopia session-projection)))
+
+(check-that "eutopia-session-query exports the component contract"
+  (component-contract-holds? '(eutopia session-query)))
+
+(check-that "eutopia-llm exports the component contract"
+  (component-contract-holds? '(eutopia llm)))
+
+(check-that "eutopia-loader exports the component contract"
+  (component-contract-holds? '(eutopia loader)))
+
+(check-that "eutopia-agent exports the component contract"
+  (component-contract-holds? '(eutopia agent)))
+
+(check-that "eutopia-agent-loop exports the component contract"
+  (component-contract-holds? '(eutopia agent-loop)))
+
+(check-that "eutopia-system-prompt exports the component contract"
+  (component-contract-holds? '(eutopia system-prompt)))
+
+(check-that "eutopia-plugin-manager exports the component contract"
+  (component-contract-holds? '(eutopia plugin-manager)))
+
+
+;;; ---------------------------------------------------------------------------
+;;; Composition and assembly.
+;;;
+;;; assembly.md: `composition-compose` turns a document into rows with no side effect, and
+;;; `assembly-start` turns rows into a running instance. Profile expansion, patch
+;;; application, and resolution by name are composition's; the kernel is assembly's.
+;;; ---------------------------------------------------------------------------
+
+(check-that "eutopia-composition exports its contract"
+  (component-contract-holds? '(eutopia composition)))
+
+(check-that "eutopia-assembly exports its contract"
+  (component-contract-holds? '(eutopia assembly)))
+
+(check-that "a document naming components directly composes to those rows"
+  (let* ((doc (list (cons 'components
+                          (list (list 'component (list 'id 'llm)
+                                      (list 'name 'eutopia-llm)
+                                      (list 'version "0.1.0"))))))
+         (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
+         (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
+         (rows (compose doc)))
+    (and (pair? rows)
+         (equal? (row-id (car rows)) 'llm))))
+
+(check-that "a profile expands to its bundles' rows, in the order the bundles are listed"
+  (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
+         (row-name (module-ref (resolve-module '(eutopia composition)) 'composition-row-name))
+         (rows (compose (list (list 'profile 'base)))))
+    (and (pair? rows)
+         ;; The base bundle's first row is the session, which every deployment needs.
+         (any (lambda (r) (eq? (row-name r) 'eutopia-session)) rows))))
+
+(check-that "a patch applies once, after every bundle"
+  (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
+         (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
+         (row-config (module-ref (resolve-module '(eutopia composition)) 'composition-row-config))
+         ;; The base bundle's llm row carries no config. The patch adds one; the row it
+         ;; lands on is the bundle's, so the field proves the patch reached it.
+         (doc (list (list 'profile 'base)
+                    (cons 'patch (list (list 'component
+                                             (list 'id 'llm)
+                                             (list 'config '((window 128000))))))))
+         (rows (compose doc))
+         (llm (find (lambda (r) (eq? (row-id r) 'llm)) rows)))
+    (and llm
+         (equal? (row-config llm) '((window 128000))))))
+
+(check-that "a document naming a component no module provides fails before anything starts"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (cons 'components
+                                  (list (list 'component (list 'id 'x)
+                                              (list 'name 'eutopia-does-not-exist)
+                                              (list 'version "0.1.0")))))))
+                   (lambda (key . args) #t))))
+    (eq? outcome #t)))
+
+(check-that "components and profile are alternatives, and writing both is a construction error"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (cons 'components (list (list 'component (list 'id 'a)
+                                                         (list 'name 'eutopia-session)
+                                                         (list 'version "0.1.0"))))
+                            (list 'profile 'base))))
+                   (lambda (key . args) #t))))
+    (eq? outcome #t)))
+
+(format #t "~%passed: ~a  failed: ~a~%" passed failed)
+(exit (if (zero? failed) 0 1))

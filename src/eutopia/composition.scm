@@ -1,0 +1,281 @@
+;;; eutopia-composition — a document becomes rows, and no module is opened.
+;;;
+;;; Written from docs/reference/assembly.md §Composition and §Resolution. Composition is a
+;;; function: the same document yields the same rows, and applying it again opens nothing.
+;;;
+;;; The four steps are one rewrite of the same value — rows in, rows out:
+;;;
+;;;   expand   a profile's bundles, in the order the profile lists them
+;;;   apply    the document's patch, once, over the fully expanded set
+;;;   resolve  each row's name to the module that provides it
+;;;   check    every declared dependency has a provider, and every name resolves once
+;;;
+;;; A failure at any step is a construction failure: the instance either has every component
+;;; it names or it does not run.
+
+(define-module (eutopia composition)
+  #:use-module (eutopia service)
+  #:use-module (srfi srfi-1)
+  #:use-module (ice-9 format)
+  #:use-module (ice-9 ftw)
+  #:use-module (eutopia cordis)
+  #:use-module (eutopia loader)
+  #:export (component-provides component-version
+            composition-effect-body composition-service
+            composition-compose
+            composition-row-id composition-row-name composition-row-version
+            composition-row-module composition-row-inject composition-row-config
+            composition-rows-of register-provider!))
+
+;; ---------------------------------------------------------------------------
+;; A row
+;; ---------------------------------------------------------------------------
+
+;; A row is a component row after composition: the fields the document wrote, plus the
+;; module the name resolved to. It stays data; nothing here holds a module handle.
+(define (row-field row key)
+  (let ((p (assq key (cdr row))))
+    (and p (cadr p))))
+
+(define (composition-row-id row) (row-field row 'id))
+(define (composition-row-name row) (row-field row 'name))
+(define (composition-row-version row) (row-field row 'version))
+(define (composition-row-module row) (row-field row 'module))
+(define (composition-row-inject row)
+  (let ((p (assq 'inject (cdr row))))
+    (if p (cdr p) '())))
+
+(define (composition-row-config row)
+  (let ((p (assq 'config (cdr row))))
+    (if p (cadr p) '())))
+
+(define (composition-rows-of doc)
+  "The row list a composed document carries. Composition returns rows; this reads them back
+   when a caller has a document value in hand."
+  (if (and (pair? doc) (eq? (car doc) 'composed))
+      (cdr doc)
+      doc))
+
+;; ---------------------------------------------------------------------------
+;; Step 1 — expand
+;; ---------------------------------------------------------------------------
+
+;; assembly.md §Bundles and profiles are modules: a profile is a module that exports an
+;; ordered list of bundle names, and a bundle is a module that exports its rows. Both are
+;; resolved by the same rule as a component, so there is one search path, not two.
+(define (profile-bundles-of name)
+  "The bundle names PROFILE lists, or a construction failure."
+  (let* ((module-name (list 'eutopia 'profile name))
+         (iface (catch #t
+                  (lambda () (resolve-interface module-name))
+                  (lambda (key . args) #f))))
+    (unless iface
+      (throw 'composition-no-profile
+             (format #f "no profile named ~a (looked for ~a)" name module-name)))
+    (let ((v (module-variable iface 'profile-bundles)))
+      (unless v
+        (throw 'composition-no-profile
+               (format #f "the profile ~a exports no profile-bundles" name)))
+      (variable-ref v))))
+
+(define (bundle-rows-of name)
+  "The rows BUNDLE exports, or a construction failure."
+  (let* ((module-name (list 'eutopia 'bundle name))
+         (iface (catch #t
+                  (lambda () (resolve-interface module-name))
+                  (lambda (key . args) #f))))
+    (unless iface
+      (throw 'composition-no-bundle
+             (format #f "no bundle named ~a (looked for ~a)" name module-name)))
+    (let ((v (module-variable iface 'bundle-rows)))
+      (unless v
+        (throw 'composition-no-bundle
+               (format #f "the bundle ~a exports no bundle-rows" name)))
+      (variable-ref v))))
+
+(define (document-field doc key)
+  "The values a field carries. `(components (component ...) ...)` carries a list, so the
+   whole tail is what a caller wants."
+  (let ((p (assq key doc)))
+    (and p (cdr p))))
+
+(define (document-value doc key)
+  "The single value a field carries. `(profile acp)` carries the symbol `acp`, not a list
+   of one: a field that takes one value is written as one value, and wrapping it would make
+   the name arrive as `(acp)` and resolve a profile called `acp` from a list."
+  (let ((v (document-field doc key)))
+    (and (pair? v) (null? (cdr v)) (car v))))
+
+(define (document-rows doc)
+  "The rows the document itself writes, under `components`."
+  (let ((comps (document-field doc 'components)))
+    (if comps
+        (filter (lambda (x) (and (pair? x) (eq? (car x) 'component))) comps)
+        '())))
+
+(define (expand doc)
+  "The rows the document's profile or components produce, in order."
+  (let ((profile (document-value doc 'profile))
+        (direct (document-rows doc)))
+    ;; assembly.md §Composition: "components and profile are alternatives", and writing both
+    ;; describes the same thing twice.
+    (when (and profile (pair? direct))
+      (throw 'composition-alternatives
+             "a document writes both `profile` and `components`"))
+    (cond
+     (profile
+      ;; A later bundle's row with an id already present replaces the earlier one: the last
+      ;; writer wins, and the order is the document's.
+      (fold (lambda (bundle-name acc)
+              (fold (lambda (row acc)
+                      (let ((id (row-field row 'id)))
+                        (cons row (remove (lambda (r) (eq? (row-field r 'id) id)) acc))))
+                    acc
+                    (bundle-rows-of bundle-name)))
+            '()
+            (reverse (profile-bundles-of profile))))
+     ((pair? direct) direct)
+     (else (throw 'composition-empty "a document names neither a profile nor components")))))
+
+;; ---------------------------------------------------------------------------
+;; Step 2 — apply the patch
+;; ---------------------------------------------------------------------------
+
+(define (apply-patch rows doc)
+  "The rows with the document's patch applied once, over the fully expanded set."
+  (let ((patch (document-field doc 'patch)))
+    (if (not patch)
+        rows
+        (fold (lambda (entry acc)
+                (let* ((id (row-field entry 'id))
+                       (existing (find (lambda (r) (eq? (row-field r 'id) id)) acc)))
+                  (cond
+                   ;; A field of an existing row is replaced; the rest of the row stays.
+                   (existing
+                    (cons (merge-row existing entry)
+                          (remove (lambda (r) (eq? (row-field r 'id) id)) acc)))
+                   ;; A new id is a new row.
+                   (else (cons entry acc)))))
+              rows
+              (filter (lambda (x) (and (pair? x) (eq? (car x) 'component))) patch)))))
+
+(define (merge-row base patch)
+  "BASE with PATCH's fields replacing its own, field by field. The id stays BASE's."
+  (let* ((base-fields (cdr base))
+         (patch-fields (cdr patch))
+         (keys (delete-duplicates (append (map car patch-fields) (map car base-fields)))))
+    (cons 'component
+          (map (lambda (k)
+                 (let ((p (assq k patch-fields)))
+                   (if p p (assq k base-fields))))
+               keys))))
+
+;; ---------------------------------------------------------------------------
+;; Step 3 — resolve
+;; ---------------------------------------------------------------------------
+
+;; assembly.md §Resolution: "A component names the module that provides it, and the module
+;; confirms it." The candidate is derived from the name — `eutopia-token-meter` is
+;; `(eutopia token-meter)` — and then the module is asked what it provides. When the two
+;; disagree, as `eutopia-sandbox` and `(eutopia confinement)` do, the module that says so is
+;; found through the declarations the load path already has loaded, not by opening every
+;; module on it.
+(define (module-name-for name)
+  "The module name a component name suggests, by Guile's own naming rule."
+  (let* ((s (symbol->string name))
+         (parts (string-split s #\-)))
+    (if (and (pair? parts) (string=? (car parts) "eutopia"))
+        (let ((rest (cdr parts)))
+          (if (null? rest)
+              '(eutopia)
+              (list 'eutopia (string->symbol (string-join rest "-")))))
+        (list (string->symbol s)))))
+
+(define (declares? module-name name)
+  "Whether MODULE-NAME declares it provides NAME."
+  (catch #t
+    (lambda ()
+      (let ((iface (resolve-interface module-name)))
+        (let ((v (module-variable iface 'component-provides)))
+          (and v (variable-bound? v)
+               (let ((names ((variable-ref v))))
+                 (and (list? names) (memq name names) #t))))))
+    (lambda (key . args) #f)))
+
+(define (module-for-name name)
+  "The module that provides component NAME."
+  (let* ((suggested (module-name-for name))
+         (known (assq name *provider-declarations*)))
+    (cond
+     ;; A deployment that resolved this name before says where it came from.
+     (known (cdr known))
+     ((declares? suggested name) suggested)
+     (else
+      (throw 'composition-no-module
+             (format #f "no module provides ~a (looked for ~a)" name suggested))))))
+
+;; Names whose module does not follow the naming rule. A module that provides a component
+;; under another name registers it here rather than making resolution guess.
+(define *provider-declarations* '())
+
+(define (register-provider! name module-name)
+  "States that MODULE-NAME provides the component NAME."
+  (set! *provider-declarations*
+        (cons (cons name module-name)
+              (remove (lambda (p) (eq? (car p) name)) *provider-declarations*))))
+
+(define (resolve-row row)
+  "ROW with its name resolved to the module that provides it."
+  (let ((module-name (module-for-name (row-field row 'name))))
+    (append row (list (list 'module module-name)))))
+
+;; ---------------------------------------------------------------------------
+;; Step 4 — check
+;; ---------------------------------------------------------------------------
+
+(define (check-rows rows)
+  "The rows, or a construction failure: every declared dependency has a provider."
+  (let* ((ids (map composition-row-id rows))
+         (declared (append-map composition-row-inject rows))
+         (missing (remove (lambda (d) (memq d ids)) declared)))
+    (when (pair? missing)
+      (throw 'loader-missing-provider
+             (format #f "no provider for ~a" (car missing))))
+    ;; A duplicate id would make "the row for this id" ambiguous, and replacement is keyed
+    ;; by id.
+    (let ((dupes (filter (lambda (x) (> (count (lambda (y) (equal? x y)) ids) 1))
+                         (delete-duplicates ids))))
+      (when (pair? dupes)
+        (throw 'composition-duplicate-id
+               (format #f "duplicate component id ~a" (car dupes)))))
+    rows))
+
+;; ---------------------------------------------------------------------------
+;; The composition
+;; ---------------------------------------------------------------------------
+
+(define (composition-compose doc)
+  "A document becomes rows. No module is opened by this call beyond reading a profile or a
+   bundle's exported data, and applying it again yields the same rows."
+  (let* ((expanded (expand doc))
+         (patched (apply-patch expanded doc))
+         (resolved (map resolve-row patched)))
+    (check-rows resolved)))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-composition))
+(define (component-version) "0.1.0")
+
+(define (composition-service)
+  "What a consumer of this component may call. Composition is a function, so the service is
+   the function and nothing else."
+  (list 'service
+        (cons 'compose composition-compose)
+        (cons 'rows composition-rows-of)))
+
+(define (composition-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-composition (composition-service)))

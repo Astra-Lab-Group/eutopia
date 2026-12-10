@@ -2,7 +2,9 @@
 ;;
 ;;   guix shell -D -f guix.scm -- make check
 
-(use-modules (gnu packages python)
+(use-modules (gnu packages guile)
+             (gnu packages python)
+             (gnu packages python-xyz)
              (guix build-system trivial)
              (guix gexp)
              (guix packages))
@@ -14,11 +16,15 @@
   (build-system trivial-build-system)
   (arguments
    (list #:builder #~(mkdir-p (string-append #$output "/share"))))
-  (inputs (list python))
-  (synopsis "Development environment for the harness documents")
+  (inputs (list guile-3.0
+                guile-json-4
+                python
+                python-mkdocs
+                python-mkdocs-material
+                python-pymdown-extensions))
+  (synopsis "Development environment for the harness core")
   (description
-   "The Python interpreter the document checks use. This repository is documents; it has
-no code to compile, and a larger environment would be a sign that something that is not a
-document has moved in.")
+   "Guile, and the Python interpreter and site toolchain the document checks use. The
+components' own dependencies arrive when the components do.")
   (home-page "https://example.invalid")
   (license #f))

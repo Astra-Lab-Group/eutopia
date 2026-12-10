@@ -1,0 +1,50 @@
+# Bilingual-pair consistency record for agent.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Agent
+  en: 7368d56fdafac4b2
+  zh: 48d4b449545e386c
+/2/2:  # Agent › The service
+  en: 0f0236c0f63a879a
+  zh: 9e5bc2a43b6432a0
+/3/3:  # Agent › Scope
+  en: 504f9448d5173c6d
+  zh: 93c638f15ae91f49
+/4/4:  # Agent › The interface
+  en: ecb45c83b769191f
+  zh: 3b26f99c06d8a529
+/5/5:  # Agent › The registry and the loop
+  en: a7fb2bc865d24d42
+  zh: c225e51bf1d3c489
+/6/6:  # Agent › What a creation transaction covers
+  en: 335ba222f59e9278
+  zh: 199eef64193b63bd
+/7/7:  # Agent › The loop
+  en: bfca799c1ede1f90
+  zh: 997ed2649568bff0
+/7/8/8:  # Agent › The loop › The window
+  en: a82407b4ba88fa90
+  zh: 326f60b098bb8a12
+/7/9/9:  # Agent › The loop › Where the provider comes from
+  en: 9a02b8007ec6ef02
+  zh: 212c6967cb3fe573
+/7/10/10:  # Agent › The loop › Compaction
+  en: 0921e059556010e5
+  zh: 60b8fa35faed3a36
+/7/11/11:  # Agent › The loop › When the provider refuses for length
+  en: 822ba808e6cb21a3
+  zh: be421930124a2c5f
+/7/12/12:  # Agent › The loop › What the record holds
+  en: 01b026eaf0670dc7
+  zh: f35bbc6523efa2d1
+/8/8:  # Agent › Contributing text
+  en: b1fcd70c8456154b
+  zh: 685b537280130af3
+/9/9:  # Agent › The prompt assembler
+  en: 2f0677891e5e2a2b
+  zh: f854465e54334e55
+/10/10:  # Agent › What the agent layer guarantees
+  en: 8a59132d191075c6
+  zh: 6c5ced9c8d43f68f
