@@ -5,13 +5,13 @@
 #   python3 scripts/verify-pairing.py --write
 /1:  # Eutopia
   en: c6a8cc55074c6482
-  zh: 0d4c26ab14c40651
+  zh: cbf44acfd6b5f55c
 /2/2:  # Eutopia › What this project claims
   en: b44cf957e57ee8a3
-  zh: 2ea2066c5bc42b45
+  zh: 0e4e76d3b2feb343
 /3/3:  # Eutopia › Documentation
-  en: 2d4e33d04606aa0a
-  zh: 6c1906a4abc4d6ea
+  en: b9287923209e3f7f
+  zh: 37c10fb4646558e7
 /4/4:  # Eutopia › Working on it
   en: cea4115fc51578dc
   zh: c53d35f9b348deaa

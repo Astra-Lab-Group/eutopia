@@ -39,6 +39,11 @@ Claim 1 is the load-bearing one. If it fails, the project has no argument.
 |:--|:--|:--|
 | [Architecture](docs/explanation/architecture.md) | reference | what the system is, and what may cross each boundary |
 | [Instance](docs/reference/instance.md) | reference | what an instance document declares and what loading does |
+| [Assembly](docs/reference/assembly.md) | reference | how a document becomes running components, and how one is replaced |
+| [Program](docs/reference/program.md) | reference | how a deployment turns a document into something a person runs |
+| [Agent](docs/reference/agent.md) | reference | the registry, the loop, the prompt and the record it drives |
+| [Model](docs/reference/model.md) | reference | the model vocabulary, providers, formats and failures |
+| [Credentials](docs/reference/credentials.md) | reference | where a secret comes from, and what may read it |
 | [Isolation](docs/reference/isolation.md) | reference | how the processes the harness starts are constrained |
 | [Protocol](docs/reference/protocol.md) | reference | the outward interface: transport, sessions, capabilities |
 | [Session](docs/reference/session.md) | reference | how a task is recorded, projected and compacted |

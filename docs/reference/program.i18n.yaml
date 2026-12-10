@@ -1,0 +1,20 @@
+# Bilingual-pair consistency record for program.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Program
+  en: 834025b9717ca0c0
+  zh: e8eade15b69492cc
+/2/2:  # Program › Scope
+  en: cc880ba18ce4aab2
+  zh: 3c26b2af022a356c
+/3/3:  # Program › The program is not a component
+  en: 35eb9e8508e588b7
+  zh: d84d59c63a68f664
+/4/4:  # Program › What it reports
+  en: e8e493c2171255ae
+  zh: 8b51ffb235c3eea0
+/5/5:  # Program › What it is not
+  en: a4decb60fe8a6cff
+  zh: d24360887665b52f

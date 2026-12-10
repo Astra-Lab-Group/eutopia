@@ -104,10 +104,10 @@ an agent needs the next layer, and it is part of the release:
 | Program | `eutopia`, an executable that loads an instance document and runs one task | the package layer |
 | Instance | the user's own instance document | nothing — it is a deployment decision |
 
-**The program is `boot`: a document path becomes a runnable harness.** It lives in `eutopia`,
-the core package, because it is the composition's own work — read, compose, start, hand the
-loop to the shell — and it depends on no frontend. A deployment that runs no command line
-carries no shell; the program that starts it is not a frontend either.
+**The program is `boot`: a document path becomes a runnable harness.** It ships in the `eutopia`
+package as an executable, next to the components rather than as one of them: it is what loads a
+document, so no document names it. [Program](../reference/program.md) states what it does and
+what it is not.
 
 ```sh
 eutopia --instance ./local.scm "list the files here"
