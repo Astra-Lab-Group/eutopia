@@ -33,15 +33,18 @@
 /9/9:  # Assembly › Policy
   en: 596336242ed44511
   zh: ea7b47bc2cf41eb6
-/10/10:  # Assembly › Changing the set
+/10/10:  # Assembly › Configuration reaches the component
+  en: f529188b1f96478e
+  zh: ed922e1522399abd
+/11/11:  # Assembly › Changing the set
   en: 9d46ce85c3ecae53
   zh: 069f2e5cd4f0563b
-/11/11:  # Assembly › Hot reload
+/12/12:  # Assembly › Hot reload
   en: 3c26629edf1b04d5
   zh: d84980e139123d68
-/12/12:  # Assembly › Editing a document
+/13/13:  # Assembly › Editing a document
   en: eeec5b67a797cb15
   zh: d795bdada632009f
-/13/13:  # Assembly › What the assembly layer guarantees
+/14/14:  # Assembly › What the assembly layer guarantees
   en: b6910545ca926762
   zh: fbf73c4fbc200c80
