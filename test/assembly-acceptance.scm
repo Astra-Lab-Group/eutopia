@@ -1,0 +1,103 @@
+;;; The 0.1.0 acceptance condition this suite exists for: an instance document alone
+;;; produces a running harness.
+;;;
+;;; assembly.md §Composition: profile expansion, patch application and resolution produce
+;;; rows with no module opened. §The interface: assembly turns rows into a running instance
+;;; through the kernel.
+;;;
+;;; The document here is written as data, the way `loader-read` would produce it.
+
+(use-modules (srfi srfi-1)
+             (ice-9 format)
+             (eutopia service)
+             (eutopia session)
+             (eutopia cordis)
+             (eutopia composition)
+             (eutopia assembly))
+
+(define passed 0)
+(define failed 0)
+
+(define-syntax check-that
+  (syntax-rules ()
+    ((_ description expr)
+     (let ((result (catch #t (lambda () expr)
+                          (lambda (key . args) (cons 'raised (cons key args))))))
+       (if (eq? result #t)
+           (begin (format #t "ok   ~a~%" description) (set! passed (+ passed 1)))
+           (begin (format #t "FAIL ~a~%     got: ~s~%" description result)
+                  (set! failed (+ failed 1))))))))
+
+(define (a-row id name . rest)
+  (append (list 'component (list 'id id) (list 'name name))
+          rest))
+
+;;; ---------------------------------------------------------------------------
+;;; A document names a profile, and the profile names bundles.
+;;; ---------------------------------------------------------------------------
+
+(check-that "a document naming only a profile composes to the profile's rows"
+  (let ((rows (composition-compose (list (cons 'profile 'base)))))
+    (and (pair? rows)
+         (if (every (lambda (r) (assq 'module (cdr r))) rows) #t #f))))
+
+(check-that "the rows the base profile produces name modules, not paths"
+  (let ((rows (composition-compose (list (cons 'profile 'base)))))
+    (if (every (lambda (r) (list? (cdr (assq 'module (cdr r))))) rows) #t #f)))
+
+(check-that "a document naming a component no module provides fails before anything starts"
+  (eq? #t (catch #t
+            (lambda ()
+              (composition-compose
+               (list (cons 'components (list (a-row 'x 'eutopia-nothing
+                                                    (list 'version "0.1.0"))))))
+              #f)
+            (lambda (key . args) #t))))
+
+(check-that "a document writing both a profile and components is a construction error"
+  (eq? #t (catch #t
+            (lambda ()
+              (composition-compose
+               (list (cons 'profile 'base)
+                     (cons 'components (list (a-row 's 'eutopia-session
+                                                     (list 'version "0.1.0"))))))
+              #f)
+            (lambda (key . args) #t))))
+
+;;; ---------------------------------------------------------------------------
+;;; Rows become a running instance.
+;;; ---------------------------------------------------------------------------
+
+(check-that "assembly starts the composed rows, and stops them again"
+  (let* ((rows (composition-compose (list (cons 'profile 'base))))
+         (instance (assembly-start rows)))
+    (and (assembly-instance? instance)
+         (pair? (assembly-instance-components instance))
+         (eq? (assembly-stop instance) 'stopped))))
+
+(check-that "the components an instance activated are the rows it was given"
+  (let* ((rows (composition-compose (list (cons 'profile 'base))))
+         (instance (assembly-start rows))
+         (activated (assembly-instance-components instance)))
+    (let ((same (every (lambda (id)
+                         (any (lambda (r) (eq? (cadr (assq 'id (cdr r))) id)) rows))
+                       activated)))
+      (assembly-stop instance)
+      same)))
+
+;;; ---------------------------------------------------------------------------
+;;; The whole path: a document reaches a component through the context.
+;;; ---------------------------------------------------------------------------
+
+(check-that "a composed row's effect body runs, and what it provides is reachable"
+  (let* ((rows (composition-compose
+                (list (cons 'components
+                            (list (a-row 'llm 'eutopia-llm (list 'version "0.1.0")))))))
+         (instance (assembly-start rows))
+         (root (assembly-instance-root instance)))
+    (let ((service (ctx-ref root 'eutopia-llm)))
+      (assembly-stop instance)
+      (and service (procedure? (service-ref service 'call))))))
+
+(format #t "~%~a passed, ~a failed~%" passed failed)
+(exit (if (zero? failed) 0 1))

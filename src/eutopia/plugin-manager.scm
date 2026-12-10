@@ -7,12 +7,13 @@
 ;;; classifies a change into one of three levels so the caller knows how much to rebuild.
 
 (define-module (eutopia plugin-manager)
+  #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            plugin-manager-effect-body plugin-manager-service service-ref
+            plugin-manager-effect-body plugin-manager-service
             change-classify
             plugin-manager-add plugin-manager-remove plugin-manager-replace
             plugin-manager-entries
@@ -120,11 +121,6 @@
 
 (define (component-provides) '(eutopia-plugin-manager))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "eutopia-plugin-manager: the service has no" key))))
 
 (define (plugin-manager-service)
   "What a consumer of this component may call."

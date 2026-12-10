@@ -4,6 +4,7 @@
 ;;; state; the state is projected from the record. An entry is never modified once written.
 
 (define-module (eutopia session)
+  #:use-module (eutopia service)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 format)
@@ -11,7 +12,7 @@
   ;; The component contract: what this module provides, its version, the effect body the
   ;; kernel calls, and the service a consumer reads from the context.
   #:export (component-provides component-version
-            session-effect-body session-service service-ref
+            session-effect-body session-service
             ;; The record is a value: its constructors and accessors are the types the
             ;; service's operations pass through, not a call path to the component.
             session-open session-append session-entries
@@ -122,12 +123,6 @@
 
 (define (component-provides) '(eutopia-session))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE. Asking for one the service does not carry is an error
-   at the call site rather than a #f discovered later."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "session: the service has no" key))))
 
 (define (session-service)
   "What a consumer of this component may call. A record is a value the caller holds; the

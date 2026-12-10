@@ -75,3 +75,7 @@ acceptance:
 # difference between testing the source and testing last week's build.
 	rm -f test/acceptance.scm.go
 	guile -L src -L ../eutopia-cordis/src test/acceptance.scm
+	@echo ""
+	@echo "# The assembly path: a document alone produces a running instance."
+	rm -f test/assembly-acceptance.scm.go
+	guile -L src -L ../eutopia-cordis/src test/assembly-acceptance.scm

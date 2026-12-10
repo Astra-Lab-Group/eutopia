@@ -198,14 +198,17 @@ warning, because the deployment asked for two different things.
 Every component in this harness has the same shape. A component's own document names the key
 it publishes and what its service carries, and states how it follows the shape below.
 
-**A component module exports exactly four things.**
+**A component module exports exactly three things.**
 
 | Export | What it is |
 |:--|:--|
 | `component-provides` | The component names this module provides, as a list of symbols |
 | `component-version` | The version this module is, as a string |
 | `<name>-effect-body` | The procedure the kernel calls as `(body instance-ctx config)` |
-| `<name>-service` | The keyed set of procedures this component offers |
+
+**A service is read with one procedure, shared by every consumer.** `service-ref` lives in
+`(eutopia service)`; a component does not export a reader of its own, and a module that did
+would give a consumer two names for one operation.
 
 **An operation is reached by asking the service for it, not by calling the module.**
 

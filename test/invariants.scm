@@ -768,10 +768,10 @@
 
 (define (component-contract-holds? module)
   (let ((iface (module-export-list module)))
-    ;; `memq` returns the tail, not #t: the harness treats only #t as a pass.
+    ;; assembly.md §What a component is: the module exports what it provides and the
+    ;; version it is. `memq` returns the tail, not #t: the harness treats only #t as a pass.
     (and (if (memq 'component-provides iface) #t #f)
-         (if (memq 'component-version iface) #t #f)
-         (if (memq 'service-ref iface) #t #f))))
+         (if (memq 'component-version iface) #t #f))))
 
 (check-that "eutopia-session exports the component contract"
   (component-contract-holds? '(eutopia session)))
@@ -802,6 +802,77 @@
 
 (check-that "eutopia-plugin-manager exports the component contract"
   (component-contract-holds? '(eutopia plugin-manager)))
+
+
+;;; ---------------------------------------------------------------------------
+;;; Composition and assembly.
+;;;
+;;; assembly.md: `composition-compose` turns a document into rows with no side effect, and
+;;; `assembly-start` turns rows into a running instance. Profile expansion, patch
+;;; application, and resolution by name are composition's; the kernel is assembly's.
+;;; ---------------------------------------------------------------------------
+
+(check-that "eutopia-composition exports its contract"
+  (component-contract-holds? '(eutopia composition)))
+
+(check-that "eutopia-assembly exports its contract"
+  (component-contract-holds? '(eutopia assembly)))
+
+(check-that "a document naming components directly composes to those rows"
+  (let* ((doc (list (cons 'components
+                          (list (list 'component (list 'id 'llm)
+                                      (list 'name 'eutopia-llm)
+                                      (list 'version "0.1.0"))))))
+         (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
+         (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
+         (rows (compose doc)))
+    (and (pair? rows)
+         (equal? (row-id (car rows)) 'llm))))
+
+(check-that "a profile expands to its bundles' rows, in the order the bundles are listed"
+  (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
+         (row-name (module-ref (resolve-module '(eutopia composition)) 'composition-row-name))
+         (rows (compose (list (cons 'profile 'base)))))
+    (and (pair? rows)
+         ;; The base bundle's first row is the session, which every deployment needs.
+         (any (lambda (r) (eq? (row-name r) 'eutopia-session)) rows))))
+
+(check-that "a patch applies once, after every bundle"
+  (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
+         (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
+         (row-config (module-ref (resolve-module '(eutopia composition)) 'composition-row-config))
+         ;; The base bundle's llm row carries no config. The patch adds one; the row it
+         ;; lands on is the bundle's, so the field proves the patch reached it.
+         (doc (list (cons 'profile 'base)
+                    (cons 'patch (list (list 'component
+                                             (list 'id 'llm)
+                                             (list 'config '((window 128000))))))))
+         (rows (compose doc))
+         (llm (find (lambda (r) (eq? (row-id r) 'llm)) rows)))
+    (and llm
+         (equal? (row-config llm) '((window 128000))))))
+
+(check-that "a document naming a component no module provides fails before anything starts"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (cons 'components
+                                  (list (list 'component (list 'id 'x)
+                                              (list 'name 'eutopia-does-not-exist)
+                                              (list 'version "0.1.0")))))))
+                   (lambda (key . args) #t))))
+    (eq? outcome #t)))
+
+(check-that "components and profile are alternatives, and writing both is a construction error"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (cons 'components (list (list 'component (list 'id 'a)
+                                                         (list 'name 'eutopia-session)
+                                                         (list 'version "0.1.0"))))
+                            (cons 'profile 'base))))
+                   (lambda (key . args) #t))))
+    (eq? outcome #t)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
