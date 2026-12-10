@@ -49,27 +49,19 @@ the output was not read.
 
 ## Write an instance document
 
-The smallest running instance:
+The smallest instance that answers a task. It names five components: the record, the registry,
+the loop, the model, and the shell.
 
 ```scheme
 (eutopia
   (instance (name "local") (role executor))
   (components
-    (component (id subprocess)
-               (name eutopia-subprocess)
-               (version "0.1.0"))
-    (component (id sandbox)
-               (name eutopia-sandbox)
-               (version "0.1.0"))
-    (component (id terminal)
-               (name eutopia-tool-terminal)
-               (version "0.1.0")
-               (inject sandbox subprocess))
-    (component (id llm)
-               (name eutopia-llm)
-               (version "0.1.0")
+    (component (id session) (name eutopia-session)    (version "0.1.0"))
+    (component (id agent)   (name eutopia-agent)      (version "0.1.0"))
+    (component (id loop)    (name eutopia-agent-loop) (version "0.1.0"))
+    (component (id cli)     (name eutopia-cli)        (version "0.1.0"))
+    (component (id llm)     (name eutopia-llm)        (version "0.1.0")
                (config ((format chat-completion)
-                        (auth api-key)
                         (endpoint "https://api.deepseek.com/v1")
                         (model "deepseek-chat")
                         (credential "deepseek/api-key")
@@ -77,11 +69,19 @@ The smallest running instance:
 ```
 
 **A provider is a `config` entry, not a component.** `format` is the request and the reply;
-`auth` is where the credential comes from. [Model](../reference/model.md) states both, and
-which vendors each covers.
+the credential is a reference this layer resolves. [Model](../reference/model.md) states both,
+and which vendors each covers.
+
+**A component the document names arrives from the channel.** `eutopia-session` is a component in
+the `eutopia` package, not a package of its own: the package layer is the substitution boundary,
+and a document names components rather than packages.
 
 Structure is in [Instance](../reference/instance.md). **`role` is mandatory.** Loading fails without it;
 there is no default role.
+
+**A task with a tool needs the tools too.** The five above answer in one model call; a task that
+uses a tool also names `eutopia-tool-terminal` with `eutopia-sandbox` and `eutopia-subprocess`
+behind it, as the [confinement how-to](../reference/isolation.md) describes.
 
 ## Run
 
@@ -89,20 +89,26 @@ there is no default role.
 eutopia --instance ./local.scm "list the files in this directory"
 ```
 
-One task, one run, one output. 0.1.0 has no resident mode.
+One task, one run, one output. 0.1.0 has no resident mode, and the shell holds no state between
+runs: a second invocation is a new process reading the same document, not a continuation.
 
 ## Verify
 
-Three checks, all required:
+Two checks, both real in this release:
 
 | Check | Expected |
 |:--|:--|
-| Version | `eutopia --version` prints a version |
-| Sandbox | A task that tries to write outside the working directory is refused |
-| Session | A second task can see the first task's record |
+| The channel is read | `guix describe` lists `astra-guix` with a commit |
+| The harness runs | The command answers the task and exits zero |
 
-**The sandbox check is not optional.** An installation whose sandbox is not in force looks
-entirely normal until it needs to prevent something.
+**A document naming a component no package provides fails before anything starts.** That is the
+check worth running on a new deployment: rename a component in the document, confirm the run
+reports the missing name rather than producing an answer.
+
+**The sandbox check needs a task that tries it.** An installation whose confinement is not in
+force looks entirely normal until it needs to prevent something; the check is a task that writes
+outside the working directory and is refused. It is a property of the deployment, so it is
+verified on the deployment rather than by the installer.
 
 ## Common failures
 

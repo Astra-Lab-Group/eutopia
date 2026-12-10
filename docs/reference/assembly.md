@@ -72,6 +72,23 @@ only a path reaches a running instance in one call, and the three stages are not
 against a later version of the file. A path with no document is an error, and nothing
 starts.
 
+**`boot` turns a document path into a harness that answers one task.** It is the program's
+entry, and it is this layer's work because every step of it is: read, compose, start, wire the
+model service's call into the loop, and hand that to the shell.
+
+```scheme
+(boot "/etc/eutopia/instance.scm")
+;; => a procedure of one task, answering with the loop's conclusion
+```
+
+**It wires what the document already provides.** The model layer publishes a call and knows
+nothing of a loop; the loop needs a call and knows nothing of a provider. `boot` is the place
+those two become one running harness, and it adds no component to the document that named them.
+
+**A document whose components cannot complete a task fails at boot.** A missing format, an
+unregistered name, a loop with no model: each is reported before a task starts, so a
+deployment learns that its document is wrong rather than watching a run produce nothing.
+
 **The plugin manager changes entries, not processes.** Removing an entry causes the kernel to
 unload the component, which is an effect of the change rather than an action the manager
 performs.
