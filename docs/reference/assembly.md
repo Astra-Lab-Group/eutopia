@@ -195,8 +195,8 @@ warning, because the deployment asked for two different things.
 
 ## What a component is
 
-Every component in this harness has the same shape. This section states it once; each
-component's own document states what its service carries, and nothing re-states the shape.
+Every component in this harness has the same shape. A component's own document names the key
+it publishes and what its service carries, and states how it follows the shape below.
 
 **A component module exports exactly four things.**
 
@@ -239,10 +239,6 @@ untouched.
 procedures it likes; what it may not do is export one as a way to call the component. The
 test: a consumer can work without the module being loaded by name. If it can, the component
 has a second interface.
-
-**A component's own document does not repeat this section.** It states which key the component
-publishes, what operations the service carries and what each means — the part that is
-particular to it. The shape above is the same for every component and is stated here once.
 
 ## Policy
 
