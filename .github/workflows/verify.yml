@@ -1,25 +1,19 @@
 name: verify
 
-# GitHub reads this file. Forgejo reads .forgejo/workflows/verify.yml instead —
-# the two platforms need different job shapes, so they get one file each:
+# One file, two platforms. GitHub starts the executor image as the job's `container:`;
+# Forgejo's own runner already is one, so it takes no container. The step list is identical
+# on both — one platform passing must mean the other would — and only `runs-on` and
+# `container:` differ, which is what the matrix varies.
 #
-#   GitHub  — a hosted ubuntu runner starts the executor image as the job's
-#             `container:`, so the job runs inside it.
-#   Forgejo — the self-hosted runner *is* the executor image; `runs-on` selects
-#             its label and no `container:` is involved.
+# Nothing here calls apt, pip or npm. A missing tool is added to `guix.scm`, which is the
+# same file a contributor uses, and everything runs through `make`.
 #
-# Forgejo prefers .forgejo/workflows/ and only falls back to this directory when
-# that one does not exist, so the two never collide.
-#
-# The step list is otherwise identical, deliberately: one platform passing must
-# mean the other would. Keep the two files in step when editing steps.
-#
-# Nothing here calls apt, pip or npm. A missing tool is added to `guix.scm`, which is
-# the same file a contributor uses, and everything runs through `make`.
+# The two gates are separate steps so a failure says which one it is: the documents are
+# consistent, or the implementation satisfies them.
 
 on:
   push:
-    branches: [master]
+    branches: [master, development]
   pull_request:
   workflow_dispatch:
 
@@ -33,17 +27,26 @@ concurrency:
 jobs:
   check:
     name: check
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
-      # guix-daemon's build sandbox calls clone(2); the default seccomp profile
-      # blocks the namespaces it needs.
-      options: --privileged
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    # guix-daemon's build sandbox calls clone(2); the default seccomp profile blocks the
+    # namespaces it needs. Forgejo's runner passes nothing here.
+    options: ${{ matrix.options }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            container: ghcr.io/zhen-linhuo/reproducible-executors/executor-guixsd:latest
+            options: --privileged
+          - runner: reproducible-guixsd
+            container: ""
+            options: ""
     steps:
-      # The executor image's tools live in the Guix system profile, not /usr/bin, and
-      # its CA bundle is not where TLS clients look by default. Both must be in place
-      # before checkout, because checkout resolves the Guix git.
+      # The executor image's tools live in the Guix system profile, not /usr/bin, and its CA
+      # bundle is not where TLS clients look by default. Both must be in place before
+      # checkout, because checkout resolves the Guix git.
       - name: put the system profile on PATH
         run: echo "/run/current-system/profile/bin" >> "$GITHUB_PATH"
 
@@ -61,9 +64,9 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # A runner starts this container with `--entrypoint tail`, so the OS never boots
-      # and no daemon is running. `guix --version` still answers (it is local); anything
-      # that builds fails with `failed to connect to /var/guix/daemon-socket/socket`.
+      # A runner starts this container with `--entrypoint tail`, so the OS never boots and
+      # no daemon is running. `guix --version` still answers (it is local); anything that
+      # builds fails with `failed to connect to /var/guix/daemon-socket/socket`.
       - name: start guix-daemon
         run: |
           /run/current-system/profile/bin/guix-daemon \
@@ -86,5 +89,5 @@ jobs:
       - name: Pairing, contract, links and privacy
         run: guix shell -D -f guix.scm -- make docs
 
-      - name: The contracts as assertions, and the harness assembled
+      - name: The contracts as assertions
         run: guix shell -D -f guix.scm -- make impl acceptance
