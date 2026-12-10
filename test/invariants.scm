@@ -592,6 +592,22 @@
                (equal? (assq 'Authorization (cdr (assq 'headers request)))
                        (cons 'Authorization "Bearer sk-test")))))))
 
+;; model.md §Streaming and the reply: "a field the format has no value for is omitted, not sent
+;; as a value that is not one". An endpoint that receives `tools` expects an array, so a request
+;; with no tools leaves the field out — sending `false` is refused.
+(check-that "a request with no tools omits the field"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-request))
+        #f
+        (let* ((build (module-ref mod 'chat-completion-request))
+               (body (cdr (assq 'body (build (list (cons 'endpoint "https://e.invalid/v1")
+                                                   (cons 'model "m")
+                                                   (cons 'credential "k")
+                                                   (cons 'messages '())
+                                                   (cons 'tools '())))))))
+          (and (not (assq 'tools body))
+               #t)))))
+
 ;; model.md: "A message is a sequence of content blocks." A reply is read into that, so
 ;; nothing above this layer sees the provider's shape.
 (check-that "a reply becomes the harness's message vocabulary"

@@ -190,6 +190,45 @@ and cannot be less than a built-in one.
 against this component's contract. That is a distribution, not a component, and it adds no row
 to the component tables.
 
+### Streaming and the reply
+
+**A format says whether the endpoint streams, and the entry decides.** `chat-completion` returns
+an event stream unless the entry asks otherwise, so a provider that reads a whole response as
+one document is reading the wrong thing: the endpoint answered `200`, the body is `text/event-stream`,
+and no key of a completion is at its top level.
+
+**`(stream no)` asks for one document.** It is what a deployment sets when it reads the reply
+itself or when its endpoint only answers whole; the format then sends the request without a
+stream and reads one object.
+
+**`(stream yes)` is the default, because it is what the endpoint does.** The format reads the
+stream to the end and assembles the reply from its deltas — text pieces joined, tool calls
+collected by index — so the loop receives one message either way. The loop does not stream:
+what it is given is a reply, not a sequence of events, and the surface that wants to show text
+as it arrives is the one that asks the format for events.
+
+**A field the format has no value for is omitted, not sent as a value that is not one.** An
+endpoint that receives `tools` at all expects an array, so a request with no tools leaves the
+field out; sending `false` is refused, and so is an empty object where an array is expected.
+The same holds for any field whose absence is the honest answer.
+
+**A stream that never ends is a transport failure, not a hang.** The read is bounded by the
+entry's `timeout`, and an endpoint that stops sending without ending the stream is reported
+rather than waited on.
+
+**A format that speaks over the network needs a JSON reader and an HTTP client, and this
+repository does not carry them.** `chat-completion`, `responses`, `anthropic` and `google` live
+in their own module, `(eutopia llm formats)`, so a deployment that registers only a format of
+its own — a scripted one in a test, a local model behind a socket — installs neither.
+
+**The module is part of this component's distribution, not a second component.** It has no
+independent lifecycle: it registers its formats into the table when it is loaded, and nothing
+reaches it by a service key.
+
+```scheme
+(use-modules (eutopia llm formats))   ;; registers the four
+```
+
 ### What the built-in formats cost
 
 **A format that speaks over the network needs a JSON reader and an HTTP client, and this
