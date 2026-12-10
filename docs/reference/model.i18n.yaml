@@ -27,9 +27,9 @@
 /8/8:  # Model › Providers
   en: eb0e4601daae4c2d
   zh: 1ed261105cbc39e6
-/8/9/9:  # Model › Providers › Detecting the format
-  en: d83fa4c26e158f59
-  zh: 9a76f6181fc19874
+/8/9/9:  # Model › Providers › Finding which format an endpoint speaks
+  en: 1a4ac2f4431e3d1d
+  zh: e280dd2ff56f2c4c
 /8/10/10:  # Model › Providers › The window of a model
   en: c44e0d82f2de0373
   zh: d6e2c6d4973d315d
