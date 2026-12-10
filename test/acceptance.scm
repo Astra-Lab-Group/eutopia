@@ -200,6 +200,37 @@
            (equal? (car step2) 'done)
            (equal? (cadr step2) '(concluded "the tool said hello"))))))
 
+;; 1b. `agent-loop-run` is the same loop driven to the end.
+;;
+;; The step form answers `(done payload)`; the run form answers the payload, because a caller
+;; asking for one call wants the result rather than a tag it must strip. A failure comes back
+;; the same way -- the loop stopped on it, so the caller is told it, and the kind is unchanged
+;; so it can branch rather than parse prose.
+(check-that "one call drives a task to its conclusion"
+  (let* ((record (open-record "task-1b"))
+         (box (make-recorder))
+         (provider (make-provider box
+                    (list (call-reply "r1b" 'echo (list (cons 'text "hello")))
+                          (text-reply "the tool said hello"))))
+         (surface (make-surface
+                   (list (cons 'echo (list (cons 'description "Echo the text back.")
+                                           (cons 'parameters '(object (text string)))
+                                           (cons 'execute (lambda (args)
+                                                            (let ((p (assq 'text args)))
+                                                              (and p (cdr p))))))))))
+         (agent-entry (make-agent 'a1b record)))
+    (agent-loop-configure! (list 'provider provider) (list 'tools surface) (list 'window 200000))
+    (equal? (agent-loop-run agent-entry (task "echo hello"))
+            '(concluded "the tool said hello"))))
+
+(check-that "a run returns the failure the loop stopped on"
+  (let* ((record (open-record "task-1c"))
+         (provider (lambda (request) (make-failure 'rate-limited "slow down")))
+         (agent-entry (make-agent 'a1c record)))
+    (agent-loop-configure! (list 'provider provider))
+    (equal? (agent-loop-run agent-entry (task "fail"))
+            '(failed rate-limited))))
+
 ;; 2. The model is shown the tools the step admitted, and nothing else.
 ;;
 ;; A tool the step did not admit must not be described, or the model will call what it can
