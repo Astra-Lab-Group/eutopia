@@ -292,17 +292,14 @@ ships one.
 **Build order within this release.** The release chooses the set; dependencies order it.
 Four batches, each buildable once the batch before it exists:
 
-| Batch | Components | Count | Delivered |
-|:--|:--|--:|:--|
-| 1 | `eutopia-cordis` | 1 | `eutopia-cordis` |
-| 2 | agent, keyring, llm, loader, permission, session, subprocess, tool-credential, tools | 9 | permission, subprocess |
-| 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 | sandbox, sandbox-policy |
-| 4 | cli, compaction, tool-terminal | 3 | |
+| Batch | Components | Count |
+|:--|:--|--:|
+| 1 | `eutopia-cordis` | 1 |
+| 2 | agent, keyring, llm, loader, permission, session, subprocess, tool-credential, tools | 9 |
+| 3 | agent-loop, plugin-manager, sandbox, session-persistence, session-projection, system-prompt, token-meter | 7 |
+| 4 | cli, compaction, tool-terminal | 3 |
 
-**The batches order dependencies, and the dependencies have not changed; what has changed is
-which components already exist.** `eutopia-execution` delivered `sandbox` alongside its batch-2
-components, so `tool-terminal` (batch 4) and `compaction` (batch 4) now have their dependencies
-met and can be built.
+**All four batches are built**, each with assertions written from its own document.
 
 **Components inside a batch are independent and can be built in any order.** A component
 appears in the batch after the last component it depends on.
