@@ -78,11 +78,17 @@
 ;; ---------------------------------------------------------------------------
 
 (define (scripted-format request)
-  (llm-message (list 'role 'assistant)
-               (list 'content
-                     (list (text-block
-                            (string-append "answered by "
-                                           (or (assq-ref request 'model) "?")))))))
+  ;; The credential reaches a format as a value: model.md says this layer resolves a reference
+  ;; and the provider never reads a store. Echoing it is how the test sees which value arrived.
+  (let ((credential (assq-ref request 'credential)))
+    (llm-message (list 'role 'assistant)
+                 (list 'content
+                       (list (text-block
+                              (string-append "answered by "
+                                             (or (assq-ref request 'model) "?")
+                                             (if credential
+                                                 (string-append " with " credential)
+                                                 ""))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Reading a service from a running instance
@@ -225,6 +231,32 @@
       (assembly-stop instance)
       (and (equal? status 0)
            (equal? (get-output-string answer) "answered by scripted-model")))))
+
+;; model.md §Providers: "`env:NAME` is read from the environment ... The layer resolves a
+;; reference through a resolver the harness installs." The harness is the reader; the provider
+;; receives a value.
+(define env-document-path
+  (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-boot-env.scm"))
+
+(check-that "a credential reference is resolved from the environment"
+  (lambda ()
+    (setenv "EUTOPIA_TEST_KEY" "resolved-secret")
+    (call-with-output-file env-document-path
+      (lambda (port)
+        (display "(eutopia\n" port)
+        (display "  (instance (name \"env\") (role executor))\n" port)
+        (display "  (components\n" port)
+        (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+        (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+        (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n" port)
+        (display "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n" port)
+        (display "               (config ((format scripted)\n" port)
+        (display "                        (model \"scripted-model\")\n" port)
+        (display "                        (endpoint \"memory://\")\n" port)
+        (display "                        (credential \"env:EUTOPIA_TEST_KEY\")\n" port)
+        (display "                        (window 200000))))))\n" port)))
+    (equal? ((boot env-document-path) "what is this")
+            "answered by scripted-model with resolved-secret")))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

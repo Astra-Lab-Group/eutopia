@@ -9,6 +9,7 @@
   #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-13)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
@@ -66,13 +67,18 @@
 ;; A module-level pair would make two loads the same load: a second deployment configuring
 ;; its own provider would reconfigure the first.
 (define (llm-make)
-  "One load's provider and configuration."
-  (vector #f '()))
+  "One load's provider, configuration and credential resolver."
+  (vector #f '() #f))
 
 (define (llm-provider-of m) (vector-ref m 0))
 (define (llm-config-of m) (vector-ref m 1))
 (define (llm-set-provider! m p) (vector-set! m 0 p))
 (define (llm-set-config! m c) (vector-set! m 1 c))
+;; model.md §Providers: "The layer resolves a reference through a resolver the harness
+;; installs." The resolver belongs to the load, so a provider configured later — after the
+;; harness is running — resolves through the same procedure.
+(define (llm-resolver-of m) (vector-ref m 2))
+(define (llm-set-resolver! m r) (vector-set! m 2 r))
 
 ;; The load a call belongs to, as a dynamic parameter. A service closes over its load and
 ;; calls run inside it, so two loads never see each other's provider. A deployment that
@@ -179,7 +185,27 @@
   (let ((p (and (list? config) (assq key (filter pair? config)))))
     (and p (pair? (cdr p)) (cadr p))))
 
-(define (llm-build-provider config)
+(define (credential-reference? value)
+  "Whether VALUE names a source rather than carrying one."
+  (and (string? value)
+       (or (string-prefix? "env:" value)
+           (string-prefix? "keyring:" value))))
+
+(define (credential-value config load)
+  "The credential for one request.
+
+   model.md §Providers: \"it resolves per request\" — a reference is looked up each time, so a
+   rotated value reaches the next call and a provider configured while the harness runs resolves
+   through the same procedure as one configured at boot."
+  (let ((credential (config-field config 'credential)))
+    (if (credential-reference? credential)
+        (let ((resolver (llm-resolver-of load)))
+          (unless resolver
+            (throw 'llm-no-resolver credential))
+          (resolver credential))
+        credential)))
+
+(define* (llm-build-provider config #:optional (load #f))
   "Build the provider the entry in CONFIG describes: the format it names, shaped around the
    endpoint, model and credential it carries.
 
@@ -207,7 +233,7 @@
     ;; The effect body resolves a credential reference before the provider is built, so what
     ;; travels here is a value. A provider that needs one asks for one; this layer does not
     ;; read the environment to find it.
-    (let ((credential (config-field config 'credential))
+    (let ((load (or load (current-load)))
           (auth (config-field config 'auth))
           (auth-header (config-field config 'auth-header))
           (auth-query (config-field config 'auth-query)))
@@ -215,7 +241,7 @@
         (implementation
          (append (list (cons 'endpoint endpoint)
                        (cons 'model model)
-                       (cons 'credential credential)
+                       (cons 'credential (credential-value config load))
                        ;; model.md §Providers: `auth` names the form, and the placement is the
                        ;; entry's to name when the vendor differs. Both travel to the format,
                        ;; which is the layer that writes a header.
@@ -437,6 +463,8 @@
         ;; once as the loop's provider and once as the callee — which drops the request's
         ;; fields on the second trip.
         (cons 'provider (lambda () (llm-provider-of load)))
+        (cons 'resolver! (lambda (procedure)
+                           (llm-set-resolver! load procedure)))
         (cons 'window (lambda args (parameterize ((current-load-param load))
                                      (apply llm-window args))))
         (cons 'configure! (lambda (provider . config)
@@ -457,5 +485,5 @@
       ;; layer does not invent one. `llm-call` reports `no-provider` when asked to speak.
       (let ((format (config-field config 'format)))
         (when format
-          (llm-set-provider! load (llm-build-provider config)))))
+          (llm-set-provider! load (llm-build-provider config load)))))
     (ctx-provide ctx 'eutopia-llm (llm-service load))))

@@ -809,6 +809,22 @@
                                      ((module-ref llm 'message-content) msg)))
                   "hi")))))
 
+;; model.md §Providers: "A reference with no resolver installed is an error that names it, not
+;; a value." A prefix is a statement about where the value lives, and guessing is what the
+;; prefixes exist to avoid.
+(check-that "a credential reference with no resolver is an error naming it"
+  (let* ((mod (resolve-module '(eutopia llm)))
+         (build (module-ref mod 'llm-build-provider))
+         (provider (build (list (list 'format 'chat-completion)
+                                (list 'endpoint "https://example.invalid/v1")
+                                (list 'model "m")
+                                (list 'credential "keyring:deepseek/api-key")))))
+    (catch 'llm-no-resolver
+      (lambda ()
+        (provider (list (cons 'messages '()) (cons 'tools '())))
+        #f)
+      (lambda (key reference . rest) (equal? reference "keyring:deepseek/api-key")))))
+
 ;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
 ;; default ... each built-in format is tried against the endpoint with the model the entry
 ;; names, and the format that serves it is held." A format that answers is held; one that does
