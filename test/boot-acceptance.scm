@@ -16,6 +16,7 @@
 (add-to-load-path "../eutopia/src")
 (add-to-load-path "../eutopia-cordis/src")
 (add-to-load-path "../eutopia-cli/src")
+(add-to-load-path "../eutopia-tools/src")
 
 (use-modules (eutopia service)
              (eutopia cordis)
@@ -257,6 +258,44 @@
         (display "                        (window 200000))))))\n" port)))
     (equal? ((boot env-document-path) "what is this")
             "answered by scripted-model with resolved-secret")))
+
+;; registry.md §Which tools this step admits: a document names a tool row, and the row joins the
+;; registry the document's tools component holds. This is the path that was missing: the loop
+;; could only be given a surface the program built by hand.
+(define *with-tools*
+  (string-append
+   "(eutopia\n"
+   "  (instance (name \"tool\") (role executor))\n"
+   "  (components\n"
+   "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n"
+   "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
+   "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n"
+   "    (component (id cli) (name eutopia-cli) (version \"0.1.0\"))\n"
+   "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n"
+   "      (config ((format scripted)\n"
+   "               (provider ((service . fake) (model . \"test\")\n"
+   "                          (window 8000))))))\n"
+   "    (component (id tools) (name eutopia-tools) (version \"0.1.0\"))\n"
+   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.1.0\")\n"
+   "      (inject tools))))\n"
+   ")\n"))
+
+(check-that "a document that names a tool row puts it in the registry the tools component holds"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-tool-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/with-tools.scm")))
+      (mkdir temp)
+      (call-with-output-file path (lambda (port) (display *with-tools* port)))
+      (let* ((instance (assembly-load (list 'path path)))
+             (root (assembly-instance-root instance))
+             (tools (ctx-ref root 'eutopia-tools))
+             (surface ((service-ref tools 'surface) 'all))
+             (admitted ((cdr (assq 'admit surface)) #f #f)))
+        (and (pair? admitted)
+             (memq 'terminal (map (lambda (spec) (assq-ref spec 'name)) admitted))
+             #t)))))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
