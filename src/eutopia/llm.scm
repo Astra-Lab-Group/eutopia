@@ -144,6 +144,35 @@
   "What this load resolved: one entry per endpoint whose format was found rather than named."
   (current-resolved))
 
+;; model.md §Providers: "The modules that supply formats are named in the entry, and loading
+;; them is this layer's work. An instance document is read, not run, so it cannot load a module
+;; for itself." The built-in module is the default, which is what lets a document ask for
+;; `chat-completion` without saying where it lives.
+(define default-formats-modules '((eutopia llm formats)))
+
+(define (one-module? value)
+  "Whether VALUE names one module rather than a list of them."
+  (and (pair? value) (every symbol? value)))
+
+(define (formats-modules config)
+  (let ((named (config-field config 'formats-module)))
+    (cond ((not named) default-formats-modules)
+          ((one-module? named) (list named))
+          (else named))))
+
+(define (load-formats modules)
+  "Load every module in MODULES, so the formats they register are in the table.
+
+   A module that cannot be found is reported by name: the entry asked for it, and a format that
+   silently does not exist is worse than one that fails before a task starts."
+  (for-each
+   (lambda (name)
+     (let ((module (catch #t
+                     (lambda () (resolve-module name #:ensure #f))
+                     (lambda (key . args) #f))))
+       (unless module (throw 'llm-no-formats-module name))))
+   modules))
+
 (define (config-field config key)
   "CONFIG's value for KEY, or #f. CONFIG is a list of `(key value)` pairs, the shape
    `llm-configure!` takes."
@@ -158,6 +187,9 @@
    provider that cannot be built must not exist as one that quietly speaks something else,
    and the error is raised where the provider is built — before any request is made — so a
    deployment learns of it before it can be billed for a call."
+  ;; model.md §Providers: loading the modules is what fills the table. It happens here, once per
+  ;; build, so a document that names a format but no module still finds the built-in four.
+  (load-formats (formats-modules config))
   (let* ((named (config-field config 'format))
          (endpoint (config-field config 'endpoint))
          (model (config-field config 'model))
@@ -175,12 +207,21 @@
     ;; The effect body resolves a credential reference before the provider is built, so what
     ;; travels here is a value. A provider that needs one asks for one; this layer does not
     ;; read the environment to find it.
-    (let ((credential (config-field config 'credential)))
+    (let ((credential (config-field config 'credential))
+          (auth (config-field config 'auth))
+          (auth-header (config-field config 'auth-header))
+          (auth-query (config-field config 'auth-query)))
       (lambda (request)
         (implementation
          (append (list (cons 'endpoint endpoint)
                        (cons 'model model)
-                       (cons 'credential credential))
+                       (cons 'credential credential)
+                       ;; model.md §Providers: `auth` names the form, and the placement is the
+                       ;; entry's to name when the vendor differs. Both travel to the format,
+                       ;; which is the layer that writes a header.
+                       (cons 'auth auth)
+                       (cons 'auth-header auth-header)
+                       (cons 'auth-query auth-query))
                  request))))))
 
 ;; ---------------------------------------------------------------------------
@@ -390,6 +431,12 @@
   (list 'service
         (cons 'call (lambda args (parameterize ((current-load-param load))
                                    (apply llm-call args))))
+        ;; The provider a caller wires into a loop: a procedure of one request, answering with
+        ;; one reply. `call` takes fields and dispatches through this layer; a loop needs the
+        ;; provider itself, and handing it `call` would put this layer in the middle twice —
+        ;; once as the loop's provider and once as the callee — which drops the request's
+        ;; fields on the second trip.
+        (cons 'provider (lambda () (llm-provider-of load)))
         (cons 'window (lambda args (parameterize ((current-load-param load))
                                      (apply llm-window args))))
         (cons 'configure! (lambda (provider . config)

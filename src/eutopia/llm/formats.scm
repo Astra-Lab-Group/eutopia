@@ -64,14 +64,24 @@
 (define (chat-completion-request request)
   (let* ((endpoint (field request 'endpoint))
          (model (field request 'model))
-         (credential (field request 'credential))
+         (credential (or (field request 'credential) ""))
          (messages (or (field request 'messages) '()))
-         (tools (or (field request 'tools) '())))
-    (list (cons 'uri (string-append endpoint "/chat/completions"))
+         (tools (or (field request 'tools) '()))
+         (auth-header (field request 'auth-header))
+         (auth-query (field request 'auth-query))
+         ;; model.md §Providers: "the placement follows the format unless the entry names one,
+         ;; because vendors that speak one format disagree about the header." Three placements
+         ;; cover the vendors in use: a query parameter, a named header, and the bearer default.
+         (headers (cond (auth-query '())
+                        (auth-header (list (cons (string->symbol auth-header) credential)))
+                        (else (list (cons 'Authorization
+                                          (string-append "Bearer " credential)))))))
+    (list (cons 'uri (string-append endpoint "/chat/completions"
+                                    (if auth-query
+                                        (string-append "?" auth-query "=" credential)
+                                        "")))
           (cons 'method 'POST)
-          (cons 'headers (list (cons 'Content-Type "application/json")
-                               (cons 'Authorization
-                                     (string-append "Bearer " (or credential "")))))
+          (cons 'headers (append (list (cons 'Content-Type "application/json")) headers))
           (cons 'body (append
                        (list (cons 'model model)
                              (cons 'messages (array (map message->wire messages))))

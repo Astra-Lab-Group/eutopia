@@ -166,15 +166,20 @@ its own.
 
 ### Where the provider comes from
 
-**The loop is given the model service's `call`, not a provider of its own.** A deployment that
-loads both names the loop's provider as the service the model layer publishes:
+**The loop is given the model layer's provider, not a provider of its own.** A deployment that
+loads both asks the model service for the procedure it built:
 
 ```scheme
 ;; what an assembled instance does, once both components are active
 (agent-loop-configure!
-  (list 'provider (service-ref (ctx-ref root 'eutopia-llm) 'call))
+  (list 'provider ((service-ref (ctx-ref root 'eutopia-llm) 'provider)))
   (list 'window   ((service-ref (ctx-ref root 'eutopia-llm) 'window))))
 ```
+
+**It is `provider`, not `call`.** `call` takes the layer's fields and dispatches; a loop needs a
+procedure of one request. Handing it `call` puts the layer in the middle twice, and the request
+arrives at the provider wrapped one level deeper than it expects — which loses the messages and
+is reported by the endpoint as an empty conversation.
 
 **This is the one wire the composition has to make.** The model layer publishes a call and
 knows nothing of a loop; the loop needs a call and knows nothing of a provider. Connecting them
