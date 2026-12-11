@@ -572,26 +572,37 @@
 ;; A POST of a prepared request, decoded by REPLY. Status codes become the closed set this
 ;; layer names, and a body that says why is carried into the failure: a refusal with no detail is
 ;; the one thing that cannot be worked from.
+;; `http-request` answers two values: the response and the body. Without streaming the body is
+;; a string already; with it, a port. A reader that assumes the port and gets the string is
+;; reading `#f`, which is what an auto-probe reported as a wrong-type argument rather than as a
+;; format that answered.
+(define (body-text body)
+  (cond ((port? body) (read-string body))
+        ((string? body) body)
+        ;; A response the client does not decode as text arrives as bytes; the wire is UTF-8.
+        (else (catch #t
+                (lambda () (bytevector->string body "utf-8"))
+                (lambda (key . args) "(no readable body)")))))
+
 (define (post-json prepared reply)
   (catch #t
     (lambda ()
-      (let ((response (http-request (field prepared 'uri)
-                                    #:method 'POST
-                                    #:headers (field prepared 'headers)
-                                    #:body (string->bytevector
-                                            (scm->json-string (to-json (field prepared 'body)))
-                                            "utf-8")
-                                    #:streaming? #f)))
-        (if (= 200 (response-code response))
-            (reply (json-string->scm (read-string (response-body-port response))))
-            (make-failure (chat-completion-status (response-code response))
-                          (format #f "the endpoint answered ~a: ~a"
-                                  (response-code response)
-                                  (let ((p (response-body-port response)))
-                                    (if p
-                                        (catch #t (lambda () (read-string p))
-                                               (lambda (k . a) "(no readable body)"))
-                                        "(no body)")))))))
+      (call-with-values
+          (lambda ()
+            (http-request (field prepared 'uri)
+                          #:method 'POST
+                          #:headers (field prepared 'headers)
+                          #:body (string->bytevector
+                                  (scm->json-string (to-json (field prepared 'body)))
+                                  "utf-8")
+                          #:streaming? #f))
+        (lambda (response body)
+          (if (= 200 (response-code response))
+              (reply (json-string->scm (body-text body)))
+              (make-failure (chat-completion-status (response-code response))
+                            (format #f "the endpoint answered ~a: ~a"
+                                    (response-code response)
+                                    (body-text body)))))))
     (lambda (key . args)
       (make-failure 'transport (format #f "~a: ~a" key args)))))
 
