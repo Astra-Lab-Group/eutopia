@@ -110,6 +110,22 @@ force looks entirely normal until it needs to prevent something; the check is a 
 outside the working directory and is refused. It is a property of the deployment, so it is
 verified on the deployment rather than by the installer.
 
+## What this release has not verified
+
+The distinction matters more than the list: a shape checked against the contract and a shape
+checked against a live endpoint are different claims.
+
+| Claim | Basis |
+|:--|:--|
+| `chat-completion` answers a task | a live endpoint, one turn of text |
+| `responses`, `anthropic`, `google` | **simulation only** — request builder and reply reader checked against the documented shape, against a stub endpoint. No real vendor endpoint was called |
+| Tool calls, end to end | the loop and the wire mapping are asserted offline; no live endpoint has run a tool-using task |
+| `auto` detection | a stub endpoint that speaks one format and refuses the others — no vendor was probed |
+
+**The keyring's file store is not encrypted.** Its boundary is the operating system account: mode
+`0600` in a `0700` directory. A deployment that needs the secret protected from an account with
+root, or from the disk itself, needs a backend this release does not ship.
+
 ## Common failures
 
 | Symptom | Cause | Fix |
