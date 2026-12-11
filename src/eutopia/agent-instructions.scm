@@ -9,6 +9,7 @@
 (define-module (eutopia agent-instructions)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 rdelim)
   #:export (agent-instructions-load agent-instructions-contribute
             agent-instructions-contributed
             ;; keyword forms
