@@ -152,10 +152,16 @@ registry or the model without touching the loop:
                        (list 'window 1048576))
 
 ;; tools-of takes three procedures and no shared data structure
-(admit   agent)             ;; => the declarations this step may use
+(admit   agent signal)      ;; => the declarations this step may use
 (schemas admitted)          ;; => what the model is offered
 (run     calls record)      ;; => the settled calls, in order
 ```
+
+**`admit` is given the run's cancellation signal.** `registry.md` requires a condition to observe
+it, so a cancelled preparation does not wait on work nobody will read; the loop is what knows a
+run was cancelled, so the loop is what passes it. The signal is a thunk answering `#t` once
+cancellation has been asked for. A deployment with no cancellation passes `#f`, and a condition
+treats that as "not cancelled" rather than as an error.
 
 ### The window
 
