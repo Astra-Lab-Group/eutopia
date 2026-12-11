@@ -641,6 +641,190 @@
                (eq? (kind-of 401) 'refused)
                (eq? (kind-of 500) 'transport))))))
 
+;; model.md §Providers: "An entry that names none gets the built-in module" — a document that
+;; asks for `chat-completion` must work without saying where the format lives. A registry that
+;; nothing fills is a registry of nothing, and an instance document is read, not run.
+(check-that "an entry that names no formats module gets the built-in one"
+  (let ((mod (resolve-module '(eutopia llm))))
+    (let ((build (module-ref mod 'llm-build-provider)))
+      (procedure?
+       (build (list (list 'format 'chat-completion)
+                    (list 'endpoint "https://example.invalid/v1")
+                    (list 'model "m")
+                    (list 'credential "k")))))))
+
+;; model.md: "A named module that cannot be found is an error before anything runs, and it names
+;; the module."
+(check-that "a formats module that cannot be found is an error naming it"
+  (let ((mod (resolve-module '(eutopia llm))))
+    (let ((build (module-ref mod 'llm-build-provider)))
+      (catch 'llm-no-formats-module
+        (lambda ()
+          (build (list (list 'format 'chat-completion)
+                       (list 'formats-module '((nobody provides this)))
+                       (list 'endpoint "https://example.invalid/v1")
+                       (list 'model "m")
+                       (list 'credential "k")))
+          #f)
+        (lambda (key module . rest) (equal? module '(nobody provides this)))))))
+
+;; model.md §Providers: "`(auth-header \"x-api-key\")` ... when the vendor differs". A vendor
+;; that wants its own header is a value, not a new format.
+(check-that "a named auth header replaces the default"
+  (let* ((mod (resolve-module '(eutopia llm formats)))
+         (build (module-ref mod 'chat-completion-request))
+         (req (build (list (cons 'endpoint "https://example.invalid/v1")
+                           (cons 'model "m")
+                           (cons 'credential "k")
+                           (cons 'auth 'api-key)
+                           (cons 'auth-header "x-api-key")
+                           (cons 'messages '())
+                           (cons 'tools '()))))
+         (headers (cdr (assq 'headers req))))
+    (and (equal? (assq 'x-api-key headers) (cons 'x-api-key "k"))
+         (not (assq 'Authorization headers)))))
+
+;; model.md: "`(auth-query \"key\")` ... when the vendor differs" — the value travels in the URL.
+(check-that "a named auth query carries the credential in the uri"
+  (let* ((mod (resolve-module '(eutopia llm formats)))
+         (build (module-ref mod 'chat-completion-request))
+         (req (build (list (cons 'endpoint "https://example.invalid/v1")
+                           (cons 'model "m")
+                           (cons 'credential "k")
+                           (cons 'auth 'api-key)
+                           (cons 'auth-query "key")
+                           (cons 'messages '())
+                           (cons 'tools '())))))
+    (equal? (cdr (assq 'uri req))
+            "https://example.invalid/v1/chat/completions?key=k")))
+
+;; model.md: "`oauth` ... the same slot as an `api-key`: a bearer token unless the entry names
+;; another". The two forms differ in who obtains the value, not in how it travels.
+(check-that "an oauth token travels where an api-key would"
+  (let* ((mod (resolve-module '(eutopia llm formats)))
+         (build (module-ref mod 'chat-completion-request))
+         (req (build (list (cons 'endpoint "https://example.invalid/v1")
+                           (cons 'model "m")
+                           (cons 'credential "tok")
+                           (cons 'auth 'oauth)
+                           (cons 'messages '())
+                           (cons 'tools '())))))
+    (equal? (assq 'Authorization (cdr (assq 'headers req)))
+            (cons 'Authorization "Bearer tok"))))
+
+;; session.md §Record entries: "A `tool-result` entry names the call it answers ... Without the
+;; identifier the result cannot be attached to its request." The wire wants that identifier back.
+(check-that "a tool result reaches the wire with the call it answers"
+  (let* ((formats (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (wire (module-ref formats 'message->wire))
+         (message (module-ref llm 'llm-message))
+         (result-block (module-ref llm 'tool-result-block))
+         (m (message (list 'role 'tool)
+                     (list 'content (list (result-block (list 'id "call-1")
+                                                        (list 'content "done")))))))
+    (equal? (wire m)
+            (list (cons "role" "tool")
+                  (cons "tool_call_id" "call-1")
+                  (cons "content" "done")))))
+
+;; model.md §Providers: the format table. Each of these fixes a path and a shape; the builder
+;; and the reader are functions of data, which is what lets them be checked without an endpoint.
+(check-that "responses builds its request"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'responses-request))
+        #f
+        (let* ((build (module-ref m 'responses-request))
+               (req (build (list (cons 'endpoint "https://e.invalid/v1")
+                                 (cons 'model "m")
+                                 (cons 'credential "k")
+                                 (cons 'messages '())
+                                 (cons 'tools '())))))
+          (and (equal? (cdr (assq 'uri req)) "https://e.invalid/v1/responses")
+               (equal? (cdr (assq 'model (cdr (assq 'body req)))) "m"))))))
+
+(check-that "a responses reply becomes the harness's message vocabulary"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'responses-reply))
+        #f
+        (let* ((read-reply (module-ref m 'responses-reply))
+               (llm (resolve-module '(eutopia llm)))
+               (msg (read-reply '((output . (((type . "message")
+                                              (content . (((type . "output_text")
+                                                           (text . "hi")))))))))))
+          (equal? (apply string-append
+                         (filter-map (module-ref llm 'block-text)
+                                     ((module-ref llm 'message-content) msg)))
+                  "hi")))))
+
+(check-that "anthropic builds its request with its version header"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'anthropic-request))
+        #f
+        (let* ((build (module-ref m 'anthropic-request))
+               (req (build (list (cons 'endpoint "https://e.invalid/v1")
+                                 (cons 'model "m")
+                                 (cons 'credential "k")
+                                 (cons 'messages '())
+                                 (cons 'tools '()))))
+               (headers (cdr (assq 'headers req))))
+          (and (equal? (cdr (assq 'uri req)) "https://e.invalid/v1/messages")
+               (equal? (cdr (assq 'anthropic-version headers)) "2023-06-01")
+               (equal? (cdr (assq 'x-api-key headers)) "k"))))))
+
+(check-that "an anthropic reply becomes the harness's message vocabulary"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'anthropic-reply))
+        #f
+        (let* ((read-reply (module-ref m 'anthropic-reply))
+               (llm (resolve-module '(eutopia llm)))
+               (msg (read-reply '((content . (((type . "text") (text . "hi"))))))))
+          (equal? (apply string-append
+                         (filter-map (module-ref llm 'block-text)
+                                     ((module-ref llm 'message-content) msg)))
+                  "hi")))))
+
+(check-that "google builds its request with the model in the path and the key in the query"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'google-request))
+        #f
+        (let* ((build (module-ref m 'google-request))
+               (req (build (list (cons 'endpoint "https://e.invalid/v1beta")
+                                 (cons 'model "gemini-test")
+                                 (cons 'credential "k")
+                                 (cons 'messages '())
+                                 (cons 'tools '())))))
+          (equal? (cdr (assq 'uri req))
+                  "https://e.invalid/v1beta/models/gemini-test:generateContent?key=k")))))
+
+(check-that "a google reply becomes the harness's message vocabulary"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'google-reply))
+        #f
+        (let* ((read-reply (module-ref m 'google-reply))
+               (llm (resolve-module '(eutopia llm)))
+               (msg (read-reply '((candidates . (((content . ((parts . (((text . "hi")))))))))))))
+          (equal? (apply string-append
+                         (filter-map (module-ref llm 'block-text)
+                                     ((module-ref llm 'message-content) msg)))
+                  "hi")))))
+
+;; model.md §Providers: "A reference with no resolver installed is an error that names it, not
+;; a value." A prefix is a statement about where the value lives, and guessing is what the
+;; prefixes exist to avoid.
+(check-that "a credential reference with no resolver is an error naming it"
+  (let* ((mod (resolve-module '(eutopia llm)))
+         (build (module-ref mod 'llm-build-provider))
+         (provider (build (list (list 'format 'chat-completion)
+                                (list 'endpoint "https://example.invalid/v1")
+                                (list 'model "m")
+                                (list 'credential "keyring:deepseek/api-key")))))
+    (catch 'llm-no-resolver
+      (lambda ()
+        (provider (list (cons 'messages '()) (cons 'tools '())))
+        #f)
+      (lambda (key reference . rest) (equal? reference "keyring:deepseek/api-key")))))
+
 ;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
 ;; default ... each built-in format is tried against the endpoint with the model the entry
 ;; names, and the format that serves it is held." A format that answers is held; one that does

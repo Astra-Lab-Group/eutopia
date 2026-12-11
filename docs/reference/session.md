@@ -172,6 +172,17 @@ quantisation, or its licence — substitutes it without changing the query contr
 | `conclusion` | The task's final answer |
 | `compact` | A compaction: the summary, and the surface positions it replaces |
 
+**A `tool-result` entry names the call it answers.** Its content carries the call's identifier,
+the tool's name, and the text the surface reported:
+
+```scheme
+((id . "call-1") (name . echo) (text . "the tool said hello"))
+```
+
+**Without the identifier the result cannot be attached to its request.** A provider that receives
+a result with no call to hang it on refuses the conversation, which is why the pair is recorded
+rather than the text alone.
+
 Each entry carries an identifier, a time, a kind and its content.
 
 **An entry is never modified once written.** Compaction does not delete entries; it
