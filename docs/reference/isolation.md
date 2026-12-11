@@ -125,14 +125,27 @@ call, indistinguishable from a command that failed on its own.
 
 ## Platform differences
 
-| Host | Mechanism | Status |
-|:--|:--|:--|
-| Linux | `bwrap` | Supported |
-| macOS | Seatbelt | Intended; no backend yet |
-| Windows | ACL restricted token | Intended; no backend yet |
+**A backend declares the classes it can establish, and the declaration is what a policy is
+checked against.** The matrix is per class, because "the host has a sandbox" is not a fact a
+policy can be written against.
 
-**A host with no backend runs without confinement.** The harness starts, and tool
-processes are constrained only by filesystem permission. This is never a mode of
-a backend that exists: a policy asking for a class no backend declares fails to
-resolve, and no process starts. The per-platform matrix and the selection rule
-are in [Design rationale](../explanation/design-rationale.md).
+| Host | Mechanism | Filesystem | Resource limits | Network policy | Socket masking | State |
+|:--|:--|:--|:--|:--|:--|:--|
+| Linux | `bwrap`, plus cgroup v2 where mounted | yes | memory and pids, when the controllers are mounted | `none`, `host` | yes | enforced |
+| macOS | `sandbox-exec` (Seatbelt) | yes | no | `none`, `host` | yes | profile generated; enforcement not verified |
+| Windows | restricted token and a Job Object | yes | memory and pids | none | no | profile generated; enforcement not verified |
+
+**"Profile generated" is a claim of one part and not the other.** The generator is a function of
+the policy, and the assertions check the profile it produces — the Seatbelt rules, the helper's
+arguments. Whether the operating system enforces that profile is not verified, because this
+release has no host of either kind to verify it on. A deployment on those platforms is told so at
+load rather than discovering it from a task that wrote where it should not have.
+
+**A request that names a class the backend does not declare fails to resolve, naming both.** A
+policy asking for a memory limit on macOS does not silently get an unbounded process: the
+mismatch is reported when the policy is resolved, before any process exists.
+
+**A host with no backend runs without confinement.** The harness starts, and tool processes are
+constrained only by filesystem permission. This is never a mode of a backend that exists: a policy
+asking for a class no backend declares fails to resolve, and no process starts. The selection rule
+is in [Design rationale](../explanation/design-rationale.md).

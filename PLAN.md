@@ -152,6 +152,13 @@ assertion in `test/invariants.scm` passes; `make check` is green.
 built with this repository rather than left for a later release, because a repository is built
 once and completely.
 
+**What 0.1.0 verified, and what it only generated.** The distinction is recorded rather than
+implied: `chat-completion` answered a task against a live endpoint; the other three formats were
+checked against their documented shapes and a stub endpoint; tool calls and `auto` were asserted
+offline. The sandbox is enforced on Linux and, for macOS and Windows, the profile generator is
+asserted while enforcement is not — this release has no host of either kind to observe it on.
+[Installing](docs/howto/installing.md) states the same list for the person deploying it.
+
 ### Documentation language, across every repository
 
 **Five repositories carry their Chinese inline, in a `## 中文` section of the same file; three
@@ -399,14 +406,16 @@ composition model does not hold across process boundaries. Stop and report.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`, `eutopia-sandbox-darwin`,
-`eutopia-sandbox-windows`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`.
 
-**The execution layer becomes a backend set.** `eutopia-sandbox` selects a backend by
-platform and probes it for the classes it declares; a backend that governs only part of
-what a mode promises reports `partial` with its boundary. The Windows and macOS backends
-are separate components because confinement on those hosts is a different mechanism, not a
-branch of the Linux one. See [Design rationale](docs/explanation/design-rationale.md).
+**The execution layer is a backend set, and 0.1.0 already ships three.** `eutopia-sandbox`
+selects a backend by platform and checks a policy against the classes that backend declares. The
+macOS and Windows backends are modules inside the component rather than separate repositories: a
+confinement mechanism has no independent lifecycle, exactly as a model provider has none. What
+0.5.0 adds is enforcement verified on those hosts, not the generator — 0.1.0 asserts the profile
+each one produces and says plainly that it has not observed it enforced. See
+[Design rationale](docs/explanation/design-rationale.md) and
+[Isolation](docs/reference/isolation.md).
 
 **Additional model providers are modules inside `eutopia-llm`**, not components: a
 provider has no independent lifecycle. **Which shell the terminal tool starts is a
