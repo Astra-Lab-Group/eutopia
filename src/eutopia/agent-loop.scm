@@ -465,25 +465,28 @@
   (when (and surface record)
     (let* ((fields-list (map call-fields calls))
            (settled ((surface-value surface 'run) fields-list record)))
+      ;; The answers come back in the order the calls were given, so a call is paired with its
+      ;; own answer: the identifier belongs to the call the model made, not to whatever the
+      ;; surface happened to echo back.
       (for-each
-       (lambda (c)
+       (lambda (fields answered)
          ;; The call and its result are two entries, because a result that arrives is a fact
          ;; about the world and the call is a request: keeping them apart is what lets a
          ;; resumed run replay a call it never answered.
          (session-append record
                          (session-entry (kind 'tool-call)
-                                        (content (list (cons 'id (call-id-of c))
-                                                       (cons 'name (call-name-of c))))
+                                        (content (list (cons 'id (call-field fields 'id))
+                                                       (cons 'name (call-field fields 'name))))
                                         (producer 'model)))
          ;; session.md §Record entries: "A `tool-result` entry names the call it answers."
          ;; The identifier is what lets a provider attach the result to its request.
          (session-append record
                          (session-entry (kind 'tool-result)
-                                        (content (list (cons 'id (call-id-of c))
-                                                       (cons 'name (call-name-of c))
-                                                       (cons 'text (call-report c))))
+                                        (content (list (cons 'id (call-field fields 'id))
+                                                       (cons 'name (call-field fields 'name))
+                                                       (cons 'text (call-report answered))))
                                         (producer 'tool))))
-       settled))))
+       fields-list settled))))
 
 (define (call-fields c)
   "A tool call block as the call form a tool surface accepts. The block is an opaque value;
@@ -494,9 +497,13 @@
    registry, and a loop that pre-digested them would have to know every tool's schema."
   (let ((payload (block-tool-call c)))
     (if payload
-        (list (cons 'id (call-payload-field payload 'id))
-              (cons 'name (call-payload-field payload 'name))
-              (cons 'arguments (call-arguments-of payload)))
+        ;; registry.md §The call: the call is tagged and its fields are two-element lists, which
+        ;; is the shape the registry reads. The block's payload is the model layer's shape; this
+        ;; is where one becomes the other, and it is the only place that conversion happens.
+        (list 'call
+              (list 'id (call-payload-field payload 'id))
+              (list 'name (call-payload-field payload 'name))
+              (list 'arguments (call-arguments-of payload)))
         '())))
 
 (define (call-payload-field payload key)
@@ -513,19 +520,48 @@
           ((pair? v) (list v))
           (else '()))))
 
-(define (call-id-of c)
-  (let ((p (and (pair? c) (assq 'id c)))) (and p (cdr p))))
+;; registry.md §The call: a call is tagged and its fields are two-element lists, so `(name
+;; terminal)` yields `terminal`. A surface that answers with fields alone is read the same way:
+;; the field is what matters, not how many shapes have carried it.
+(define (call-field c key)
+  (let ((p (and (list? c) (assq key (filter pair? c)))))
+    (cond ((not p) #f)
+          ((and (pair? (cdr p)) (null? (cddr p))) (cadr p))
+          ((pair? (cdr p)) (cdr p))
+          (else (cdr p)))))
 
-(define (call-name-of c)
-  (let ((p (and (pair? c) (assq 'name c)))) (and p (cdr p))))
+(define (call-id-of c) (call-field c 'id))
+(define (call-name-of c) (call-field c 'name))
 
 (define (call-report c)
-  "What the model is told a call produced, as text it can read. The surface reports an
-   outcome; this flattens it to something a transcript can hold."
-  (let ((text (let ((p (assq 'report c))) (and p (cdr p)))))
-    (if text text
-        (let ((failed (let ((p (assq 'failed c))) (and p (cdr p)))))
-          (if failed (format #f "failed: ~a" failed) "done")))))
+  "What the model is told a call produced, as text it can read.
+
+   registry.md §The result: a settled call carries a result, and the result's content blocks are
+   what enters the record. This flattens them to something a transcript can hold, and a call that
+   settled with nothing to say reports that rather than inventing a sentence."
+  (let* ((result (call-field c 'result))
+         (content (and result (call-field result 'content)))
+         (status (and result (call-field result 'status)))
+         (reason (and result (call-field result 'reason))))
+    (cond ((string? content) content)
+          ((not (list? content))
+           ;; A call that settled with nothing to say reports that, and one that settled badly
+           ;; says why: a model told only "done" would ask the same question again.
+           (cond ((and status (not (eq? status 'ok)))
+                  (format #f "~a: ~a" status (or reason status)))
+                 (else "done")))
+          (else
+           (let ((texts (filter-map
+                         (lambda (b)
+                           (cond ((and (block? b) (eq? (block-kind b) 'text)) (block-payload b))
+                                 ((string? b) b)
+                                 (else #f)))
+                         content)))
+             (if (null? texts)
+                 (if (and status (not (eq? status 'ok)))
+                     (format #f "~a: ~a" status (or reason status))
+                     "done")
+                 (string-join texts "\n")))))))
 
 (define *entry-counter* 0)
 
