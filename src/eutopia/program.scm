@@ -10,6 +10,7 @@
 
 (define-module (eutopia program)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-13)
   #:use-module (ice-9 format)
   #:use-module (eutopia service)
   #:use-module (eutopia cordis)
@@ -41,6 +42,21 @@
 ;; The program
 ;; ---------------------------------------------------------------------------
 
+;; model.md §Providers: the harness reads its own credentials. This is the only place either
+;; store is read; the model layer holds this procedure and nothing else, which is what lets a
+;; provider added while the harness runs resolve through the same path.
+(define (harness-resolver reference)
+  (cond
+   ((string-prefix? "env:" reference)
+    (let ((name (substring reference 4)))
+      (or (getenv name)
+          (throw 'program-no-credential reference))))
+   ((string-prefix? "keyring:" reference)
+    ;; `eutopia-keyring` publishes operations over a store, and no store backend is wired in
+    ;; this release. A reference that needs one says so here rather than failing at a call.
+    (throw 'program-no-keyring reference))
+   (else reference)))
+
 (define (boot path)
   "PATH becomes a procedure of one task. The procedure answers with the loop's conclusion.
 
@@ -56,6 +72,9 @@
          (loop (service root 'eutopia-agent-loop))
          (registry (service root 'eutopia-agent))
          (records (service root 'eutopia-session)))
+    ;; model.md §Providers: the resolver belongs to the layer, so a provider configured later
+    ;; resolves through it too.
+    ((service-ref llm 'resolver!) harness-resolver)
     ;; program.md: "the model service's call becomes the loop's provider". The window travels
     ;; with it, because the loop hands it to the model layer and reads it back from there.
     ((service-ref loop 'configure!)

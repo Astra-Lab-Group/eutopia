@@ -178,6 +178,20 @@ a token. Neither path is taken here: what arrives is a value, and this layer pla
 
 **A provider that needs a credential asks for one; it does not read the environment.**
 
+**A credential is a value, or a reference whose text names its source.** `env:NAME` is read from
+the environment, `keyring:ref` from the harness keyring, and a value with neither prefix is used
+as it stands.
+
+**The layer resolves a reference through a resolver the harness installs, and it resolves per
+request.** What it holds is a procedure, not a store: a credential rotated in the store reaches
+the next call, and this layer never reads the environment or the keyring itself. A reference with
+no resolver installed is an error that names it, not a value.
+
+**A provider added while the harness runs resolves the same way.** The resolver belongs to the
+layer rather than to the document, so a deployment that configures a provider later — a person
+adding one at a terminal, and using it for the next call — reaches the same stores without being
+wired a second time.
+
 **Two vendors that speak the same format differ in endpoint, model and credential.** Those are
 values, and adding one is an edit to a document rather than a new module.
 
