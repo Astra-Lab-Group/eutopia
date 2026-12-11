@@ -18,8 +18,8 @@ A module reaches a running instance from a **channel**, at a pinned commit:
 
 ```scheme
 (channel
-  (name 'eutopia)
-  (url "<forge>/Astra-Lab-Group/eutopia-channel.git")
+  (name 'astra-guix)
+  (url "<forge>/Astra-Lab-Group/astra-guix.git")
   (commit "<sha>"))
 ```
 
