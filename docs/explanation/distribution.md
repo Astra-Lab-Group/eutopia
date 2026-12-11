@@ -166,6 +166,7 @@ naming it now would promise a shape that does not exist.
 
 ## Platforms
 
-The channel describes POSIX builds. Windows has no working native Guile, so it
-has nothing to consume here — the platform question and its reopening condition
-are stated in [Design rationale](design-rationale.md), not resolved by a second distribution path.
+The channel describes POSIX builds. Windows reaches Guile through MSYS2 rather
+than through Guix, so it has nothing to consume here — the platform question
+and its reopening condition are stated in
+[Design rationale](design-rationale.md), not resolved by a second distribution path.
