@@ -539,7 +539,11 @@
    registry.md §The result: a settled call carries a result, and the result's content blocks are
    what enters the record. This flattens them to something a transcript can hold, and a call that
    settled with nothing to say reports that rather than inventing a sentence."
-  (let* ((result (call-field c 'result))
+  ;; A surface that answered with nothing at all is not a call that succeeded: saying `done`
+  ;; would tell the model a tool ran when none did.
+  (if (not (list? c))
+      "no result"
+      (let* ((result (call-field c 'result))
          (content (and result (call-field result 'content)))
          (status (and result (call-field result 'status)))
          (reason (and result (call-field result 'reason))))
@@ -561,7 +565,7 @@
                  (if (and status (not (eq? status 'ok)))
                      (format #f "~a: ~a" status (or reason status))
                      "done")
-                 (string-join texts "\n")))))))
+                 (string-join texts "\n"))))))))
 
 (define *entry-counter* 0)
 
