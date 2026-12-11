@@ -728,6 +728,87 @@
                   (cons "tool_call_id" "call-1")
                   (cons "content" "done")))))
 
+;; model.md §Providers: the format table. Each of these fixes a path and a shape; the builder
+;; and the reader are functions of data, which is what lets them be checked without an endpoint.
+(check-that "responses builds its request"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'responses-request))
+        #f
+        (let* ((build (module-ref m 'responses-request))
+               (req (build (list (cons 'endpoint "https://e.invalid/v1")
+                                 (cons 'model "m")
+                                 (cons 'credential "k")
+                                 (cons 'messages '())
+                                 (cons 'tools '())))))
+          (and (equal? (cdr (assq 'uri req)) "https://e.invalid/v1/responses")
+               (equal? (cdr (assq 'model (cdr (assq 'body req)))) "m"))))))
+
+(check-that "a responses reply becomes the harness's message vocabulary"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'responses-reply))
+        #f
+        (let* ((read-reply (module-ref m 'responses-reply))
+               (llm (resolve-module '(eutopia llm)))
+               (msg (read-reply '((output . (((type . "message")
+                                              (content . (((type . "output_text")
+                                                           (text . "hi")))))))))))
+          (equal? (apply string-append
+                         (filter-map (module-ref llm 'block-text)
+                                     ((module-ref llm 'message-content) msg)))
+                  "hi")))))
+
+(check-that "anthropic builds its request with its version header"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'anthropic-request))
+        #f
+        (let* ((build (module-ref m 'anthropic-request))
+               (req (build (list (cons 'endpoint "https://e.invalid/v1")
+                                 (cons 'model "m")
+                                 (cons 'credential "k")
+                                 (cons 'messages '())
+                                 (cons 'tools '()))))
+               (headers (cdr (assq 'headers req))))
+          (and (equal? (cdr (assq 'uri req)) "https://e.invalid/v1/messages")
+               (equal? (cdr (assq 'anthropic-version headers)) "2023-06-01")
+               (equal? (cdr (assq 'x-api-key headers)) "k"))))))
+
+(check-that "an anthropic reply becomes the harness's message vocabulary"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'anthropic-reply))
+        #f
+        (let* ((read-reply (module-ref m 'anthropic-reply))
+               (llm (resolve-module '(eutopia llm)))
+               (msg (read-reply '((content . (((type . "text") (text . "hi"))))))))
+          (equal? (apply string-append
+                         (filter-map (module-ref llm 'block-text)
+                                     ((module-ref llm 'message-content) msg)))
+                  "hi")))))
+
+(check-that "google builds its request with the model in the path and the key in the query"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'google-request))
+        #f
+        (let* ((build (module-ref m 'google-request))
+               (req (build (list (cons 'endpoint "https://e.invalid/v1beta")
+                                 (cons 'model "gemini-test")
+                                 (cons 'credential "k")
+                                 (cons 'messages '())
+                                 (cons 'tools '())))))
+          (equal? (cdr (assq 'uri req))
+                  "https://e.invalid/v1beta/models/gemini-test:generateContent?key=k")))))
+
+(check-that "a google reply becomes the harness's message vocabulary"
+  (let ((m (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? m 'google-reply))
+        #f
+        (let* ((read-reply (module-ref m 'google-reply))
+               (llm (resolve-module '(eutopia llm)))
+               (msg (read-reply '((candidates . (((content . ((parts . (((text . "hi")))))))))))))
+          (equal? (apply string-append
+                         (filter-map (module-ref llm 'block-text)
+                                     ((module-ref llm 'message-content) msg)))
+                  "hi")))))
+
 ;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
 ;; default ... each built-in format is tried against the endpoint with the model the entry
 ;; names, and the format that serves it is held." A format that answers is held; one that does
