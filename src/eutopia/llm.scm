@@ -17,7 +17,7 @@
             llm-resolved-formats
             text-block tool-call-block tool-result-block
             llm-message
-            block-text block-tool-call block?
+            block-text block-tool-call block-kind block-payload block?
             message-role message-content
             failure? failure-kind-of failure-message-of
             closed-failure-kinds make-failure

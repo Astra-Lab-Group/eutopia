@@ -359,12 +359,22 @@
         '()
         (let ((projected (session-project record)))
           (map (lambda (m)
-                 (llm-message
-                  (list 'role (let ((p (assq 'role m))) (and p (cdr p))))
-                  (list 'content
-                        (blocks-of-text
-                         (let ((p (assq 'content m)))
-                           (and p (cdr p)))))))
+                 (let* ((role (let ((p (assq 'role m))) (and p (cdr p))))
+                        (content (let ((p (assq 'content m))) (and p (cdr p)))))
+                   (llm-message
+                    (list 'role role)
+                    ;; session.md §Record entries: a tool result carries the call it answers.
+                    ;; The message keeps that identifier, because a provider that receives the
+                    ;; text alone has nothing to attach it to.
+                    (list 'content
+                          (if (eq? role 'tool)
+                              (list (tool-result-block
+                                     (list 'id (let ((p (and (list? content) (assq 'id content))))
+                                                 (and p (cdr p))))
+                                     (list 'content
+                                           (let ((p (and (list? content) (assq 'text content))))
+                                             (and p (cdr p))))))
+                              (blocks-of-text content))))))
                projected)))))
 
 (define (record-of sess)
@@ -462,9 +472,13 @@
                                         (content (list (cons 'id (call-id-of c))
                                                        (cons 'name (call-name-of c))))
                                         (producer 'model)))
+         ;; session.md §Record entries: "A `tool-result` entry names the call it answers."
+         ;; The identifier is what lets a provider attach the result to its request.
          (session-append record
                          (session-entry (kind 'tool-result)
-                                        (content (call-report c))
+                                        (content (list (cons 'id (call-id-of c))
+                                                       (cons 'name (call-name-of c))
+                                                       (cons 'text (call-report c))))
                                         (producer 'tool))))
        settled))))
 

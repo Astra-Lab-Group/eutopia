@@ -103,9 +103,16 @@
 ;; `message-role` and `message-content` come from the model layer. A test that re-derived
 ;; them from a message's association list would be asserting against its own copy of the
 ;; shape rather than against the layer's, and would keep passing after the shape changed.
+;;; A message as the text a person would read. A tool result is a block of its own -- it names
+;;; the call it answers -- so its content is read here too; the identifier is not text.
+(define (block-as-text b)
+  (or (block-text b)
+      (let ((p (and (block? b) (eq? (block-kind b) 'tool-result) (block-payload b))))
+        (and p (let ((q (assq 'content p))) (and q (cdr q)))))))
+
 (define (message-text m)
   (apply string-append
-         (filter-map block-text (or (message-content m) '()))))
+         (filter-map block-as-text (or (message-content m) '()))))
 
 ;; ---------------------------------------------------------------------------
 ;; A tool surface

@@ -712,6 +712,22 @@
     (equal? (assq 'Authorization (cdr (assq 'headers req)))
             (cons 'Authorization "Bearer tok"))))
 
+;; session.md §Record entries: "A `tool-result` entry names the call it answers ... Without the
+;; identifier the result cannot be attached to its request." The wire wants that identifier back.
+(check-that "a tool result reaches the wire with the call it answers"
+  (let* ((formats (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (wire (module-ref formats 'message->wire))
+         (message (module-ref llm 'llm-message))
+         (result-block (module-ref llm 'tool-result-block))
+         (m (message (list 'role 'tool)
+                     (list 'content (list (result-block (list 'id "call-1")
+                                                        (list 'content "done")))))))
+    (equal? (wire m)
+            (list (cons "role" "tool")
+                  (cons "tool_call_id" "call-1")
+                  (cons "content" "done")))))
+
 ;; model.md §Finding which format an endpoint speaks: "`(format auto)` is a statement, not a
 ;; default ... each built-in format is tried against the endpoint with the model the entry
 ;; names, and the format that serves it is held." A format that answers is held; one that does
