@@ -163,13 +163,18 @@ format fixes.
 | `anthropic` | `/messages` | Content blocks; a version header on every request |
 | `google` | `:generateContent` | Contents and parts; a key header of its own |
 
-**Authentication is where the credential comes from. The placement follows the format, and a
-deployment names one when the vendor differs.**
+**Authentication is where the credential comes from and where it is placed.** `auth` names the
+form; the placement follows the format unless the entry names one, because vendors that speak one
+format disagree about the header.
 
 | Auth | Credential from | Placement |
 |:--|:--|:--|
-| `api-key` | a credential reference this component resolves | the format's header: a bearer token for some OpenAI-compatible gateways, a named key header for others |
-| `oauth` | a grant the harness holds | a bearer token, handed over for the request |
+| `api-key` | the entry's `credential`, resolved before the provider is built | `Authorization: Bearer` by default; `(auth-header "x-api-key")` or `(auth-query "key")` when the vendor differs |
+| `oauth` | a token the harness holds and hands over | the same slot as an `api-key`: a bearer token unless the entry names another |
+
+**The two forms differ in who obtains the value, not in how it travels.** An `api-key` is read
+from a credential reference; an `oauth` grant is refreshed by the harness, which hands this layer
+a token. Neither path is taken here: what arrives is a value, and this layer places it.
 
 **A provider that needs a credential asks for one; it does not read the environment.**
 
@@ -185,6 +190,23 @@ in another repository adds one:
 
 **The built-in four arrive through the same call.** A third-party format is not a special case,
 and cannot be less than a built-in one.
+
+**The modules that supply formats are named in the entry, and loading them is this layer's work.**
+An instance document is read, not run, so it cannot load a module for itself; a registry nothing
+fills is a registry of nothing.
+
+```scheme
+(list (cons 'formats-module '((eutopia llm formats)))
+      (cons 'format 'chat-completion)
+      ...)
+```
+
+**An entry that names none gets the built-in module**, which is what lets a document ask for
+`chat-completion` without saying where it lives. Naming one replaces the default; naming several
+adds to it, so a deployment can mix a built-in format with one of its own.
+
+**A named module that cannot be found is an error before anything runs**, and it names the module
+— the same way a component no module provides is reported.
 
 **A format whose shape is not built in is written by whoever needs it**, in its own repository,
 against this component's contract. That is a distribution, not a component, and it adds no row

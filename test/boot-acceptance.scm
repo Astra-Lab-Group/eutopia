@@ -205,7 +205,7 @@
                        ;; agent.md §Where the provider comes from: the loop is given the
                        ;; model service's call. Connecting the two is the composition's work.
                        ((service-ref loop-svc 'configure!)
-                        (list 'provider (service-ref llm-svc 'call))
+                        (list 'provider ((service-ref llm-svc 'provider)))
                         ;; The window is a number, not the operation that reports it: the
                         ;; loop hands it to the model layer, which checks it is a positive
                         ;; integer. `service-ref` alone would pass a procedure.

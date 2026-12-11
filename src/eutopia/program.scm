@@ -59,7 +59,7 @@
     ;; program.md: "the model service's call becomes the loop's provider". The window travels
     ;; with it, because the loop hands it to the model layer and reads it back from there.
     ((service-ref loop 'configure!)
-     (list 'provider (service-ref llm 'call))
+     (list 'provider ((service-ref llm 'provider)))
      (list 'window ((service-ref llm 'window))))
     (lambda (task-text)
       ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
