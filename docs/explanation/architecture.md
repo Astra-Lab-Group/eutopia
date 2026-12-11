@@ -236,8 +236,8 @@ does not reimplement `rg`; it starts `rg`.
 
 **The tool is what the model calls; the component behind it is what runs the child.**
 `eutopia-tool-subagent` declares the call and returns the result; starting, seeding and
-reclaiming a child belong to `eutopia-subagent` in
-[Delegation](https://github.com/Astra-Lab-Group/eutopia-delegation). The split is the same
+reclaiming a child belong to `eutopia-subagent` in the
+`eutopia-delegation` repository. The split is the same
 one every other tool has: the declaration here, the capability there.
 
 ### Execution layer
