@@ -25,6 +25,7 @@
             chat-completion-reply
             chat-completion-status
             chat-completion-format
+            message->wire
             to-json))
 
 ;; ---------------------------------------------------------------------------
@@ -92,33 +93,43 @@
                            '()
                            (list (cons 'tools (array (map tool->wire tools))))))))))
 
+(define (tool-result->wire block)
+  "A tool result as the wire wants it: the role, the call it answers, and what came back."
+  (let* ((payload (block-payload block))
+         (id (let ((p (and payload (assq 'id payload)))) (and p (cdr p))))
+         (body (let ((p (and payload (assq 'content payload)))) (and p (cdr p)))))
+    (list (cons "role" "tool")
+          (cons "tool_call_id" id)
+          (cons "content" (if (string? body) body (format #f "~a" body))))))
+
+(define (tool-call->wire call)
+  (list (cons 'id (field call 'id))
+        (cons 'type "function")
+        (cons 'function
+              (list (cons 'name (symbol->string (field call 'name)))
+                    (cons 'arguments (scm->json-string (field call 'arguments)))))))
+
 (define (message->wire message)
   "MESSAGE as the wire's message object.
 
-   The wire carries text as a string and a tool call as an entry of its own, so a message with
-   a tool call carries `content: null` and the calls beside it. The block vocabulary is what
-   this module is here to translate; nothing above it sees either shape."
+   The wire carries text as a string and a tool call as an entry of its own, so a message with a
+   tool call carries `content: null` and the calls beside it. A tool result names the call it
+   answers, because a provider that receives the result alone has nothing to attach it to. The
+   block vocabulary is what this module translates; nothing above it sees either shape."
   (let* ((role (message-role message))
          (content (message-content message))
          (calls (filter (lambda (b) (and (block? b) (block-tool-call b))) content))
+         (results (filter (lambda (b) (and (block? b) (eq? (block-kind b) 'tool-result))) content))
          (text (apply string-append (filter-map block-text content))))
-    (if (null? calls)
-        (list (cons 'role (symbol->string role))
-              (cons 'content text))
-        (list (cons 'role (symbol->string role))
-              (cons 'content #f)
-              (cons 'tool_calls
-                    (array
-                     (map (lambda (b)
-                            (let ((call (block-tool-call b)))
-                              (list (cons 'id (field call 'id))
-                                    (cons 'type "function")
-                                    (cons 'function
-                                          (list (cons 'name (symbol->string (field call 'name)))
-                                                (cons 'arguments
-                                                      (scm->json-string
-                                                       (field call 'arguments))))))))
-                          calls)))))))
+    (cond ((eq? role 'tool)
+           (tool-result->wire (car results)))
+          ((null? calls)
+           (list (cons 'role (symbol->string role))
+                 (cons 'content text)))
+          (else
+           (list (cons 'role (symbol->string role))
+                 (cons 'content #f)
+                 (cons 'tool_calls (array (map tool-call->wire calls))))))))
 
 (define (tool->wire tool)
   (list (cons 'type "function")
