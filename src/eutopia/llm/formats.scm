@@ -25,6 +25,9 @@
             chat-completion-reply
             chat-completion-status
             chat-completion-format
+            responses-request responses-reply
+            anthropic-request anthropic-reply
+            google-request google-reply
             message->wire
             to-json))
 
@@ -312,6 +315,292 @@
       (lambda (key . args)
         (make-failure 'transport (format #f "~a: ~a" key args))))))
 
+;; ---------------------------------------------------------------------------
+;; The other three wire shapes
+;; ---------------------------------------------------------------------------
+;;
+;; Each has a builder and a reader. They are functions of data, which is what lets the shapes be
+;; checked against model.md without an endpoint: the release notes say these three were verified
+;; in simulation, and this is the simulation.
+
+(define (system-text messages)
+  "The system messages joined, or #f. Two of the three shapes carry it outside the conversation."
+  (let ((texts (filter-map (lambda (m)
+                             (and (eq? (message-role m) 'system)
+                                  (apply string-append
+                                         (filter-map block-text (message-content m)))))
+                           messages)))
+    (and (pair? texts) (apply string-append texts))))
+
+(define (conversation messages)
+  "The messages that are part of the conversation: not the system prompt."
+  (filter (lambda (m) (not (eq? (message-role m) 'system))) messages))
+
+(define (result-of block)
+  "A tool-result block's identifier and text."
+  (let* ((payload (and block (block-payload block)))
+         (id (let ((p (and payload (assq 'id payload)))) (and p (cdr p))))
+         (text (let ((p (and payload (assq 'content payload)))) (and p (cdr p)))))
+    (cons id (if (string? text) text (format #f "~a" text)))))
+
+(define (results-in message)
+  (filter (lambda (b) (and (block? b) (eq? (block-kind b) 'tool-result)))
+          (message-content message)))
+
+(define (calls-in message)
+  (filter (lambda (b) (and (block? b) (block-tool-call b))) (message-content message)))
+
+;; --- responses ------------------------------------------------------------
+
+(define (responses-request request)
+  (let* ((endpoint (field request 'endpoint))
+         (model (field request 'model))
+         (credential (or (field request 'credential) ""))
+         (messages (or (field request 'messages) '()))
+         (tools (or (field request 'tools) '())))
+    (list (cons 'uri (string-append endpoint "/responses"))
+          (cons 'method 'POST)
+          (cons 'headers (list (cons 'Content-Type "application/json")
+                               (cons 'Authorization (string-append "Bearer " credential))))
+          (cons 'body
+                (append (list (cons 'model model)
+                              (cons 'input (array (map message->responses messages))))
+                        (if (null? tools)
+                            '()
+                            (list (cons 'tools (array (map tool->responses tools))))))))))
+
+(define (message->responses message)
+  (let ((role (message-role message))
+        (calls (calls-in message))
+        (results (results-in message))
+        (text (apply string-append (filter-map block-text (message-content message)))))
+    (cond
+     ((eq? role 'tool)
+      (let* ((r (result-of (car results)))
+             (id (car r)) (body (cdr r)))
+        (list (cons "type" "function_call_output")
+              (cons "call_id" id)
+              (cons "output" body))))
+     ((pair? calls)
+      ;; A call is an item of its own in this shape, beside the message that asked for it.
+      (list (cons "type" "function_call")
+            (cons "call_id" (field (block-tool-call (car calls)) 'id))
+            (cons "name" (symbol->string (field (block-tool-call (car calls)) 'name)))
+            (cons "arguments"
+                  (scm->json-string (field (block-tool-call (car calls)) 'arguments)))))
+     (else
+      (list (cons "role" (symbol->string role))
+            (cons "content" text))))))
+
+(define (tool->responses tool)
+  (list (cons "type" "function")
+        (cons "name" (symbol->string (car tool)))
+        (cons "description" (field (cdr tool) 'description))
+        (cons "parameters" (field (cdr tool) 'parameters))))
+
+(define (responses-reply wire)
+  (let* ((output (as-list (field wire 'output)))
+         (texts (apply append
+                       (map (lambda (item)
+                              (map (lambda (part) (or (field part 'text) ""))
+                                   (as-list (field item 'content))))
+                            (filter (lambda (i) (equal? (field i 'type) "message")) output)))))
+    (llm-message (list 'role 'assistant)
+                 (list 'content (if (null? texts) '()
+                                    (list (text-block (apply string-append texts))))))))
+
+;; --- anthropic ------------------------------------------------------------
+
+(define (anthropic-request request)
+  (let* ((endpoint (field request 'endpoint))
+         (model (field request 'model))
+         (credential (or (field request 'credential) ""))
+         (messages (or (field request 'messages) '()))
+         (tools (or (field request 'tools) '()))
+         (auth-header (field request 'auth-header))
+         (system (system-text messages)))
+    (list (cons 'uri (string-append endpoint "/messages"))
+          (cons 'method 'POST)
+          (cons 'headers
+                (append (list (cons 'Content-Type "application/json")
+                              (cons 'anthropic-version "2023-06-01"))
+                        (if auth-header
+                            (list (cons (string->symbol auth-header) credential))
+                            (list (cons 'x-api-key credential)))))
+          (cons 'body
+                (append (list (cons 'model model)
+                              (cons 'max_tokens 4096)
+                              (cons 'messages (array (map message->anthropic
+                                                          (conversation messages)))))
+                        (if system (list (cons 'system system)) '())
+                        (if (null? tools)
+                            '()
+                            (list (cons 'tools (array (map tool->anthropic tools))))))))))
+
+(define (message->anthropic message)
+  (let ((role (message-role message))
+        (calls (calls-in message))
+        (results (results-in message))
+        (text (apply string-append (filter-map block-text (message-content message)))))
+    (cond
+     ((eq? role 'tool)
+      (let* ((r (result-of (car results))) (id (car r)) (body (cdr r)))
+        (list (cons 'role "user")
+              (cons 'content (array (list (list (cons "type" "tool_result")
+                                                (cons "tool_use_id" id)
+                                                (cons "content" body))))))))
+     ((eq? role 'assistant)
+      (list (cons 'role "assistant")
+            (cons 'content
+                  (array (append
+                          (if (string-null? text) '()
+                              (list (list (cons "type" "text") (cons "text" text))))
+                          (map (lambda (b)
+                                 (let ((c (block-tool-call b)))
+                                   (list (cons "type" "tool_use")
+                                         (cons "id" (field c 'id))
+                                         (cons "name" (symbol->string (field c 'name)))
+                                         (cons "input" (field c 'arguments)))))
+                               calls))))))
+     (else
+      (list (cons 'role "user")
+            (cons 'content (array (list (list (cons "type" "text")
+                                              (cons "text" text))))))))))
+
+(define (tool->anthropic tool)
+  (list (cons 'name (symbol->string (car tool)))
+        (cons 'description (field (cdr tool) 'description))
+        (cons 'input_schema (field (cdr tool) 'parameters))))
+
+(define (anthropic-reply wire)
+  (let* ((blocks (as-list (field wire 'content)))
+         (texts (filter-map (lambda (b) (and (equal? (field b 'type) "text")
+                                             (field b 'text)))
+                            blocks))
+         (calls (filter-map (lambda (b)
+                              (and (equal? (field b 'type) "tool_use")
+                                   (tool-call-block
+                                    (list 'id (field b 'id))
+                                    (list 'name (string->symbol (field b 'name)))
+                                    (list 'arguments (field b 'input)))))
+                            blocks)))
+    (llm-message (list 'role 'assistant)
+                 (list 'content (append
+                                 (if (null? texts) '()
+                                     (list (text-block (apply string-append texts))))
+                                 calls)))))
+
+;; --- google ---------------------------------------------------------------
+
+(define (google-request request)
+  (let* ((endpoint (field request 'endpoint))
+         (model (field request 'model))
+         (credential (or (field request 'credential) ""))
+         (messages (or (field request 'messages) '()))
+         (tools (or (field request 'tools) '()))
+         (system (system-text messages)))
+    (list (cons 'uri (string-append endpoint "/models/" model
+                                    ":generateContent?key=" credential))
+          (cons 'method 'POST)
+          (cons 'headers (list (cons 'Content-Type "application/json")))
+          (cons 'body
+                (append (list (cons 'contents (array (map message->google
+                                                          (conversation messages)))))
+                        (if system
+                            (list (cons 'systemInstruction
+                                        (list (cons 'parts (array (list (list (cons 'text system))))))))
+                            '())
+                        (if (null? tools)
+                            '()
+                            (list (cons 'tools (array (list (list (cons 'functionDeclarations
+                                                                        (array (map tool->google tools))))))))))))))
+
+(define (message->google message)
+  (let ((role (message-role message))
+        (calls (calls-in message))
+        (results (results-in message))
+        (text (apply string-append (filter-map block-text (message-content message)))))
+    (if (eq? role 'tool)
+        (let* ((r (result-of (car results)))
+               (body (cdr r)))
+          (list (cons 'role "user")
+                (cons 'parts
+                      (array
+                       (list (list (cons 'functionResponse
+                                         (list (cons 'name "tool")
+                                               (cons 'response
+                                                     (list (cons 'result body)))))))))))
+        (list (cons 'role (if (eq? role 'assistant) "model" "user"))
+              (cons 'parts
+                    (array
+                     (append
+                      (if (string-null? text)
+                          '()
+                          (list (list (cons 'text text))))
+                      (map (lambda (b)
+                             (let ((c (block-tool-call b)))
+                               (list (cons 'functionCall
+                                           (list (cons 'name
+                                                       (symbol->string (field c 'name)))
+                                                 (cons 'args (field c 'arguments)))))))
+                           calls))))))))
+
+(define (tool->google tool)
+  (list (cons 'name (symbol->string (car tool)))
+        (cons 'description (field (cdr tool) 'description))
+        (cons 'parameters (field (cdr tool) 'parameters))))
+
+(define (google-reply wire)
+  (let* ((candidates (as-list (field wire 'candidates)))
+         (content (and (pair? candidates) (field (car candidates) 'content)))
+         (parts (as-list (and content (field content 'parts))))
+         (texts (filter-map (lambda (p) (field p 'text)) parts))
+         (calls (filter-map (lambda (p)
+                              (let ((fc (field p 'functionCall)))
+                                (and fc
+                                     (tool-call-block
+                                      (list 'id (or (field fc 'name) "call"))
+                                      (list 'name (string->symbol (field fc 'name)))
+                                      (list 'arguments (field fc 'args))))))
+                            parts)))
+    (llm-message (list 'role 'assistant)
+                 (list 'content (append
+                                 (if (null? texts) '()
+                                     (list (text-block (apply string-append texts))))
+                                 calls)))))
+
+;; A POST of a prepared request, decoded by REPLY. Status codes become the closed set this
+;; layer names, and a body that says why is carried into the failure: a refusal with no detail is
+;; the one thing that cannot be worked from.
+(define (post-json prepared reply)
+  (catch #t
+    (lambda ()
+      (let ((response (http-request (field prepared 'uri)
+                                    #:method 'POST
+                                    #:headers (field prepared 'headers)
+                                    #:body (string->bytevector
+                                            (scm->json-string (to-json (field prepared 'body)))
+                                            "utf-8")
+                                    #:streaming? #f)))
+        (if (= 200 (response-code response))
+            (reply (json-string->scm (read-string (response-body-port response))))
+            (make-failure (chat-completion-status (response-code response))
+                          (format #f "the endpoint answered ~a: ~a"
+                                  (response-code response)
+                                  (let ((p (response-body-port response)))
+                                    (if p
+                                        (catch #t (lambda () (read-string p))
+                                               (lambda (k . a) "(no readable body)"))
+                                        "(no body)")))))))
+    (lambda (key . args)
+      (make-failure 'transport (format #f "~a: ~a" key args)))))
+
 ;; Registering is what loading this module does, so a deployment that uses a scripted format
 ;; pays neither the JSON reader nor the HTTP client.
 (llm-register-format! 'chat-completion chat-completion-format)
+(llm-register-format! 'responses (lambda (request)
+                                   (post-json (responses-request request) responses-reply)))
+(llm-register-format! 'anthropic (lambda (request)
+                                   (post-json (anthropic-request request) anthropic-reply)))
+(llm-register-format! 'google (lambda (request)
+                                (post-json (google-request request) google-reply)))
