@@ -18,12 +18,15 @@
 /5/5:  # Distribution › What the channel must contain
   en: c127901689890be9
   zh: 1498772e1e4b4672
-/6/6:  # Distribution › What the release delivers
-  en: 0a5797ca1c77c9d3
-  zh: 74f95e77169bf6fe
-/7/7:  # Distribution › Rules
+/6/6:  # Distribution › Packages
+  en: 214c2726d68b6fbd
+  zh: a47ba4fb3450138b
+/7/7:  # Distribution › What the release delivers
+  en: 88d6806b71cade1d
+  zh: fd1143f23d78adb7
+/8/8:  # Distribution › Rules
   en: 53eb125f81d79865
   zh: f964910ead5f4a14
-/8/8:  # Distribution › Platforms
+/9/9:  # Distribution › Platforms
   en: 7ef8f848cedc63fb
   zh: e956a58b58ab0f33

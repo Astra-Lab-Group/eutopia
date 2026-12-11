@@ -68,6 +68,18 @@ COMPONENTS, REPOS = component_tables()
 REPO_NAMES = set(REPOS)
 
 
+# The package vocabulary is declared where the package layer is: distribution.md §Packages.
+# A package name is neither a component nor a repository — `eutopia` is the product and
+# `eutopia-core` is the library — so a document that names one names it from that table.
+def package_names() -> set[str]:
+    text = read(ROOT / "docs/explanation/distribution.md")
+    seg = text[text.index("## Packages"):text.index("## What the release delivers")]
+    return set(re.findall(r"^\| `(eutopia(?:-[a-z0-9]+)*)` \|", seg, re.M))
+
+
+PACKAGES = package_names()
+
+
 def test_every_repository_component_exists() -> None:
     named = {f"eutopia-{c}" for cs in REPOS.values() for c in cs}
     unknown = sorted(named - COMPONENTS)
@@ -122,7 +134,7 @@ def test_documents_name_only_known_components() -> None:
         text = read(doc)
         rejected = rejected_names(text)
         named = set(re.findall(r"`(eutopia-[a-z0-9-]+)`", text))
-        bad = sorted(named - COMPONENTS - REPO_NAMES - rejected)
+        bad = sorted(named - COMPONENTS - REPO_NAMES - PACKAGES - rejected)
         if bad:
             unknown[doc.name] = bad
     check("no document names a component the tables do not define",
