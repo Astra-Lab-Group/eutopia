@@ -97,7 +97,7 @@
 
 | 宿主 | 后端 | 强制级别 |
 |:--|:--|:--|
-| Linux | `bwrap`，挂载了 cgroup v2 时并用 | 对其声明的类别为 `full` |
+| Linux | `bwrap` | 对其声明的类别为 `full`；不含资源上限 |
 | macOS | `sandbox-exec`（Seatbelt） | 已生成档案；执行未验证 |
 | Windows | 受限令牌与 Job Object | 已生成档案；执行未验证 |
 

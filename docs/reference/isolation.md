@@ -131,9 +131,18 @@ policy can be written against.
 
 | Host | Mechanism | Filesystem | Resource limits | Network policy | Socket masking | State |
 |:--|:--|:--|:--|:--|:--|:--|
-| Linux | `bwrap`, plus cgroup v2 where mounted | yes | memory and pids, when the controllers are mounted | `none`, `host` | yes | enforced |
+| Linux | `bwrap` | yes | no — a cgroup backend is a later task | `none`, `host` | yes | enforced |
 | macOS | `sandbox-exec` (Seatbelt) | yes | no | `none`, `host` | yes | profile generated; enforcement not verified |
-| Windows | restricted token and a Job Object | yes | memory and pids | none | no | profile generated; enforcement not verified |
+| Windows | restricted token and a Job Object | yes | memory and pids | none | no | profile generated; the helper it targets is not shipped |
+
+**A policy asking for a resource limit on Linux is refused, not accepted and ignored.** This
+release's backend establishes filesystem, network and process isolation; it applies no cgroup, so
+the class is not declared and a policy that asks for it fails to resolve. The class is a later
+task, not a quiet gap.
+
+**The Windows generator targets a helper this release does not ship.** It produces the argument
+vector such a helper reads — the Job Object ceilings, the read-only flag — and that is as far as
+the claim goes: a deployment needs that helper from elsewhere, and enforcement is unverified.
 
 **"Profile generated" is a claim of one part and not the other.** The generator is a function of
 the policy, and the assertions check the profile it produces — the Seatbelt rules, the helper's
