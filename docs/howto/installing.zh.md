@@ -20,7 +20,8 @@
 | Guix | 一个可用的安装，能执行 `guix pull` |
 | Guile | 3.0 或更新，由 Guix 提供 |
 
-**Linux 是本版本唯一可安装的平台。** macOS 与 Windows 尚无约束后端，逐平台矩阵见[设计理由](../explanation/design-rationale.zh.md)。
+**Linux 是本版本唯一可安装的平台。** macOS 与 Windows 已有生成其档案的约束后端，但本版本
+未验证这两个系统是否强制执行它，逐平台矩阵见[设计理由](../explanation/design-rationale.zh.md)。
 
 ## 加入 channel
 
