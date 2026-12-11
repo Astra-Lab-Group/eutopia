@@ -124,7 +124,7 @@
   (let ((declarations (map (lambda (p) (cons (car p) (cdr p))) table)))
     (tools-of
      ;; admit: every tool is always available in this deployment
-     (lambda (agent-entry) declarations)
+     (lambda (agent-entry signal) declarations)
      ;; schemas: the model is offered these
      (lambda (admitted)
        (map (lambda (d)

@@ -139,10 +139,14 @@ sequenceDiagram
                        (list 'window 1048576))
 
 ;; tools-of 接收三个过程，不共享任何数据结构
-(admit   agent)             ;; => 这一步可用的声明
+(admit   agent signal)      ;; => 这一步可用的声明
 (schemas admitted)          ;; => 提供给模型的 schema
 (run     calls record)      ;; => 已结算的调用，按顺序
 ```
+
+**`admit` 会收到这次运行的取消信号。** `registry.md` 要求条件观察它，这样被取消的准备不会等待
+没有人会读的工作；而知道一次运行被取消的是循环，所以由循环传递它。信号是一个 thunk：一旦有人请求
+取消就回答 `#t`。没有取消机制的部署传 `#f`，条件把它当作「未取消」，而不是错误。
 
 ### 提供者从哪里来
 
