@@ -87,9 +87,16 @@
     ((service-ref llm 'resolver!) (harness-resolver root))
     ;; program.md: "the model service's call becomes the loop's provider". The window travels
     ;; with it, because the loop hands it to the model layer and reads it back from there.
-    ((service-ref loop 'configure!)
-     (list 'provider ((service-ref llm 'provider)))
-     (list 'window ((service-ref llm 'window))))
+    ;; registry.md §Which tools this step admits: "A registry publishes the surface the loop
+    ;; wants." A deployment that loaded no tools surface configures none, and the loop runs
+    ;; without tools — which is a deployment with no tools, not an error.
+    (let ((tools (catch #t
+                   (lambda () (ctx-ref root 'eutopia-tools))
+                   (lambda (key . args) #f))))
+      ((service-ref loop 'configure!)
+       (list 'provider ((service-ref llm 'provider)))
+       (list 'window ((service-ref llm 'window)))
+       (list 'tools (and tools ((service-ref tools 'surface) 'all)))))
     (lambda (task-text)
       ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
       ;; answer." The record is opened per task: the shell holds no state between runs, so a

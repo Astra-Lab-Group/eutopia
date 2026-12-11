@@ -311,8 +311,11 @@
                                (cons (llm-message (role 'system) (content system-text))
                                      history)
                                history))
+             ;; agent.md §The tool surface: `admit` is given the run's cancellation signal, so a
+             ;; condition that observes it does not wait on work a cancelled run will not read.
+             (signal (lambda () (eq? (run-state identity) 'stopped)))
              (admitted (if surface
-                           ((surface-value surface 'admit) agent-entry)
+                           ((surface-value surface 'admit) agent-entry signal)
                            '()))
              (reply (llm-call (messages conversation)
                               (tools (if surface
