@@ -21,8 +21,9 @@ client.
 | Guix | A working installation that can run `guix pull` |
 | Guile | 3.0 or newer, provided by Guix |
 
-**Linux is the only platform this release can install on.** macOS and Windows have no
-confinement backend yet, and the per-platform matrix is in
+**Linux is the only platform this release can install on.** macOS and Windows have a
+confinement backend that generates its profile, but this release has not verified that either
+operating system enforces it, and the per-platform matrix is in
 [Design rationale](../explanation/design-rationale.md).
 
 ## Add the channel
