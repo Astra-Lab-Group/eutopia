@@ -272,13 +272,60 @@
    "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n"
    "    (component (id cli) (name eutopia-cli) (version \"0.1.0\"))\n"
    "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n"
-   "      (config ((format scripted)\n"
+   "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
    "    (component (id tools) (name eutopia-tools) (version \"0.1.0\"))\n"
    "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.1.0\")\n"
    "      (inject tools))))\n"
    ")\n"))
+
+;; registry.md §The call: the model asks for a tool, the registry dispatches, and what the tool
+;; produced comes back in the conversation. The answer this format gives quotes the tool's own
+;; output, so a conclusion that carries the marker can only exist if a real process ran.
+(define (tool-answer-of messages)
+  "The text a tool result in MESSAGES carries, or #f when no tool has answered yet."
+  (let loop ((ms messages))
+    (cond ((null? ms) #f)
+          ((eq? (message-role (car ms)) 'tool)
+           (let find ((blocks (message-content (car ms))))
+             (cond ((null? blocks) #f)
+                   ((eq? (block-kind (car blocks)) 'tool-result)
+                    (let ((p (assq 'content (block-payload (car blocks)))))
+                      (and p (cdr p))))
+                   (else (find (cdr blocks))))))
+          (else (loop (cdr ms))))))
+
+(define (tool-scripted-format request)
+  (let ((answered (tool-answer-of (or (assq-ref request 'messages) '()))))
+    (if answered
+        (llm-message (list 'role 'assistant)
+                     (list 'content
+                           (list (text-block (string-append "tool said: " answered)))))
+        (llm-message (list 'role 'assistant)
+                     (list 'content
+                           (list (tool-call-block
+                                  (list 'id "call-1")
+                                  (list 'name 'terminal)
+                                  (list 'arguments
+                                        (list (cons 'command "echo tool-marker"))))))))))
+
+(llm-register-format! 'tool-scripted tool-scripted-format)
+
+(check-that "one task runs a tool in a real process and answers with what it produced"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-realtool-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/real-tool.scm")))
+      (mkdir temp)
+      (call-with-output-file path (lambda (port) (display *with-tools* port)))
+      ;; `boot` answers with a procedure of one task; the task is what runs the tool.
+      (let* ((run (boot path))
+             (answer (run "run the tool and tell me what it said")))
+        (and (string? answer)
+             (string-contains answer "tool said: tool-marker")
+             #t)))))
 
 (check-that "a document that names a tool row puts it in the registry the tools component holds"
   (lambda ()
