@@ -93,6 +93,26 @@ every definition sits in one file.
 | Package definition | the channel repository | Guile Scheme |
 | Channel membership and pins | the channel repository | Guile Scheme |
 
+## Packages
+
+The channel defines eight packages. Seven have a source, pinned to a commit; one has none,
+because it is the set rather than a part of it.
+
+| Package | Ships |
+|:--|:--|
+| `eutopia` | the product: every package below, installed together |
+| `eutopia-core` | the core library the components are built from |
+| `eutopia-cordis` | the composition semantics every other layer is assembled on |
+| `eutopia-context` | context pressure, compaction and projection |
+| `eutopia-execution` | the subprocess, the sandbox and permission |
+| `eutopia-tools` | the tool registry and the tools a complete agent has |
+| `eutopia-security` | delegation and the credentials the harness holds |
+| `eutopia-cli` | the shell, and the `eutopia` executable |
+
+**The names mean different things.** `eutopia` is what a user installs and `eutopia-cli` is what
+runs; the core library is `eutopia-core` because the product already holds the name its README
+leads with.
+
 ## What the release delivers
 
 The channel's packages are the **library** a deployment composes from. A user who wants to run
@@ -100,14 +120,21 @@ an agent needs the next layer, and it is part of the release:
 
 | Layer | What a user gets | Consumes |
 |:--|:--|:--|
-| Package | one package per component, installable and replaceable singly | the channel |
+| Product | `eutopia`, one package that installs the whole harness | the package layer |
+| Package | one package per component — `eutopia-core`, `eutopia-tools`, and the rest — installable and replaceable singly | the channel |
 | Program | `eutopia`, an executable that loads an instance document and runs one task | the package layer |
 | Instance | the user's own instance document | nothing — it is a deployment decision |
 
-**The program is `boot`: a document path becomes a runnable harness.** It ships in the `eutopia`
-package as an executable, next to the components rather than as one of them: it is what loads a
-document, so no document names it. [Program](../reference/program.md) states what it does and
-what it is not.
+**The product is a package with no source of its own.** `eutopia` names the release: installing
+it installs the shell, the tool surface, the execution layer, the credentials and the context
+machinery, each at the commit this channel pins. It carries no source because it is the set
+rather than a part of it, and a component's package is where a part lives. The name is the
+product's, which is why the core library is `eutopia-core`.
+
+**The program is `boot`: a document path becomes a runnable harness.** It ships in the
+`eutopia-cli` package as an executable, next to the components rather than as one of them: it is
+what loads a document, so no document names it.
+[Program](../reference/program.md) states what it does and what it is not.
 
 ```sh
 eutopia --instance ./local.scm "list the files here"
