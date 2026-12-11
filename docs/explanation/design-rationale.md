@@ -130,9 +130,15 @@ one backend per mechanism and names none of them in the kernel.
 
 | Host | Backend | Enforcement |
 |:--|:--|:--|
-| Linux | `bwrap` | `full` |
-| macOS | Seatbelt | Not built |
-| Windows | ACL restricted token | Not built |
+| Linux | `bwrap`, plus cgroup v2 where mounted | `full` for the classes it declares |
+| macOS | `sandbox-exec` (Seatbelt) | Profile generated; enforcement not verified |
+| Windows | Restricted token and a Job Object | Profile generated; enforcement not verified |
+
+**"Profile generated" is a separate claim from "enforced", and the two are named separately.** A
+generator is a function from a policy to the profile a host's mechanism reads; it can be asserted
+without the host, and it is. Whether that mechanism enforces the profile can only be observed on
+the host, and this release ships neither. A deployment on either platform is told at load which
+half it has, so the difference is a stated fact rather than an assumption the operator makes.
 
 **A backend declares the constraint classes it can establish.** A policy that
 asks for a class no available backend declares fails to resolve, and no process
