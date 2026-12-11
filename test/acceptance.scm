@@ -124,7 +124,7 @@
   (let ((declarations (map (lambda (p) (cons (car p) (cdr p))) table)))
     (tools-of
      ;; admit: every tool is always available in this deployment
-     (lambda (agent-entry) declarations)
+     (lambda (agent-entry signal) declarations)
      ;; schemas: the model is offered these
      (lambda (admitted)
        (map (lambda (d)
@@ -135,17 +135,36 @@
      ;; run: settle each call and report what happened, in the order given
      (lambda (calls record)
        (map (lambda (c)
-              (let* ((name (let ((p (assq 'name c))) (cdr p)))
-                     (args (let ((p (assq 'arguments c))) (cdr p)))
-                     (id (let ((p (assq 'id c))) (cdr p)))
+              (let* ((name (call-field c 'name))
+                     (args (call-field c 'arguments))
+                     (id (call-field c 'id))
                      (entry (assq name table))
                      (body (and entry (assq 'execute (cdr entry)))))
-                (if body
-                    (list (cons 'id id) (cons 'name name)
-                          (cons 'report ((cdr body) args)))
-                    (list (cons 'id id) (cons 'name name)
-                          (cons 'failed "no such tool")))))
+                ;; registry.md §The result: a settled call carries a result, and it is a result
+                ;; in the registry's shape — status, content — so this fake surface answers the
+                ;; way the real one does rather than in a shape of its own.
+                (list 'call
+                      (list 'id id)
+                      (list 'name name)
+                      (list 'result
+                            (if body
+                                (list 'result
+                                      (list 'status 'ok)
+                                      (list 'content (list (text-block ((cdr body) args)))))
+                                (list 'result
+                                      (list 'status 'error)
+                                      (list 'content '())
+                                      (list 'reason "no such tool")))))))
             calls)))))
+
+;; registry.md §The call: a call is tagged and its fields are two-element lists, so `(name
+;; terminal)` yields `terminal`.
+(define (call-field c key)
+  (let ((p (and (list? c) (assq key (filter pair? c)))))
+    (cond ((not p) #f)
+          ((and (pair? (cdr p)) (null? (cddr p))) (cadr p))
+          ((pair? (cdr p)) (cdr p))
+          (else (cdr p)))))
 
 ;; ---------------------------------------------------------------------------
 ;; Assembling a deployment
