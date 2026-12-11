@@ -409,11 +409,19 @@ capability, excluding the interface.
 `eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`.
 
 **The execution layer is a backend set, and 0.1.0 already ships three.** `eutopia-sandbox`
-selects a backend by platform and checks a policy against the classes that backend declares. The
-macOS and Windows backends are modules inside the component rather than separate repositories: a
-confinement mechanism has no independent lifecycle, exactly as a model provider has none. What
-0.5.0 adds is enforcement verified on those hosts, not the generator — 0.1.0 asserts the profile
-each one produces and says plainly that it has not observed it enforced. See
+selects a backend by probing for its mechanism and checks a policy against the classes that
+backend declares.
+
+**A backend is a module, not a component.** A component is what an instance document names, and no
+document names `bwrap`: the sandbox component picks the mechanism, and the document says only what
+the policy is. Making the macOS and Windows backends components would create components that
+nothing can name. The cost is that a Linux deployment carries code it cannot run; that is cheaper
+than a category that exists in the component tables and nowhere in a document.
+
+**What 0.1.0 does not carry.** A cgroup backend, so Linux refuses a policy that asks for a memory
+or pid limit instead of accepting it and applying nothing. The helper the Windows generator
+targets, which a deployment must supply. And enforcement on either non-Linux host, which this
+release has no way to observe — it asserts the profile each generator produces and says so. See
 [Design rationale](docs/explanation/design-rationale.md) and
 [Isolation](docs/reference/isolation.md).
 

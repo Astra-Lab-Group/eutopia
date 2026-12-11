@@ -130,7 +130,7 @@ one backend per mechanism and names none of them in the kernel.
 
 | Host | Backend | Enforcement |
 |:--|:--|:--|
-| Linux | `bwrap`, plus cgroup v2 where mounted | `full` for the classes it declares |
+| Linux | `bwrap` | `full` for the classes it declares; no resource limits |
 | macOS | `sandbox-exec` (Seatbelt) | Profile generated; enforcement not verified |
 | Windows | Restricted token and a Job Object | Profile generated; enforcement not verified |
 
