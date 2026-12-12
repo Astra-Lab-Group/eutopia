@@ -108,7 +108,7 @@ the components they are written against.
 | 6 | `eutopia-context` | eutopia | 2 |
 | 7 | `eutopia-delegation` | eutopia, execution | 4 |
 | 8 | `eutopia-protocol` | eutopia | 4 |
-| 9 | `eutopia-agency` | eutopia | 2 |
+| 9 | `eutopia-agency` | eutopia | 1 |
 | 10 | `eutopia-rsi` | eutopia | 1 |
 | 11 | `eutopia-cli` | eutopia | 1 |
 | 12 | `eutopia-security` | protocol | 2 |
