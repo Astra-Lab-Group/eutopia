@@ -59,8 +59,9 @@ invariants:
 	  exit 1; \
 	fi
 # The same stale-`.go` rule as `acceptance`: run this source, not a compiled copy
-# from before the edit.
-	rm -f test/invariants.scm.go
+# from before the edit. The cache lives under ~/.cache/guile, not beside the
+# source, so the importer is touched rather than a file here being removed.
+	touch test/invariants.scm
 	guile -L src -L ../eutopia-cordis/src test/invariants.scm
 
 # The components assembled and driven: a task, a model, a tool call, a result, a conclusion,
@@ -72,17 +73,16 @@ acceptance:
 	  echo "the assembled run cannot happen"; \
 	  exit 1; \
 	fi
-# Guile caches compiled modules beside their source and will happily run a stale
-# `.go` whose source no longer matches it: a failed assertion edited in by hand
-# still reported `passed: 8 failed: 0`. Clearing the cache before the run is the
-# difference between testing the source and testing last week's build.
-	rm -f test/acceptance.scm.go
+# Guile caches compiled modules under ~/.cache/guile, not beside their source, so
+# removing an in-tree `.go` clears nothing. Touching the importer is what forces
+# it to be compiled again: a stale copy still reported `passed: 8 failed: 0`.
+	touch test/acceptance.scm
 	guile -L src -L ../eutopia-cordis/src test/acceptance.scm
 	@echo ""
 	@echo "# The assembly path: a document alone produces a running instance."
-	rm -f test/assembly-acceptance.scm.go
+	touch test/assembly-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src test/assembly-acceptance.scm
 	@echo ""
 	@echo "# The boot path: a document's components answer a task through the shell."
-	rm -f test/boot-acceptance.scm.go
+	touch test/boot-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src test/boot-acceptance.scm
