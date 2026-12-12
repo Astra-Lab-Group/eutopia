@@ -296,6 +296,9 @@ Scheme 仓，不只这一个。只记录，未开始。
 
 **组件。** `eutopia-rsi`、`eutopia-norma`。
 
+`eutopia-norma` 在 `astra-norma` 里构建，与它所用的 scope 核心同处：harness 点名这个组件，
+channel 把它与官方集合一起分发。
+
 **验收。**
 
 - 一次失败被记录为观测，且有幂等键
