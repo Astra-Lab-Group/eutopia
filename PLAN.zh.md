@@ -97,7 +97,7 @@
 | 7 | `eutopia-delegation` | eutopia、execution | 4 |
 | 8 | `eutopia-protocol` | eutopia | 4 |
 | 9 | `eutopia-agency` | eutopia | 2 |
-| 10 | `eutopia-rsi` | eutopia | 2 |
+| 10 | `eutopia-rsi` | eutopia | 1 |
 | 11 | `eutopia-cli` | eutopia | 1 |
 | 12 | `eutopia-security` | protocol | 2 |
 | 13 | `eutopia-extensions` | eutopia、tools、execution、delegation | 7 |
