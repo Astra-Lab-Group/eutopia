@@ -454,11 +454,15 @@ repository is only where its source lives.
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
 | `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |
-| `eutopia-agency` | norma, goal |
+| `eutopia-agency` | goal |
+| `astra-norma` | norma |
 | `eutopia-cli` | cli |
 | `eutopia-ui-server` | ui-server |
 | `eutopia-client` | client |
 | `eutopia-desktop` | desktop |
+
+**`astra-norma` is shared.** Its core serves every host, so the component is listed here to
+give it one home; the repository is not one of the sixteen.
 
 **What the core repository is for.** `eutopia` holds the components that connect and drive
 the others: assembly, the loop that composes them into one task, the session record they
