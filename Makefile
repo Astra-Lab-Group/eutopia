@@ -58,6 +58,9 @@ invariants:
 	  echo "the contract suite cannot run"; \
 	  exit 1; \
 	fi
+# The same stale-`.go` rule as `acceptance`: run this source, not a compiled copy
+# from before the edit.
+	rm -f test/invariants.scm.go
 	guile -L src -L ../eutopia-cordis/src test/invariants.scm
 
 # The components assembled and driven: a task, a model, a tool call, a result, a conclusion,

@@ -27,12 +27,17 @@ the libraries this project uses. Nothing is installed into the host.
 make check
 ```
 
-`make check` runs two things:
+`make check` runs three groups, and a change must satisfy all of them:
 
-| Check | Fails when |
+| Group | Fails when |
 |:--|:--|
-| `scripts/verify-pairing.py` | one side of a bilingual pair was edited without the other |
-| `make lint` | a document or a package definition breaks its own rule |
+| `make docs` — pairing, contract, links, privacy | one side of a bilingual pair was edited without the other, a document or a package definition breaks its own rule, a relative link does not resolve, or a document names an internal host, a fleet domain or a credential path |
+| `make impl` — the component contracts as Guile assertions | the implementation does not satisfy what the contracts state |
+| `make acceptance` — the components assembled and driven | each repository's own suite is green while the parts do not fit together |
+
+`make docs` is green whenever the documents are consistent, independent of whether any
+component is implemented. `make impl` fails while a component is unimplemented: that is the
+suite doing its job, not a broken build.
 
 ## Edit a bilingual document
 
@@ -65,4 +70,3 @@ alternative source; see the rule it protects in [Distribution](../explanation/di
 | `verify-pairing.py` reports a section missing on one side | a heading was added or removed on one side only | add or remove it on the other side, then `--write` |
 | `guix build` rebuilds everything | the source hash changed | expected: a different commit is a different store path |
 | a module loads from an unexpected place | something set `GUILE_LOAD_PATH` outside `guix shell` | run inside the shell, do not export load paths by hand |
-| a constructor or accessor reports `Wrong type to apply: #<syntax-transformer …>` | a file that imports it was compiled before that name existed; freshness is per file, so editing a module recompiles nothing that imports it | delete **that importer's** `.go` under `~/.cache/guile/ccache/` and run again |
