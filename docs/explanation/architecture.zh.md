@@ -403,11 +403,15 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
 | `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |
-| `eutopia-agency` | norma、goal |
+| `eutopia-agency` | goal |
+| `astra-norma` | norma |
 | `eutopia-cli` | cli |
 | `eutopia-ui-server` | ui-server |
 | `eutopia-client` | client |
 | `eutopia-desktop` | desktop |
+
+**`astra-norma` 是共享仓。** 它的核心服务每一个宿主，所以组件列在这里只为给它一个归属；
+那个仓库不在这十六个之内。
 
 **核心仓库是做什么的。** `eutopia` 承载那些连接并驱动其余组件的组件：装配、把它们组合成
 一个任务的循环、它们写入的会话记录、以及它们所调用的模型接口。它的文档在这一层陈述这些
