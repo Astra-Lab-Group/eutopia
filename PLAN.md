@@ -353,6 +353,12 @@ path — load path, environment variable, writable copy, credential — the proj
 stops here. This is the reason the project exists and not a requirement that can
 be deferred.
 
+Each path is asserted where it can be observed. Load path, environment variable
+and credential are properties of a running instance and are asserted in
+process; a writable copy is a property of the reachable filesystem and is
+asserted under the Linux backend, the only backend that is enforced rather than
+generated.
+
 ## 0.3.0 — complete tools and the protocol door
 
 **What it proves.** An external client can attach; the tool set covers everyday
