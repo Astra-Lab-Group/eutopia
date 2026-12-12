@@ -65,3 +65,4 @@ alternative source; see the rule it protects in [Distribution](../explanation/di
 | `verify-pairing.py` reports a section missing on one side | a heading was added or removed on one side only | add or remove it on the other side, then `--write` |
 | `guix build` rebuilds everything | the source hash changed | expected: a different commit is a different store path |
 | a module loads from an unexpected place | something set `GUILE_LOAD_PATH` outside `guix shell` | run inside the shell, do not export load paths by hand |
+| a constructor or accessor reports `Wrong type to apply: #<syntax-transformer …>` | a file that imports it was compiled before that name existed; freshness is per file, so editing a module recompiles nothing that imports it | delete **that importer's** `.go` under `~/.cache/guile/ccache/` and run again |
