@@ -61,3 +61,4 @@ channel 不受影响。这是运行本地或替代源码的唯一被许可方式
 | `verify-pairing.py` 报某节在一侧缺失 | 标题只在一侧增加或删除 | 在另一侧做同样改动，然后 `--write` |
 | `guix build` 重建了一切 | 源码哈希变了 | 预期行为：不同 commit 是不同的 store path |
 | 模块从意外位置加载 | 有人在 `guix shell` 之外设置了 `GUILE_LOAD_PATH` | 在 shell 内运行，不要手工导出加载路径 |
+| 构造器或访问器报 `Wrong type to apply: #<syntax-transformer …>` | 导入它的文件在那个名字存在之前就被编译过；新鲜度按文件算，改一个模块不会重编任何导入它的文件 | 删掉**那个导入方**在 `~/.cache/guile/ccache/` 下的 `.go`，再跑一次 |
