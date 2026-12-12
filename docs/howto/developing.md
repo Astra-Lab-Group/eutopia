@@ -70,3 +70,4 @@ alternative source; see the rule it protects in [Distribution](../explanation/di
 | `verify-pairing.py` reports a section missing on one side | a heading was added or removed on one side only | add or remove it on the other side, then `--write` |
 | `guix build` rebuilds everything | the source hash changed | expected: a different commit is a different store path |
 | a module loads from an unexpected place | something set `GUILE_LOAD_PATH` outside `guix shell` | run inside the shell, do not export load paths by hand |
+| `Unbound variable:` a primitive that "should" exist, such as `string->utf8` | a VM primitive is visible to the compiler but not bound as a value, and the module you expected does not export it — `(ice-9 iconv)` exports `string->bytevector`, not `string->utf8` | use the exported procedure: `(string->bytevector s "UTF-8")`, with `(rnrs bytevectors)` for `bytevector-length` and `bytevector-u8-ref` |
