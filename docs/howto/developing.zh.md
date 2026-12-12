@@ -65,3 +65,4 @@ channel 不受影响。这是运行本地或替代源码的唯一被许可方式
 | `verify-pairing.py` 报某节在一侧缺失 | 标题只在一侧增加或删除 | 在另一侧做同样改动，然后 `--write` |
 | `guix build` 重建了一切 | 源码哈希变了 | 预期行为：不同 commit 是不同的 store path |
 | 模块从意外位置加载 | 有人在 `guix shell` 之外设置了 `GUILE_LOAD_PATH` | 在 shell 内运行，不要手工导出加载路径 |
+| 报 `Unbound variable:` 一个「本该存在」的原语，如 `string->utf8` | VM 原语对编译器可见，但不作为值绑定；而你以为的模块并未导出它 —— `(ice-9 iconv)` 导出的是 `string->bytevector`，不是 `string->utf8` | 用导出的过程：`(string->bytevector s "UTF-8")`；`bytevector-length`、`bytevector-u8-ref` 来自 `(rnrs bytevectors)` |
