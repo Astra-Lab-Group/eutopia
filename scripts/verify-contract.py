@@ -58,7 +58,7 @@ def component_tables() -> tuple[set[str], dict[str, list[str]]]:
     rseg = text[idx:text.index("**What the core repository is for.**")]
     repos: dict[str, list[str]] = {}
     for line in rseg.splitlines():
-        m = re.match(r"\| `(eutopia(?:-[a-z0-9]+)*)` \| (.+) \|$", line)
+        m = re.match(r"\| `([a-z0-9][a-z0-9-]*)` \| (.+) \|$", line)
         if m and m.group(1) != "Repository":
             repos[m.group(1)] = [x.strip() for x in m.group(2).split(",") if x.strip()]
     return components, repos
@@ -156,12 +156,17 @@ def test_counts_match_tables() -> None:
     m = re.search(r"\|\s*Repositories\s*\|\s*(\d+)\s*\|", arch)
     declared_repos = int(m.group(1)) if m else -1
 
+    # The count is of this project's repositories. A shared repository — one whose
+    # core serves more than one harness — appears in the table so its component has
+    # a home, but it is not one of ours and the number does not include it.
+    owned = [name for name in REPOS if name.startswith("eutopia")]
+
     check("the component count equals the number of rows",
           declared_components == len(COMPONENTS),
           f"declared {declared_components}, rows {len(COMPONENTS)}")
     check("the repository count equals the number of repository rows",
-          declared_repos == len(REPOS),
-          f"declared {declared_repos}, rows {len(REPOS)}")
+          declared_repos == len(owned),
+          f"declared {declared_repos}, owned {len(owned)}")
 
 
 # ---------------------------------------------------------------------------
