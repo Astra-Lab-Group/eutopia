@@ -337,6 +337,9 @@ validation set, and record the verdict.
 
 **Components.** `eutopia-rsi`, `eutopia-norma`.
 
+`eutopia-norma` is built in `astra-norma`, beside the scope core it uses: the harness names
+the component, and the channel ships it with the official set.
+
 **Acceptance.**
 
 - A failure is recorded as an observation with an idempotency key
