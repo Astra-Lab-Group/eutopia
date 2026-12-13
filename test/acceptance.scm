@@ -569,6 +569,82 @@
 ;; The result
 ;; ---------------------------------------------------------------------------
 
+;; ---------------------------------------------------------------------------
+;; 1e. The run's event sink, observed by behaviour.
+;;
+;; agent.md: the loop hands the run's bound sink what the format produced, and supplies nothing
+;; when nothing is bound. What is observable at this layer is therefore behaviour, not the shape
+;; of llm-call's request: llm-call always carries an on-event field, because its retry rule needs
+;; to observe whether a call produced output.
+;;
+;; make-temp-dir returns one root for the whole file, so each probe takes its own directory
+;; beneath it. Two probes sharing a root would have the second boot resume the first's record.
+;; ---------------------------------------------------------------------------
+
+(define *sink-probe-n* 0)
+
+(define (sink-probe-document)
+  (set! *sink-probe-n* (+ 1 *sink-probe-n*))
+  (let* ((root (string-append (make-temp-dir) "/sink" (number->string *sink-probe-n*)))
+         (vocabulary (string-append root "/SCOPES.scm"))
+         (principles (string-append root "/principles"))
+         (state (string-append root "/state"))
+         (document (string-append root "/instance.scm")))
+    (mkdir root)
+    (mkdir principles)
+    (mkdir state)
+    (call-with-output-file vocabulary
+      (lambda (port) (write '(all "everywhere" (dev "development")) port)))
+    (call-with-output-file (string-append principles "/root.md")
+      (lambda (port)
+        (display "---\nscopes:\n  - all\nid: all.root\nlevel: must\n---\n\nROOT-PRINCIPLE\n" port)))
+    (setenv "NORMA_STATE_DIR" state)
+    (setenv "NORMA_SCOPES" vocabulary)
+    (setenv "NORMA_PRINCIPLES" principles)
+    (call-with-output-file document
+      (lambda (port)
+        (write '(eutopia
+                 (instance (name "probe") (role executor))
+                 (profile standard)
+                 (patch (component (id llm)
+                                   (config ((format scripted)
+                                            (endpoint "https://example.invalid/v1")
+                                            (model "scripted"))))))
+               port)))
+    document))
+
+;; llm-call ends every call by emitting the terminating event, so the sink sees the text pieces
+;; and then (event . done). A sink that closed the surface on the last text piece would close one
+;; event too early.
+(check-that "a bound sink receives the text pieces and then the terminating event"
+  (let ((document (sink-probe-document))
+        (seen '()))
+    (llm-register-format! 'scripted
+      (lambda (request)
+        (let ((emit (assq 'on-event request)))
+          (when emit ((cdr emit) (list 'text "Hel")))
+          (when emit ((cdr emit) (list 'text "lo"))))
+        (llm-message (list 'role 'assistant) (list 'content (list (text-block "done"))))))
+    (parameterize ((current-event-sink (lambda (event) (set! seen (cons event seen)))))
+      ((boot document) "probe-task"))
+    (equal? (reverse seen) (quote ((text "Hel") (text "lo") ((event . done)))))))
+
+;; A format that emits while nothing is bound must not fail: the model layer's default handler
+;; swallows what it is given, so a deployment that shows nothing is the ordinary case rather than
+;; a broken one.
+(check-that "an unbound run finishes even though the format emitted"
+  (let ((document (sink-probe-document))
+        (emitted? #f))
+    (llm-register-format! 'scripted
+      (lambda (request)
+        (let ((emit (assq 'on-event request)))
+          (when emit (set! emitted? #t) ((cdr emit) (list 'text "Hel"))))
+        (llm-message (list 'role 'assistant) (list 'content (list (text-block "done"))))))
+    (let ((answer ((boot document) "probe-task")))
+      (and emitted?
+           (not (and (pair? answer) (eq? (car answer) 'failed)))))))
+
+
 (format #t "~%passed: ~a  failed: ~a~%" *passed* *failed*)
 (when (getenv "EUTOPIA_ACCEPTANCE_VERBOSE")
   (format #t "~a~%" *last-backtrace*))
