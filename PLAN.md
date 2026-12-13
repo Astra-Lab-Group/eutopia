@@ -376,6 +376,11 @@ engineering work.
 the protocol layer: `eutopia-protocol-host`, `eutopia-protocol-acp`,
 `eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-authorization`, `eutopia-constellation`.
 
+`eutopia-llm` is changed in this milestone, and the change is a defect: its contract states
+that a call yields a stream of events and one final message, and the implementation assembles
+the provider's deltas and returns the message alone. Opening the protocol door is what exposed
+it. The component's own version moves to 0.2.0; the harness version does not follow it.
+
 **Acceptance.**
 
 - An ACP client opens a session, sends a prompt, receives a streamed reply,
@@ -387,6 +392,11 @@ the protocol layer: `eutopia-protocol-host`, `eutopia-protocol-acp`,
 **Brake.** If the ACP surface requires a capability the kernel does not have,
 record the missing capability and stop. Do not add a compatibility shim to the
 harness to satisfy the protocol.
+
+**Recorded.** The model layer assembles the provider's deltas and returns one
+message, so `session/update` cannot carry a text delta without fabricating one.
+The gap is closed by the `eutopia-llm` change above — a component meeting its
+own contract — and not by an adapter.
 
 ## 0.4.0 — delegation and long tasks
 
