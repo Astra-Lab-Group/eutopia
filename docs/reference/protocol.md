@@ -55,6 +55,18 @@ lets a client resume rather than restart.
 No other transport is provided. Where network access is needed, a separate gateway
 bridges stdio to the network; the protocol itself does not know the network exists.
 
+**One writer per connection.** Replies and notifications are written on the same stream, in the
+order they were produced, so a client reading a line at a time sees the updates that arrived
+while a task ran and the result that ended it, in one place and in sequence. A transport that
+wrote from two threads would interleave partial lines, and the client would read messages no
+side sent.
+
+**A connection serves while it pushes.** The server does not stop reading so that it can push.
+An update is written when it is produced; a method is answered when its work finishes, which may
+be after several updates. A client that sent a prompt therefore receives updates and then the
+reply without asking again, and a client that sends a second prompt while the first is running
+has it answered in its turn.
+
 ## Session
 
 A session is the lifetime of one task.
