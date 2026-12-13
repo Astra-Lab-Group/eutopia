@@ -568,6 +568,21 @@
                                      (reverse seen)))
                    '("hel" "lo"))))))
 
+;; model.md §Streaming and the reply: the format reads the stream, and the surface that wants
+;; text as it arrives receives it while the read is still going. The read takes a port, so a
+;; string is an endpoint and the order is checkable without a server.
+(check-that "the stream is published as it is read, not after"
+  (let* ((formats (resolve-module '(eutopia llm formats)))
+         (read-stream (module-ref formats 'read-stream))
+         (port (open-input-string
+                (string-append
+                 "data: {\"choices\":[{\"delta\":{\"content\":\"hel\"}}]}\n\n"
+                 "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n"
+                 "data: [DONE]\n\n")))
+         (seen '()))
+    (read-stream port (lambda (event) (set! seen (cons event seen))))
+    (equal? (reverse seen) '((text "hel") (text "lo")))))
+
 ;; model.md §Providers: "A provider is an entry in `config`, not a component" ... "The format
 ;; is registered, not hard-coded" and "This layer holds a table of formats, and a module in
 ;; another repository adds one." A provider is therefore not handed in as a procedure by the

@@ -25,6 +25,7 @@
             chat-completion-reply
             chat-completion-status
             chat-completion-format
+            read-stream
             responses-request responses-reply
             anthropic-request anthropic-reply
             google-request google-reply
@@ -228,13 +229,28 @@
            (string-trim-both (substring line 5)))
           (else (stream-line port)))))
 
-(define (read-stream port)
-  "The deltas the endpoint sent, in order, as parsed values."
+;; A parsed delta carries a piece of one choice: part of a text, or part of a tool call. This
+;; module is what knows the wire, so it is what turns a delta into an event of the harness's
+;; own vocabulary; the caller that renders tokens as they arrive sees these, not the wire.
+(define (delta-event delta)
+  "The harness event DELTA carries, or #f when it carries nothing to show."
+  (let* ((choices (as-list (field delta 'choices)))
+         (piece (and (pair? choices) (field (field (car choices) 'delta) 'content))))
+    (and (string? piece) (not (string-null? piece)) (list 'text piece))))
+
+(define* (read-stream port #:optional (emit #f))
+  "The deltas the endpoint sent, in order, as parsed values. EMIT, when given, is called with
+each event as that delta arrives — during the read, not after it, which is what lets a surface
+show text while the model is still producing it."
   (let loop ((out '()))
     (let ((payload (stream-line port)))
       (cond ((not payload) (reverse out))
             ((string=? payload "[DONE]") (reverse out))
-            (else (loop (cons (json-string->scm payload) out)))))))
+            (else
+             (let ((delta (json-string->scm payload)))
+               (let ((event (and emit (delta-event delta))))
+                 (when event (emit event)))
+               (loop (cons delta out))))))))
 
 ;; A delta carries a piece of one choice: part of a text, or part of a tool call named by its
 ;; index. Assembling them is this module's work so the loop is given one message rather than a
@@ -308,7 +324,8 @@
                                                (lambda (k . a) "(no readable body)"))
                                         "(no body)")))))
            (streaming?
-            (assemble-deltas (read-stream (response-body-port response))))
+            (assemble-deltas (read-stream (response-body-port response)
+                                          (field request 'on-event))))
            (else
             (chat-completion-reply
              (json-string->scm (read-string (response-body-port response))))))))
