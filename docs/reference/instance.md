@@ -80,7 +80,7 @@ distribution's own additions. A bundle is a file, and a profile names the bundle
   (persona "...")
   (profile acp)
   (patch
-    (component system-prompt
+    (component (id system-prompt)
       (config (personaPrefix "...")))))
 ```
 

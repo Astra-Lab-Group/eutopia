@@ -33,51 +33,58 @@
   (append (list 'component (list 'id id) (list 'name name))
           rest))
 
+;;; instance.md: a missing `instance` is a construction error. Every document here names the
+;;; deployment it describes, so the fixtures do too.
+(define (a-document . forms)
+  (cons (list 'instance (list 'name "probe") (list 'role 'executor)) forms))
+
 ;;; ---------------------------------------------------------------------------
 ;;; A document names a profile, and the profile names bundles.
 ;;; ---------------------------------------------------------------------------
 
 (check-that "a document naming only a profile composes to the profile's rows"
-  (let ((rows (composition-compose (list (list 'profile 'base)))))
+  (let ((rows (composition-compose (a-document (list 'profile 'base)))))
     (and (pair? rows)
          (if (every (lambda (r) (assq 'module (cdr r))) rows) #t #f))))
 
 (check-that "the rows the base profile produces name modules, not paths"
-  (let ((rows (composition-compose (list (list 'profile 'base)))))
+  (let ((rows (composition-compose (a-document (list 'profile 'base)))))
     (if (every (lambda (r) (list? (cdr (assq 'module (cdr r))))) rows) #t #f)))
 
 (check-that "a document naming a component no module provides fails before anything starts"
-  (eq? #t (catch #t
-            (lambda ()
-              (composition-compose
-               (list (cons 'components (list (a-row 'x 'eutopia-nothing
-                                                    (list 'version "0.1.0"))))))
-              #f)
-            (lambda (key . args) #t))))
+  (eq? 'composition-no-module
+       (catch #t
+         (lambda ()
+           (composition-compose
+            (a-document (cons 'components (list (a-row 'x 'eutopia-nothing
+                                                        (list 'version "0.1.0"))))))
+           #f)
+         (lambda (key . args) key))))
 
 (check-that "a document writing both a profile and components is a construction error"
-  (eq? #t (catch #t
-            (lambda ()
-              (composition-compose
-               (list (list 'profile 'base)
-                     (cons 'components (list (a-row 's 'eutopia-session
-                                                     (list 'version "0.1.0"))))))
-              #f)
-            (lambda (key . args) #t))))
+  (eq? 'composition-alternatives
+       (catch #t
+         (lambda ()
+           (composition-compose
+            (a-document (list 'profile 'base)
+                        (cons 'components (list (a-row 's 'eutopia-session
+                                                       (list 'version "0.1.0"))))))
+           #f)
+         (lambda (key . args) key))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Rows become a running instance.
 ;;; ---------------------------------------------------------------------------
 
 (check-that "assembly starts the composed rows, and stops them again"
-  (let* ((rows (composition-compose (list (list 'profile 'base))))
+  (let* ((rows (composition-compose (a-document (list 'profile 'base))))
          (instance (assembly-start rows)))
     (and (assembly-instance? instance)
          (pair? (assembly-instance-components instance))
          (eq? (assembly-stop instance) 'stopped))))
 
 (check-that "the components an instance activated are the rows it was given"
-  (let* ((rows (composition-compose (list (list 'profile 'base))))
+  (let* ((rows (composition-compose (a-document (list 'profile 'base))))
          (instance (assembly-start rows))
          (activated (assembly-instance-components instance)))
     (let ((same (every (lambda (id)
@@ -92,8 +99,8 @@
 
 (check-that "a composed row's effect body runs, and what it provides is reachable"
   (let* ((rows (composition-compose
-                (list (cons 'components
-                            (list (a-row 'llm 'eutopia-llm (list 'version "0.1.0")))))))
+                (a-document (cons 'components
+                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.1.0")))))))
          (instance (assembly-start rows))
          (root (assembly-instance-root instance)))
     (let ((service (ctx-ref root 'eutopia-llm)))
@@ -133,7 +140,7 @@
 ;;; ---------------------------------------------------------------------------
 
 (check-that "a row that injects another activates, and both services are reachable"
-  (let* ((rows (composition-compose (list (list 'profile 'base))))
+  (let* ((rows (composition-compose (a-document (list 'profile 'base))))
          (instance (assembly-start rows))
          (root (assembly-instance-root instance)))
     ;; `session-projection` injects `session` in the base bundle: if the injected id reached
