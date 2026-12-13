@@ -67,6 +67,37 @@
           (if (pair? answer) (car answer) answer))))
      (else reference))))
 
+;; ---------------------------------------------------------------------------
+;; What the prompt and the turn carry
+;; ---------------------------------------------------------------------------
+;;;
+;;; agent.md: "The two text contributors contribute; the assembler assembles." A contributor
+;;; hands over text; this puts it where it belongs. Norma's part that does not change with the
+;;; declaration goes into the prompt, and the part that does goes into the turn: a prompt
+;;; cache matches a prefix that runs through every earlier message, so text that changes
+;;; mid-session must sit after them.
+
+(define (scopes-of norma agent-entry)
+  (let ((record (agent-value agent-entry 'session)))
+    (catch #t
+      (lambda () ((service-ref norma 'scopes) (record-id record)))
+      (lambda (key . args) '()))))
+
+(define (assembling-prompt prompt norma)
+  (lambda (agent-entry task)
+    (when norma
+      (for-each (lambda (section)
+                  ((service-ref prompt 'section)
+                   (list 'name (car section))
+                   (list 'position (cadr section))
+                   (list 'text (caddr section))))
+                ((service-ref norma 'sections) (scopes-of norma agent-entry))))
+    ((service-ref prompt 'assemble))))
+
+(define (turn-text-of norma)
+  (lambda (agent-entry task)
+    ((service-ref norma 'turn) (scopes-of norma agent-entry))))
+
 (define (boot path)
   "PATH becomes a procedure of one task. The procedure answers with the loop's conclusion.
 
@@ -92,11 +123,19 @@
     ;; without tools — which is a deployment with no tools, not an error.
     (let ((tools (catch #t
                    (lambda () (ctx-ref root 'eutopia-tools))
+                   (lambda (key . args) #f)))
+          (prompt (catch #t
+                    (lambda () (ctx-ref root 'eutopia-system-prompt))
+                    (lambda (key . args) #f)))
+          (norma (catch #t
+                   (lambda () (ctx-ref root 'eutopia-norma))
                    (lambda (key . args) #f))))
       ((service-ref loop 'configure!)
        (list 'provider ((service-ref llm 'provider)))
        (list 'window ((service-ref llm 'window)))
-       (list 'tools (and tools ((service-ref tools 'surface) 'all)))))
+       (list 'tools (and tools ((service-ref tools 'surface) 'all)))
+       (list 'prompt (and prompt (assembling-prompt prompt norma)))
+       (list 'turn (and norma (turn-text-of norma)))))
     (lambda (task-text)
       ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
       ;; answer." The record is opened per task: the shell holds no state between runs, so a
