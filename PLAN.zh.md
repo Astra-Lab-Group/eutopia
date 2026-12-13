@@ -326,6 +326,10 @@ channel 把它与官方集合一起分发。
 协议层：`eutopia-protocol-host`、`eutopia-protocol-acp`、
 `eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-access`、`eutopia-authorization`、`eutopia-constellation`。
 
+`eutopia-llm` 在这个里程碑里被改动，而且这是一次缺陷修复：它的契约写着一次调用给出一串事件
+和一条最终消息，而实现只把 provider 的增量拼好、返回那条消息。打开协议门才把它暴露出来。
+组件自己的版本走到 0.2.0；harness 的版本不跟着它走。
+
 **验收。**
 
 - 一个 ACP 客户端能开会话、发提示、收到流式回复、关闭
@@ -335,6 +339,10 @@ channel 把它与官方集合一起分发。
 
 **刹车。** 如果 ACP 接口面要求内核不具备的能力，记录缺失能力并停止。不为满足协议
 而给 harness 加一层兼容垫片。
+
+**已记录。** 模型层把 provider 的增量拼成一条消息返回，所以 `session/update` 不伪造
+就拿不出文本增量。这个缺口由上面 `eutopia-llm` 的改动补上——那是组件满足自己的契约——
+而不是由适配器补。
 
 ## 0.4.0 — 分工与长任务
 
