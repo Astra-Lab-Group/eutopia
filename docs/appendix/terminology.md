@@ -31,6 +31,7 @@ Terms that carry a decision. Ordinary programming vocabulary is not listed.
 | pin | 钉版本 | the commit a channel names for a module | a version number |
 | channel | channel | the file that names every module and its pinned commit | a package registry, or a distribution repository |
 | design rationale | 设计理由 | this repository's falsifiable claims and their costs | a changelog, or a summary of the code |
+| surface | 表面 | a view derived from the record: what the model is sent, or what a person is shown | a token stream, a wire, or a protocol |
 | eidolon | 幻影 | a second-hand form of something that already works | a fork, a port, or a drop-in replacement |
 
 ## Terms this project refuses
