@@ -10,8 +10,10 @@
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
   #:use-module (ice-9 rdelim)
+  #:use-module (eutopia cordis)
   #:export (agent-instructions-load agent-instructions-contribute
             agent-instructions-contributed
+            component-provides component-version agent-instructions-effect-body
             ;; keyword forms
             workspace agent instructions))
 
@@ -60,3 +62,38 @@
 (define (agent-instructions-contributed)
   "What has been contributed, so the assembler can read it."
   (reverse *contributed*))
+
+;;; ---------------------------------------------------------------------------
+;;; The component
+;;; ---------------------------------------------------------------------------
+;;;
+;;; assembly.md: "every module that provides components exports what it provides" —
+;;; `component-provides`, `component-version`, and the effect body the kernel calls. Being
+;;; listed as a component without them would make the module unassemblable, and a component
+;;; an instance cannot assemble is a component a deployment cannot have.
+
+(define (component-provides) '(eutopia-agent-instructions))
+(define (component-version) "0.1.0")
+
+(define (agent-instructions-service instructions)
+  "What a consumer of this component may call: the text found, and the operation that adds
+more to it. Neither assembles a prompt."
+  (list 'service
+        (cons 'contributed (lambda () instructions))
+        (cons 'contribute agent-instructions-contribute)))
+
+(define (field-of config key)
+  (let ((pair (and (list? config) (assq key config))))
+    (and pair (cadr pair))))
+
+(define (agent-instructions-effect-body ctx config)
+  "The component's effect body. A deployment that names no workspace carries no instruction
+text, which is a deployment with nothing to contribute rather than an error."
+  (let* ((root (or (field-of config 'workspace)
+                   (field-of config 'root)
+                   (getenv "EUTOPIA_WORKSPACE")))
+         (instructions (and root (file-exists? root)
+                            (agent-instructions-load (list 'workspace root)))))
+    (ctx-provide ctx 'eutopia-agent-instructions
+                 (agent-instructions-service instructions))
+    (list 'provided 'eutopia-agent-instructions)))
