@@ -29,6 +29,9 @@
             agent-loop-effect-body agent-loop-service
             agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
             agent-loop-configure! tools-of compaction-of
+            ;; The field reader a consumer of an agent needs: an agent is a list of fields,
+            ;; and reading one by key is what a deployment does with what it was given.
+            agent-value
             ;; keyword forms
             agent task reason))
 
@@ -298,6 +301,7 @@
          (compaction (config-value 'compaction))
          (policy (config-value 'policy))
          (prompt-fn (config-value 'prompt))
+         (turn-fn (config-value 'turn))
          (record (record-of (agent-value agent-entry 'session)))
          (task-value (field (run-of identity) 'task)))
     ;; agent.md §Compaction: "Compaction runs before the next model call." The meter
@@ -307,10 +311,20 @@
     (let call ((recovered? #f))
       (let* ((history (transcript-of agent-entry identity))
              (system-text (and prompt-fn (prompt-fn agent-entry task-value)))
-             (conversation (if system-text
-                               (cons (llm-message (role 'system) (content system-text))
-                                     history)
-                               history))
+             ;; Text that follows the session goes after everything it could invalidate: a
+             ;; prompt cache matches a prefix that runs through every earlier message, so a
+             ;; part that changes mid-session belongs at the end, never in the prompt.
+             (turn-text (and turn-fn (turn-fn agent-entry task-value)))
+             (conversation (append
+                            (if system-text
+                                (list (llm-message (role 'system)
+                                                   (content (list (text-block system-text)))))
+                                '())
+                            history
+                            (if (and (string? turn-text) (not (string=? turn-text "")))
+                                (list (llm-message (role 'user)
+                                                   (content (list (text-block turn-text)))))
+                                '())))
              ;; agent.md §The tool surface: `admit` is given the run's cancellation signal, so a
              ;; condition that observes it does not wait on work a cancelled run will not read.
              (signal (lambda () (eq? (run-state identity) 'stopped)))
