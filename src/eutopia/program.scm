@@ -87,8 +87,32 @@ declaration that cannot be read is not the same as one that was never made."
   (let ((record (agent-value agent-entry 'session)))
     (or ((service-ref norma 'scopes) (record-id-of record)) '())))
 
-(define (assembling-prompt prompt norma)
+
+;; skills.md: "The catalogue carries the name and a summary, not the body: a prompt that showed
+;; every body would spend the context on skills the task does not use." So the prompt shows what
+;; can be loaded, and the tool brings one body in when the task needs it.
+(define (skills-section-text skills)
+  (let ((entries ((service-ref skills 'catalogue))))
+    (and (pair? entries)
+         (string-append
+          "## Skills\n\n"
+          "A skill is a body of guidance this deployment provides. It is not in this prompt; the\n"
+          "`skill` tool brings one in by name when the task needs it.\n\n"
+          (apply string-append
+                 (map (lambda (entry)
+                        (format #f "- ~a: ~a\n"
+                                (cdr (assq 'name entry))
+                                (cdr (assq 'summary entry))))
+                      entries))))))
+
+(define (assembling-prompt prompt norma skills)
   (lambda (agent-entry task)
+    (let ((catalogue (and skills (skills-section-text skills))))
+      (when catalogue
+        ((service-ref prompt 'section)
+         (list 'name 'skills)
+         (list 'position 90)
+         (list 'text catalogue))))
     (when norma
       (for-each (lambda (section)
                   ((service-ref prompt 'section)
@@ -133,12 +157,15 @@ declaration that cannot be read is not the same as one that was never made."
                     (lambda (key . args) #f)))
           (norma (catch #t
                    (lambda () (ctx-ref root 'eutopia-norma))
-                   (lambda (key . args) #f))))
+                   (lambda (key . args) #f)))
+          (skills (catch #t
+                    (lambda () (ctx-ref root 'eutopia-skill))
+                    (lambda (key . args) #f))))
       ((service-ref loop 'configure!)
        (list 'provider ((service-ref llm 'provider)))
        (list 'window ((service-ref llm 'window)))
        (list 'tools (and tools ((service-ref tools 'surface) 'all)))
-       (list 'prompt (and prompt (assembling-prompt prompt norma)))
+       (list 'prompt (and prompt (assembling-prompt prompt norma skills)))
        (list 'turn (and norma (turn-text-of norma)))))
     (lambda (task-text)
       ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
