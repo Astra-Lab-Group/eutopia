@@ -450,7 +450,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-llm))
-(define (component-version) "0.1.0")
+(define (component-version) "0.2.0")
 
 (define (llm-service load)
   "What a consumer of this component may call. The load carries the provider and the

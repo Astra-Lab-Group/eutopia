@@ -100,7 +100,7 @@
 (check-that "a composed row's effect body runs, and what it provides is reachable"
   (let* ((rows (composition-compose
                 (a-document (cons 'components
-                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.1.0")))))))
+                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.2.0")))))))
          (instance (assembly-start rows))
          (root (assembly-instance-root instance)))
     (let ((service (ctx-ref root 'eutopia-llm)))

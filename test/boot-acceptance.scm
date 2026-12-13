@@ -68,7 +68,7 @@
       (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
       (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n" port)
       (display "    (component (id cli) (name eutopia-cli) (version \"0.1.0\"))\n" port)
-      (display "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n" port)
+      (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
       (display "               (config ((format scripted)\n" port)
       (display "                        (model \"scripted-model\")\n" port)
       (display "                        (endpoint \"memory://\")\n" port)
@@ -250,7 +250,7 @@
         (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
         (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n" port)
-        (display "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n" port)
+        (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
         (display "               (config ((format scripted)\n" port)
         (display "                        (model \"scripted-model\")\n" port)
         (display "                        (endpoint \"memory://\")\n" port)
@@ -271,7 +271,7 @@
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
    "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n"
    "    (component (id cli) (name eutopia-cli) (version \"0.1.0\"))\n"
-   "    (component (id llm) (name eutopia-llm) (version \"0.1.0\")\n"
+   "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n"
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
