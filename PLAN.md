@@ -398,6 +398,26 @@ message, so `session/update` cannot carry a text delta without fabricating one.
 The gap is closed by the `eutopia-llm` change above — a component meeting its
 own contract — and not by an adapter.
 
+**Order.** Each line is done when the line of Acceptance it serves holds; the
+component suites in `eutopia-protocol` are the definition of done for 2–7.
+
+1. `eutopia-llm` publishes each delta as it reads it. Done: the component is
+   0.2.0, the bundle names that version, and the harness release is unchanged.
+2. `protocol-host` — the durable mapping keyed by `(protocol, external id)` and
+   kept outside the upstream session schema, the eight operations, and the
+   adapter registry that mounts two adapters at once and selects by name. The
+   host holds no wire format.
+3. `protocol-acp` — JSON-RPC over stdio onto those operations: open, prompt,
+   streamed reply, close.
+4. `skill` — load from the filesystem, inject on demand.
+5. `authorization` — beside `approval`, which already exists.
+6. `protocol-a2a`, `acp-app`, `constellation`.
+7. The bundle that declares the host, the adapter, the access row and the
+   surface, and refuses to assemble without the access row.
+
+`tool-web` and `tool-search` are implemented; what they need is assembly and a
+test, so they take a step's worth of work rather than a component's.
+
 ## 0.4.0 — delegation and long tasks
 
 **What it proves.** A task can be delegated to subagents; a goal spanning several
