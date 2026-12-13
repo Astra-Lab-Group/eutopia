@@ -257,6 +257,33 @@
     (equal? (agent-loop-run agent-entry (task "fail"))
             '(failed rate-limited))))
 
+;; 1d. The prompt carries what does not change; the turn carries the rest.
+;;
+;; A prompt cache matches a prefix that runs from the first token through every earlier
+;; message. The root's principles change only when the principles do, so they belong in the
+;; prompt; the ones a declaration selects change with it, so they go after the messages, and
+;; a restated scope rewrites the turn alone.
+(check-that "the prompt carries the stable part and the turn carries the rest"
+  (let* ((record (open-record "task-norma"))
+         (box (make-recorder))
+         (provider (make-provider box (list (text-reply "done"))))
+         (agent-entry (make-agent 'an record)))
+    (agent-loop-configure!
+     (list 'provider provider)
+     (list 'window 200000)
+     (list 'prompt (lambda (entry task) "PROMPT-ROOT"))
+     (list 'turn (lambda (entry task) "TURN-SCOPED")))
+    (agent-loop-run agent-entry (task "work"))
+    (let* ((request (car (recorded box)))
+           (messages (cdr (assq 'messages request)))
+           (roles (map message-role messages))
+           (contents (map message-content messages)))
+      (and (eq? (car roles) 'system)
+           (string=? (car contents) "PROMPT-ROOT")
+           (eq? (last roles) 'user)
+           (string=? (last contents) "TURN-SCOPED")
+           (not (member "TURN-SCOPED" (drop-right contents 1)))))))
+
 ;; 2. The model is shown the tools the step admitted, and nothing else.
 ;;
 ;; A tool the step did not admit must not be described, or the model will call what it can
