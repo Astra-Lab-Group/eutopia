@@ -85,12 +85,21 @@
 
 (define (system-prompt-service load)
   "What a consumer of this component may call. The load holds the sections, so a consumer
-   holding one service cannot read another load's prompt."
-  (parameterize ((current-load-param load))
-    (list 'service
-          (cons 'section system-prompt-section)
-          (cons 'sections system-prompt-sections)
-          (cons 'assemble system-prompt-assemble))))
+   holding one service cannot read another load's prompt.
+
+   The load is bound around each call, not around the building of the service: a
+   parameterisation that ends when this returns leaves every consumer on the default load,
+   and two loads become one prompt."
+  (define (in-load thunk)
+    (parameterize ((current-load-param load)) (thunk)))
+  (list 'service
+        (cons 'section
+              (lambda fields
+                (in-load (lambda () (apply system-prompt-section fields)))))
+        (cons 'sections (lambda () (in-load system-prompt-sections)))
+        (cons 'assemble
+              (lambda fields
+                (in-load (lambda () (apply system-prompt-assemble fields)))))))
 
 (define (system-prompt-effect-body ctx config)
   "The component's effect body. Sections are created here, so two loads are two prompts."

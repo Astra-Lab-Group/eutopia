@@ -350,6 +350,10 @@ the component, and the channel ships it with the official set.
 - The four objectives (pass rate, tokens, latency, violations) are judged
   together, and a failure lists every breach
 - The ledger reads back and answers "how good was this component at that version"
+- A principle that names a scope the vocabulary does not have is refused, and the check
+  exits non-zero
+- A session that declares its scopes receives the principles for them and the root's, and
+  no others; the root's text comes first and does not change when the declaration does
 
 **Brake.** If the judge process can be reached from the improving process by any
 path — load path, environment variable, writable copy, credential — the project
