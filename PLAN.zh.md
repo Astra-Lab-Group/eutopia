@@ -324,7 +324,7 @@ channel 把它与官方集合一起分发。
 **组件。** `eutopia-tool-fs`、`eutopia-tool-search`、`eutopia-tool-web`、`eutopia-skill`、
 `eutopia-tool-todo`、`eutopia-approval`、`eutopia-tool-ask-user`、
 协议层：`eutopia-protocol-host`、`eutopia-protocol-acp`、
-`eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-access`、`eutopia-authorization`、`eutopia-constellation`。
+`eutopia-protocol-a2a`、`eutopia-acp-app`、`eutopia-access`、`eutopia-constellation`。
 
 `eutopia-llm` 在这个里程碑里被改动，而且这是一次缺陷修复：它的契约写着一次调用给出一串事件
 和一条最终消息，而实现只把 provider 的增量拼好、返回那条消息。打开协议门才把它暴露出来。
@@ -353,9 +353,8 @@ channel 把它与官方集合一起分发。
    八个操作，以及可同时挂载两个适配器并按名字选择的注册表。host 不持有任何 wire 格式。
 3. `protocol-acp`——把 stdio 上的 JSON-RPC 接到这些操作：开会话、发提示、流式回复、关闭。
 4. `skill`——从文件系统加载、按需注入。
-5. `authorization`——与已存在的 `approval` 并列。
-6. `protocol-a2a`、`acp-app`、`constellation`。
-7. 声明 host、适配器、访问行与表面的 bundle，缺访问行时拒绝装配。
+5. `protocol-a2a`、`acp-app`、`constellation`。
+6. 声明 host、适配器、访问行与表面的 bundle，缺访问行时拒绝装配。
 
 `tool-web` 与 `tool-search` 已有实现；它们缺的是装配与测试，所以是一步的工作量，不是一个组件。
 
