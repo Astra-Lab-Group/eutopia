@@ -344,6 +344,21 @@ channel 把它与官方集合一起分发。
 就拿不出文本增量。这个缺口由上面 `eutopia-llm` 的改动补上——那是组件满足自己的契约——
 而不是由适配器补。
 
+**顺序。** 每一行在它对应的验收行成立时才算完成；2–7 的完成标准就是 `eutopia-protocol`
+里已有的组件测试。
+
+1. `eutopia-llm` 边读边发布每一段增量。已完成：组件版本 0.2.0，bundle 指向该版本，
+   harness 的发布号不变。
+2. `protocol-host`——以 `(protocol, external id)` 为键、存在上游会话格式之外的持久映射，
+   八个操作，以及可同时挂载两个适配器并按名字选择的注册表。host 不持有任何 wire 格式。
+3. `protocol-acp`——把 stdio 上的 JSON-RPC 接到这些操作：开会话、发提示、流式回复、关闭。
+4. `skill`——从文件系统加载、按需注入。
+5. `authorization`——与已存在的 `approval` 并列。
+6. `protocol-a2a`、`acp-app`、`constellation`。
+7. 声明 host、适配器、访问行与表面的 bundle，缺访问行时拒绝装配。
+
+`tool-web` 与 `tool-search` 已有实现；它们缺的是装配与测试，所以是一步的工作量，不是一个组件。
+
 ## 0.4.0 — 分工与长任务
 
 **证明什么。** 一个任务可以拆给多个子智能体；跨越多次会话的目标可以持续推进。
