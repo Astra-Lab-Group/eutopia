@@ -296,9 +296,10 @@
                      ((surface-value compaction 'compact)
                       record range trigger (policy-value policy 'target))))))))
 
-;; agent.md, the run's event sink: the loop reads what a run binds and registers nothing. With
-;; no binding the request carries no `on-event` key at all, which is what distinguishes "this run
-;; shows text as it arrives" from "this run has a handler that does nothing".
+;; agent.md, the run's event sink: the loop reads what a run binds and registers nothing. What
+;; the loop decides is the value it supplies, not the shape of the request: llm-call always
+;; carries an on-event field, because its own retry rule needs to observe whether a call produced
+;; output. With no binding the loop supplies nothing, and the model layer's default swallows it.
 (define current-event-sink (make-parameter #f))
 
 (define (run-one-turn agent-entry identity)
