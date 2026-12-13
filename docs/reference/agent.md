@@ -374,3 +374,18 @@ the prompt is their arrangement plus whatever the model needs to know about the 
 | Reclaim is available only through the handle | A bystander cannot tear down an agent it did not create |
 | The loop stops only on the model or on cancellation | A task runs until it is finished, not until it is judged long |
 | Text contributors do not assemble | Adding a source of text never requires editing the assembler |
+
+## The run's event sink
+
+**The loop reads the sink a run binds; it does not register one.** A deployment that wants to show
+text as it arrives binds an event sink for the run, and the loop hands it what the format produced.
+The loop keeps no handler of its own: given no sink it produces the reply and nothing else, which
+is what makes a program that answers once and stops the ordinary case.
+
+**The binding is per run, not per module.** Two runs in one process each see their own sink, and a
+run that fails cannot leave one behind for the next. A module-level sink would make the second run
+write where the first one's caller is reading.
+
+**A sink receives an event, not a message.** What arrives is a piece of text as the model produced
+it. Assembling those pieces into the reply is the format's work, so a sink that concatenates them
+is rebuilding what it is handed again at the end of the turn.

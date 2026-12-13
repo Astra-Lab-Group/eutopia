@@ -74,3 +74,9 @@ does is a later release's entry, and it will not be this one renamed.
 
 **It carries no default instance.** There is no document built in, in the same way there is no
 default role: a path that names nothing is an error before anything starts.
+
+## The run's event sink
+
+**The sink is bound for the run, not passed to the procedure `boot` returns.** That procedure keeps
+one argument, the task; a deployment that wants events binds a sink around the run, the same way it
+binds the progress stream, and a run with no sink produces the answer alone.
