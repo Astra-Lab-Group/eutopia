@@ -1350,5 +1350,23 @@
                    (lambda (key . args) key))))
     (eq? outcome 'composition-alternatives)))
 
+;;; ---------------------------------------------------------------------------
+;;; model.md, Streaming: a call returns two values, the reply and the events.
+;;;
+;;; The events are a value, not only a callback: they arrive in the order the wire produced
+;;; them, which is what lets a surface show text while the model is still producing it.
+;;; ---------------------------------------------------------------------------
+
+(check-that "a stream's events are a value, in the order the wire produced them"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (read-stream (module-ref fmt 'read-stream))
+         (delta-event (module-ref fmt 'delta-event))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}]}\n\n"
+               "data: [DONE]\n\n"))
+         (deltas (read-stream (open-input-string sse))))
+    (equal? (map delta-event deltas) '((text "Hel") (text "lo")))))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
