@@ -117,11 +117,20 @@
   "The rows the document's profile or components produce, in order."
   (let ((profile (document-value doc 'profile))
         (direct (document-rows doc)))
+    ;; instance.md §Top-level structure: "A missing `instance` or `components` is a
+    ;; construction error." A document that names no ipsitas describes no deployment, and
+    ;; composing it would assemble an instance nobody asked for.
+    (unless (document-field doc 'instance)
+      (throw 'composition-no-instance
+             "a document names no `instance`"))
     ;; assembly.md §Composition: "components and profile are alternatives", and writing both
     ;; describes the same thing twice.
     (when (and profile (pair? direct))
       (throw 'composition-alternatives
              "a document writes both `profile` and `components`"))
+    (when (and (not profile) (null? direct))
+      (throw 'composition-no-components
+             "a document assembles nothing"))
     (cond
      (profile
       ;; A later bundle's row with an id already present replaces the earlier one: the last
@@ -248,6 +257,22 @@
       (when (pair? dupes)
         (throw 'composition-duplicate-id
                (format #f "duplicate component id ~a" (car dupes)))))
+    ;; instance.md: a row names the version it asks for. A resolver that ignored the field
+    ;; would answer a request for one version with whatever is installed, and the document
+    ;; would say something nothing checks.
+    (for-each (lambda (row)
+                (let* ((module-name (composition-row-module row))
+                       (iface (resolve-interface module-name))
+                       (v (module-variable iface 'component-version)))
+                  (when v
+                    (let ((installed ((variable-ref v))))
+                      (when (not (string=? installed (composition-row-version row)))
+                        (throw 'composition-version-mismatch
+                               (format #f "~a is ~a, the document asks for ~a"
+                                       (composition-row-name row)
+                                       installed
+                                       (composition-row-version row))))))))
+              rows)
     rows))
 
 ;; ---------------------------------------------------------------------------
