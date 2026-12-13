@@ -374,7 +374,7 @@ engineering work.
 **Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
 `eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
 the protocol layer: `eutopia-protocol-host`, `eutopia-protocol-acp`,
-`eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-authorization`, `eutopia-constellation`.
+`eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-constellation`.
 
 `eutopia-llm` is changed in this milestone, and the change is a defect: its contract states
 that a call yields a stream of events and one final message, and the implementation assembles
@@ -410,9 +410,8 @@ component suites in `eutopia-protocol` are the definition of done for 2–7.
 3. `protocol-acp` — JSON-RPC over stdio onto those operations: open, prompt,
    streamed reply, close.
 4. `skill` — load from the filesystem, inject on demand.
-5. `authorization` — beside `approval`, which already exists.
-6. `protocol-a2a`, `acp-app`, `constellation`.
-7. The bundle that declares the host, the adapter, the access row and the
+5. `protocol-a2a`, `acp-app`, `constellation`.
+6. The bundle that declares the host, the adapter, the access row and the
    surface, and refuses to assemble without the access row.
 
 `tool-web` and `tool-search` are implemented; what they need is assembly and a
