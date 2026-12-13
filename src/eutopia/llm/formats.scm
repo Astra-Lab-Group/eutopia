@@ -324,11 +324,16 @@ show text while the model is still producing it."
                                                (lambda (k . a) "(no readable body)"))
                                         "(no body)")))))
            (streaming?
-            (assemble-deltas (read-stream (response-body-port response)
-                                          (field request 'on-event))))
+            ;; model.md §Streaming: a call returns two values, the reply and the events the
+            ;; format produced. The loop binds only the reply; a surface asks for both.
+            (let* ((deltas (read-stream (response-body-port response)
+                                        (field request 'on-event)))
+                   (reply (assemble-deltas deltas)))
+              (values reply (map delta-event deltas))))
            (else
-            (chat-completion-reply
-             (json-string->scm (read-string (response-body-port response))))))))
+            (values (chat-completion-reply
+                     (json-string->scm (read-string (response-body-port response))))
+                    '())))))
       (lambda (key . args)
         (make-failure 'transport (format #f "~a: ~a" key args))))))
 
