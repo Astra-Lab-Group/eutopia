@@ -21,7 +21,8 @@
   #:use-module (eutopia session-persistence)
   #:use-module (eutopia agent-loop)
   #:use-module (eutopia program)
-  #:use-module (session))
+  #:use-module ((norma) #:select (read-vocabulary-file))
+  #:use-module ((session) #:select (set-scopes! session-path)))
 
 ;; ---------------------------------------------------------------------------
 ;; A harness, small enough to read
@@ -259,6 +260,63 @@
     (equal? (agent-loop-run agent-entry (task "fail"))
             '(failed rate-limited))))
 
+;; 1e. A declaration recorded for a session reaches the turn through a real `boot`.
+;;
+;; The join the component tests cannot reach: a session record says which scopes are active,
+;; norma reads that record, and what it selects arrives in the turn the model is sent. The
+;; root's principles are in the prompt and not repeated in the turn, because they are stable
+;; enough to be cached and sending them twice would pay for them on every turn.
+(check-that "a recorded declaration reaches the turn through a real boot"
+  (let* ((root (make-temp-dir))
+         (vocabulary (string-append root "/SCOPES.scm"))
+         (principles (string-append root "/principles"))
+         (state (string-append root "/state"))
+         (document (string-append root "/instance.scm")))
+    (call-with-output-file vocabulary
+      (lambda (port)
+        (write '(all "everywhere" (dev "development" (lang "languages"))) port)))
+    (mkdir principles)
+    (mkdir state)
+    (call-with-output-file (string-append principles "/root.md")
+      (lambda (port)
+        (display "---\nscopes:\n  - all\nid: all.root\nlevel: must\n---\n\nROOT-PRINCIPLE\n" port)))
+    (call-with-output-file (string-append principles "/lang.md")
+      (lambda (port)
+        (display "---\nscopes:\n  - all/dev/lang\nid: lang.test\nlevel: must\n---\n\nSCOPED-PRINCIPLE\n" port)))
+    (setenv "NORMA_STATE_DIR" state)
+    (setenv "NORMA_SCOPES" vocabulary)
+    (setenv "NORMA_PRINCIPLES" principles)
+    (set-scopes! (session-path "probe-task") '("all/dev/lang")
+                 (read-vocabulary-file vocabulary))
+    (call-with-output-file document
+      (lambda (port)
+        (write '(eutopia
+                 (instance (name "probe") (role executor))
+                 (profile standard)
+                 (patch (component (id llm)
+                                   (config ((format scripted)
+                                            (endpoint "https://example.invalid/v1")
+                                            (model "scripted"))))))
+               port)))
+    (let* ((box (make-recorder))
+           (bodies (lambda (request)
+                     (map (lambda (message)
+                            (string-join (map block-text (message-content message)) ""))
+                          (cdr (assq 'messages request))))))
+      (llm-register-format! 'scripted
+        (lambda (request)
+          (record! box request)
+          (llm-message (list 'role 'assistant) (list 'content (list (text-block "done"))))))
+      ((boot document) "probe-task")
+      (let* ((request (car (recorded box)))
+             (text (bodies request))
+             (prompt (car text))
+             (turn (last text)))
+        (and (string-contains prompt "ROOT-PRINCIPLE")
+             (not (string-contains prompt "SCOPED-PRINCIPLE"))
+             (string-contains turn "SCOPED-PRINCIPLE")
+             (not (string-contains turn "ROOT-PRINCIPLE")))))))
+
 ;; 1d. The prompt carries what does not change; the turn carries the rest.
 ;;
 ;; A prompt cache matches a prefix that runs from the first token through every earlier
@@ -279,7 +337,9 @@
     (let* ((request (car (recorded box)))
            (messages (cdr (assq 'messages request)))
            (roles (map message-role messages))
-           (contents (map message-content messages)))
+           (contents (map (lambda (m)
+                            (string-join (map block-text (message-content m)) ""))
+                          messages)))
       (and (eq? (car roles) 'system)
            (string=? (car contents) "PROMPT-ROOT")
            (eq? (last roles) 'user)
