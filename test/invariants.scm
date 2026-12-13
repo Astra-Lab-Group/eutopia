@@ -539,6 +539,35 @@
                (equal? (let ((p (assq 'window seen))) (and p (cdr p))) w))))
       #f))
 
+;; model.md §The interface: "A call yields a stream of events and one final message. A caller
+;; that ignores the stream still gets the message; a caller that renders tokens as they arrive
+;; uses the events." The events come from the format as it produces them, so they reach the
+;; caller through the handler the call is given.
+(check-that "a call publishes the format's deltas to the handler it is given"
+  (let* ((mod (resolve-module '(eutopia llm)))
+         (call (module-ref mod 'llm-call))
+         (configure! (module-ref mod 'llm-configure!))
+         (build (module-ref mod 'llm-build-provider))
+         (register! (module-ref mod 'llm-register-format!))
+         (seen '()))
+    (register!
+     'scripted-stream
+     (lambda (request)
+       (let ((emit (and (list? request) (assq 'on-event request))))
+         (when emit ((cdr emit) (list 'text "hel")))
+         (when emit ((cdr emit) (list 'text "lo"))))
+       (llm-message (list 'role 'assistant) (list 'content (list (text-block "hello"))))))
+    (configure! (build (list (list 'format 'scripted-stream)
+                             (list 'endpoint "https://example.invalid/v1")
+                             (list 'model "scripted"))))
+    (let ((message (call (list (list 'messages '())
+                               (list 'on-event (lambda (event)
+                                                 (set! seen (cons event seen))))))))
+      (and message
+           (equal? (map cadr (filter (lambda (e) (and (pair? e) (eq? (car e) 'text)))
+                                     (reverse seen)))
+                   '("hel" "lo"))))))
+
 ;; model.md §Providers: "A provider is an entry in `config`, not a component" ... "The format
 ;; is registered, not hard-coded" and "This layer holds a table of formats, and a module in
 ;; another repository adds one." A provider is therefore not handed in as a procedure by the
