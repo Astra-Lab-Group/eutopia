@@ -18,7 +18,8 @@
   #:use-module (eutopia agent)
   #:use-module (eutopia agent-loop)
   #:use-module (eutopia session)
-  #:export (boot))
+  #:export (boot)
+  #:re-export (current-event-sink))
 
 ;; ---------------------------------------------------------------------------
 ;; Reading the services a document provided

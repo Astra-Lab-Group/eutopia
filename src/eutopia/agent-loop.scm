@@ -28,7 +28,7 @@
             component-provides component-version
             agent-loop-effect-body agent-loop-service
             agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
-            agent-loop-configure! tools-of compaction-of
+            agent-loop-configure! tools-of compaction-of current-event-sink
             ;; The field reader a consumer of an agent needs: an agent is a list of fields,
             ;; and reading one by key is what a deployment does with what it was given.
             agent-value
