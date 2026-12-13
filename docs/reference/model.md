@@ -239,9 +239,10 @@ stream and reads one object.
 
 **`(stream yes)` is the default, because it is what the endpoint does.** The format reads the
 stream to the end and assembles the reply from its deltas — text pieces joined, tool calls
-collected by index — so the loop receives one message either way. The loop does not stream:
-what it is given is a reply, not a sequence of events, and the surface that wants to show text
-as it arrives is the one that asks the format for events.
+collected by index — so the loop receives one message either way. **The loop registers no event
+handler**: it is given the reply and nothing else, which is what the interface above allows a
+caller to do. The surface that wants to show text as it arrives asks this layer for a call's
+events, and receives them as the format produces them.
 
 **A field the format has no value for is omitted, not sent as a value that is not one.** An
 endpoint that receives `tools` at all expects an array, so a request with no tools leaves the
