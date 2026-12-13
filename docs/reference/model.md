@@ -244,6 +244,11 @@ handler**: it is given the reply and nothing else, which is what the interface a
 caller to do. The surface that wants to show text as it arrives asks this layer for a call's
 events, and receives them as the format produces them.
 
+**A call returns two values: the reply and the events.** The reply is the message the loop
+receives; the events are what the format produced on its way there, in the order it produced
+them, and a caller that asked for a whole document gets none. A caller that wants only the reply
+binds only the reply, which is what the loop does.
+
 **A field the format has no value for is omitted, not sent as a value that is not one.** An
 endpoint that receives `tools` at all expects an array, so a request with no tools leaves the
 field out; sending `false` is refused, and so is an empty object where an array is expected.
