@@ -419,7 +419,8 @@
     (if (not provider)
         (make-failure 'transport "no provider is configured")
         (let attempt ((n 1) (produced? #f))
-          (let* ((seen (lambda (event)
+          (let* ((emit (or (field fields 'on-event) (lambda (event) #t)))
+                 (seen (lambda (event)
                          (when (output-event? event) (set! produced? #t))
                          (emit event)))
                  (result

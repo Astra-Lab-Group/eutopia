@@ -560,9 +560,9 @@
     (configure! (build (list (list 'format 'scripted-stream)
                              (list 'endpoint "https://example.invalid/v1")
                              (list 'model "scripted"))))
-    (let ((message (call (list (list 'messages '())
-                               (list 'on-event (lambda (event)
-                                                 (set! seen (cons event seen))))))))
+    (let ((message (apply call (list (list 'messages '())
+                                     (list 'on-event (lambda (event)
+                                                       (set! seen (cons event seen))))))))
       (and message
            (equal? (map cadr (filter (lambda (e) (and (pair? e) (eq? (car e) 'text)))
                                      (reverse seen)))
