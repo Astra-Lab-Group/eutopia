@@ -29,6 +29,9 @@
             agent-loop-effect-body agent-loop-service
             agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
             agent-loop-configure! tools-of compaction-of
+            ;; The field reader a consumer of an agent needs: an agent is a list of fields,
+            ;; and reading one by key is what a deployment does with what it was given.
+            agent-value
             ;; keyword forms
             agent task reason))
 
@@ -314,11 +317,13 @@
              (turn-text (and turn-fn (turn-fn agent-entry task-value)))
              (conversation (append
                             (if system-text
-                                (list (llm-message (role 'system) (content system-text)))
+                                (list (llm-message (role 'system)
+                                                   (content (list (text-block system-text)))))
                                 '())
                             history
                             (if (and (string? turn-text) (not (string=? turn-text "")))
-                                (list (llm-message (role 'user) (content turn-text)))
+                                (list (llm-message (role 'user)
+                                                   (content (list (text-block turn-text)))))
                                 '())))
              ;; agent.md §The tool surface: `admit` is given the run's cancellation signal, so a
              ;; condition that observes it does not wait on work a cancelled run will not read.

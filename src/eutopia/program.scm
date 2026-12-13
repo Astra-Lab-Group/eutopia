@@ -16,6 +16,7 @@
   #:use-module (eutopia cordis)
   #:use-module (eutopia assembly)
   #:use-module (eutopia agent)
+  #:use-module (eutopia agent-loop)
   #:use-module (eutopia session)
   #:export (boot))
 
@@ -78,10 +79,12 @@
 ;;; mid-session must sit after them.
 
 (define (scopes-of norma agent-entry)
+  "The scopes the session declared, or an empty list when it declared none. `get-scopes`
+answers `#f` for a record that carries no declaration, which is a deployment that declared
+nothing rather than an error; a failure to read the record is not caught here, because a
+declaration that cannot be read is not the same as one that was never made."
   (let ((record (agent-value agent-entry 'session)))
-    (catch #t
-      (lambda () ((service-ref norma 'scopes) (record-id record)))
-      (lambda (key . args) '()))))
+    (or ((service-ref norma 'scopes) (record-id-of record)) '())))
 
 (define (assembling-prompt prompt norma)
   (lambda (agent-entry task)
