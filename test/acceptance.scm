@@ -19,7 +19,9 @@
   #:use-module (eutopia session)
   #:use-module ((eutopia agent) #:hide (id))
   #:use-module (eutopia session-persistence)
-  #:use-module (eutopia agent-loop))
+  #:use-module (eutopia agent-loop)
+  #:use-module (eutopia program)
+  #:use-module (session))
 
 ;; ---------------------------------------------------------------------------
 ;; A harness, small enough to read
