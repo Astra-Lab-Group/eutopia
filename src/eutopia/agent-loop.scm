@@ -296,6 +296,11 @@
                      ((surface-value compaction 'compact)
                       record range trigger (policy-value policy 'target))))))))
 
+;; agent.md, the run's event sink: the loop reads what a run binds and registers nothing. With
+;; no binding the request carries no `on-event` key at all, which is what distinguishes "this run
+;; shows text as it arrives" from "this run has a handler that does nothing".
+(define current-event-sink (make-parameter #f))
+
 (define (run-one-turn agent-entry identity)
   (let* ((surface (config-value 'tools))
          (compaction (config-value 'compaction))
@@ -334,7 +339,10 @@
              (reply (llm-call (messages conversation)
                               (tools (if surface
                                          ((surface-value surface 'schemas) admitted)
-                                         '())))))
+                                         '()))
+                              (if (current-event-sink)
+                                  (on-event (current-event-sink))
+                                  '()))))
         (cond
          ((failure? reply)
           (if (and (eq? (failure-kind-of reply) 'context-too-long)
