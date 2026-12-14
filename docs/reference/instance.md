@@ -141,11 +141,15 @@ Each entry is one component row.
 | `name` | Yes | The component to resolve, stated as the module providing it states it |
 | `version` | No | The version the module must report; a mismatch is a construction failure |
 | `commit` | No | Locks a specific commit; used during development |
+| `tag` | No | Requires a release tag: the readable name for a commit |
 | `inject` | No | Component ids this component depends on |
 | `config` | No | Configuration passed to the component; its shape is the component's own |
 
-**At least one of `version` and `commit` is required.** Neither is a construction
-error; both means `commit` wins and loading records a warning.
+**At least one of `version`, `tag` and `commit` is required.** Any one of them alone is a
+valid row; several means the strongest decides — `commit` over `tag` over `version` — and
+loading records a warning naming what it overrode. The three are one claim at three strengths:
+a version is the module's own statement, a tag binds that statement to a commit, and a commit
+is the content itself.
 
 **`name` is resolved, not derived.** A component's name describes what it does; the module
 that provides it states which components it provides, and resolution checks the name appears

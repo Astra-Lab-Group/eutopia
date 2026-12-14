@@ -59,7 +59,10 @@ direction.
   component versions it uses. A mismatch between the two is an error the assembly raises.
 - A component is tagged with its own version, at the commit the channel pins for it. A pinned
   final version that was never tagged may be back-tagged; a version whose content has since
-  moved may not be invented after the fact.
+  moved may not be invented after the fact. The name is derived, not chosen: drop `eutopia-`
+  from the component's name and append `-v` with its version — the same prefix rule that turns
+  `eutopia-llm` into the module `(eutopia llm)`. A row can then ask for `llm-v0.2.0` and a
+  reader reaches a commit from that string without a lookup table.
 - Releases are written for the product and for the channel, because those are what a person
   installs and reads. Components get tags, not releases: their readers are other components.
   A repository that is not part of this project's release decides for itself.
