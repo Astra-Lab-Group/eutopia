@@ -152,10 +152,17 @@ installed. The delivery format varies; the set of pins does not.
 and one program. A per-platform or per-frontend arrangement is a later release's concern, and
 naming it now would promise a shape that does not exist.
 
+**A component is tagged where the channel pins it.** The name is derived — drop
+`eutopia-` from the component's name and append `-v` with its version, so `eutopia-llm` at
+0.2.0 is `llm-v0.2.0` — which is what makes a tag the default way to pin: it reads as a name
+and resolves to a commit. The build records that commit and the tags pointing at it with the
+package, so a row can be checked without trusting a claim nobody verified.
+
 ## Rules
 
-1. **A module's version is the commit the channel pins.** There is no separate
-   version number to keep in step.
+1. **A component's version is its own; the channel pins the commit that carries it.**
+   The two are checked rather than assumed equal: a row asks for a version, a tag or a
+   commit, and what answers is the evidence recorded with the package when it was built.
 2. **Improvement propagates by bumping a pin.** A reviewed change reaches other
    instances through a channel commit, never by copying files.
 3. **A local override is an evaluation, not a modification.** If a change must
