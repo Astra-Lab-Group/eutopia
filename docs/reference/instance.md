@@ -151,6 +151,11 @@ loading records a warning naming what it overrode. The three are one claim at th
 a version is the module's own statement, a tag binds that statement to a commit, and a commit
 is the content itself.
 
+**`tag` is the default choice.** It reads as a name and resolves to a commit, so it carries the
+accuracy of a commit without asking anyone to keep a hash in mind; a version alone says which
+release was wanted but not which content, and a commit alone says which content but not which
+release.
+
 **`name` is resolved, not derived.** A component's name describes what it does; the module
 that provides it states which components it provides, and resolution checks the name appears
 there. `eutopia-sandbox` comes from `(eutopia confinement)`, so a rule deriving one from the
