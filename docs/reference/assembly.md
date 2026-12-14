@@ -213,6 +213,12 @@ it was built — the commit it came from, and the tags that point at it. A compo
 without that evidence cannot satisfy a `tag` or `commit` row, and the failure names the missing
 part rather than passing on something nobody checked.
 
+**A tag that has moved since the build is a mismatch, and the row says so.** Tags can be
+re-pointed, which is how a corrected commit gets a name without waiting for a release; the
+evidence keeps that freedom honest, because the build still answers with the commit it was
+built from. The result is stale rather than silently wrong: the row asks for what the tag names
+now, the package answers with what it was, and the difference is the reason to rebuild.
+
 **A row that cannot be satisfied is a structured requirement, raised before anything starts.**
 Resolution asks a provider for what the row names; a provider that cannot supply it answers
 with what was asked for and from where, and the instance does not exist. Providers are a
