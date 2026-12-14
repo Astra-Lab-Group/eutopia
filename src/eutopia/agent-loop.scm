@@ -525,7 +525,11 @@
         ;; is where one becomes the other, and it is the only place that conversion happens.
         (list 'call
               (list 'id (call-payload-field payload 'id))
-              (list 'name (call-payload-field payload 'name))
+              ;; The registry knows a tool by a symbol, because a document names it with one; a
+              ;; model produces a name as text. This is the conversion point for a call's fields,
+              ;; and a name left as text never matches a declaration compared with eq?.
+              (list 'name (let ((n (call-payload-field payload 'name)))
+                            (if (string? n) (string->symbol n) n)))
               (list 'arguments (call-arguments-of payload)))
         '())))
 

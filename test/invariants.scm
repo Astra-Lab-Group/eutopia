@@ -418,10 +418,15 @@
 ;;; forbidden is a look-alike here, which would make the answer depend on path
 ;;; order.
 (check-that "the core ships no second module under the registry's name"
-  (let ((iface (false-if-exception (resolve-interface '(eutopia tools)))))
-    (cond ((not iface) #t)
-          (else (let ((file (module-filename iface)))
-                  (and file (string-contains file "eutopia-tools") #t))))))
+  ;; The file is searched for rather than reached through a module, because a module loaded
+  ;; through a profile is reached by a path that names the profile, not the package that
+  ;; provided it. The symlink is followed before the question is asked: a profile's path is
+  ;; not a second module, and asking where a file came from without following it answers for
+  ;; the profile instead.
+  (let ((file (search-path %load-path "eutopia/tools.scm")))
+    (cond ((not file) #t)
+          (else (let ((real (or (false-if-exception (canonicalize-path file)) file)))
+                  (and (string-contains real "eutopia-tools") #t))))))
 
 
 ;;; ===========================================================================
