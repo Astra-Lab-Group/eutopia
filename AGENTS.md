@@ -52,6 +52,20 @@ direction.
   enforces it is two commits.
 - The message states what became true, not what was edited.
 
+## Releases
+
+- The product version (`%eutopia-release` in the channel) is this repository's version. No
+  component carries it: a component's version is its own, and the release's bundle pins the
+  component versions it uses. A mismatch between the two is an error the assembly raises.
+- A component is tagged with its own version, at the commit the channel pins for it. A pinned
+  final version that was never tagged may be back-tagged; a version whose content has since
+  moved may not be invented after the fact.
+- Releases are written for the product and for the channel, because those are what a person
+  installs and reads. Components get tags, not releases: their readers are other components.
+  A repository that is not part of this project's release decides for itself.
+- Acceptance runs before any of it: the packaged deliverable, and the end-to-end checks in
+  `e2e-untracked/`. A tag on an unverified tree is a claim nobody checked.
+
 ## What not to do
 
 - Do not add `src/` before M1 is approved in `PLAN.md`.
