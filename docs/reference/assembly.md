@@ -197,9 +197,28 @@ thing.
 the module reports, and a mismatch is a construction failure. The version exists to be
 checked; a field that is written and never read is a comment.
 
-**A `commit` wins over a `version`, and says so.** Both are inputs to the same resolution —
-a development build states the commit it was made from — but a row carrying both is a
-warning, because the deployment asked for two different things.
+**A `commit` wins over a `tag`, which wins over a `version`, and each step says so.** All
+three are inputs to the same resolution: a version is the module's own statement, a tag binds
+that statement to a commit, and a commit is the content. A row carrying more than one is a
+warning that names what it overrode, because the deployment asked for two different things.
+
+**A tag resolves by the same prefix rule a module name does.** `llm-v0.2.0` is the component
+`eutopia-llm` at version `0.2.0`: drop `eutopia-`, append `-v` and the version. A row that
+writes a tag and a row that writes a version ask for the same thing in two registers, and a
+reader moves between them without a lookup table.
+
+**The installed side answers with evidence, not with a claim.** A version compares against what
+the module declares; a tag or a commit compares against evidence recorded with the package when
+it was built — the commit it came from, and the tags that point at it. A component installed
+without that evidence cannot satisfy a `tag` or `commit` row, and the failure names the missing
+part rather than passing on something nobody checked.
+
+**A row that cannot be satisfied is a structured requirement, raised before anything starts.**
+Resolution asks a provider for what the row names; a provider that cannot supply it answers
+with what was asked for and from where, and the instance does not exist. Providers are a
+distribution concern the way a module path is: the channel provider supplies released pins, a
+local directory supplies what a developer is editing, and composition does not know which one
+answered.
 
 ## What a component is
 
