@@ -1373,5 +1373,72 @@
          (deltas (read-stream (open-input-string sse))))
     (equal? (map delta-event deltas) '((text "Hel") (text "lo")))))
 
+
+;;; ---------------------------------------------------------------------------
+;;; ---------------------------------------------------------------------------
+;;; assembly.md §Resolution — a row pins by version, tag or commit, and the installed
+;;; side answers with evidence. Written against the contract as written: composition
+;;; never read `commit`, does not know what a tag is, and no component carries
+;;; evidence yet, so each of these fails until the implementation exists.
+;;; ---------------------------------------------------------------------------
+
+(check-that "a row pinning a commit is checked against evidence, and one without it says so"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                            (cons 'components
+                                  (list (list 'component
+                                              (list 'id 'llm)
+                                              (list 'name 'eutopia-llm)
+                                              (list 'commit "1111111111111111111111111111111111111111")))))))
+                   (lambda (key . args) key))))
+    (eq? outcome 'composition-no-evidence)))
+
+(check-that "a row pinning a tag is checked against evidence, and one without it says so"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                            (cons 'components
+                                  (list (list 'component
+                                              (list 'id 'llm)
+                                              (list 'name 'eutopia-llm)
+                                              (list 'tag "llm-v0.2.0")))))))
+                   (lambda (key . args) key))))
+    (eq? outcome 'composition-no-evidence)))
+
+(check-that "when a commit and a version disagree, the commit decides"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                            (cons 'components
+                                  (list (list 'component
+                                              (list 'id 'llm)
+                                              (list 'name 'eutopia-llm)
+                                              (list 'version "9.9.9")
+                                              (list 'commit "1111111111111111111111111111111111111111")))))))
+                   (lambda (key . args) key))))
+    (not (eq? outcome 'composition-version-mismatch))))
+
+(check-that "a row that cannot be satisfied is a structured requirement, raised before anything starts"
+  (let ((outcome (catch #t
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                            (cons 'components
+                                  (list (list 'component
+                                              (list 'id 'nope)
+                                              (list 'name 'eutopia-nothing)
+                                              (list 'tag "nothing-v0.1.0")))))))
+                   (lambda (key . args) key))))
+    (eq? outcome 'composition-missing)))
+
+(check-that "a tag name is derived from the component's name, the way a module name is"
+  (equal? ((module-ref (resolve-module '(eutopia composition)) 'component-tag-name)
+           'eutopia-llm "0.2.0")
+          "llm-v0.2.0"))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
