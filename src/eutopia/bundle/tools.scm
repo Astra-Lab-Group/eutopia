@@ -23,7 +23,10 @@
     (component (id tool-terminal)
                (name eutopia-tool-terminal)
                (version "0.1.0")
-               (inject tools))
+               ;; The terminal runs a command inside a confined process: the policy is resolved
+               ;; by sandbox-policy and the confinement established by sandbox.
+               (inject tools sandbox-policy sandbox)
+               (config ((workspace "/tmp"))))
     (component (id tool-web)
                (name eutopia-tool-web)
                (version "0.1.0")
