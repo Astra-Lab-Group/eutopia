@@ -14,6 +14,7 @@
              (eutopia cordis)
              (eutopia composition)
              (eutopia loader)
+             (eutopia llm)
              (eutopia assembly))
 
 (define passed 0)
@@ -52,7 +53,7 @@
     (if (every (lambda (r) (list? (cdr (assq 'module (cdr r))))) rows) #t #f)))
 
 (check-that "a document naming a component no module provides fails before anything starts"
-  (eq? 'composition-no-module
+  (eq? 'composition-missing
        (catch #t
          (lambda ()
            (composition-compose
@@ -116,8 +117,23 @@
 ;;; document alone produces a running harness" one action rather than three.
 ;;; ---------------------------------------------------------------------------
 
+;; The document this suite reads is the one boot-acceptance writes, and it names `scripted`.
+;; Reading it without the format registered fails at the model layer, before assembly is
+;; asked anything — a failure aimed at nothing.
+(define (scripted-format request)
+  (llm-message (list 'role 'assistant)
+               (list 'content
+                     (list (text-block (string-append "answered by "
+                                                      (or (assq-ref request 'model) "?")))))))
+
+(llm-register-format! 'scripted scripted-format)
+
 (check-that "a document path alone produces a running instance"
-  (let ((instance (assembly-load (path "/tmp/eutopia-boot-acceptance.scm"))))
+  ;; The same path boot-acceptance writes: TMPDIR-aware, so a session with TMPDIR set does
+  ;; not read a /tmp file that nobody wrote.
+  (let ((instance (assembly-load
+                   (path (string-append (or (getenv "TMPDIR") "/tmp")
+                                        "/eutopia-boot-acceptance.scm")))))
     (and (assembly-instance? instance)
          (pair? (assembly-instance-components instance))
          (begin (assembly-stop instance) #t))))

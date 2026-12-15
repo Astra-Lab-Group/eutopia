@@ -77,11 +77,11 @@ acceptance:
 # removing an in-tree `.go` clears nothing. Touching the importer is what forces
 # it to be compiled again: a stale copy still reported `passed: 8 failed: 0`.
 	touch test/acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src test/acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src test/acceptance.scm
 	@echo ""
 	@echo "# The assembly path: a document alone produces a running instance."
 	touch test/assembly-acceptance.scm
-	guile -L src -L ../eutopia-cordis/src test/assembly-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src test/assembly-acceptance.scm
 	@echo ""
 	@echo "# The boot path: a document's components answer a task through the shell."
 	touch test/boot-acceptance.scm

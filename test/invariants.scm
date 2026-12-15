@@ -128,6 +128,17 @@
   (if (assembly-ready?)
       (let* ((read-doc (module-ref (resolve-module '(eutopia loader)) 'loader-read))
              (resolve (module-ref (resolve-module '(eutopia loader)) 'loader-resolve))
+             ;; The fixture is written here rather than left in /tmp: a document that
+             ;; declares a dependency nothing provides. Depending on a file nobody creates
+             ;; made this assertion pass or fail with the weather.
+             (_fixture (with-output-to-file "/tmp/eutopia-missing-provider.scm"
+                         (lambda ()
+                           (write '((instance (name probe) (role executor))
+                                    (components
+                                     (component (id llm)
+                                                (name eutopia-llm)
+                                                (version "0.1.0")
+                                                (inject ghost))))))))
              (doc (read-doc (path "/tmp/eutopia-missing-provider.scm")))
              (outcome (catch #t
                         (lambda () (resolve doc))
@@ -1310,7 +1321,7 @@
                                               (list 'name 'eutopia-does-not-exist)
                                               (list 'version "0.1.0")))))))
                    (lambda (key . args) key))))
-    (eq? outcome 'composition-no-module)))
+    (eq? outcome 'composition-missing)))
 
 (check-that "a document that names no instance is a construction error"
   (let ((outcome (catch #t
