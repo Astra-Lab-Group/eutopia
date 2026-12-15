@@ -20,6 +20,11 @@
                (name eutopia-agent-loop)
                (version "0.1.0")
                (inject agent llm session))
+    ;; The root a session operates in: the sandbox asks it for the workspace root before it
+    ;; resolves the constraints, so it belongs beside the layers that resolve.
+    (component (id workspace)
+               (name eutopia-workspace)
+               (version "0.1.0"))
     ;; The record the loop writes and the layers that read it back: the store, the query
     ;; surface, and the two that keep the context inside the window.
     (component (id session-persistence)

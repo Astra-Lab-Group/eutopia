@@ -32,6 +32,4 @@
     (component (id attachment)
                (name eutopia-attachment)
                (version "0.1.0"))
-    (component (id workspace)
-               (name eutopia-workspace)
-               (version "0.1.0"))))
+  ))
