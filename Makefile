@@ -77,11 +77,11 @@ acceptance:
 # removing an in-tree `.go` clears nothing. Touching the importer is what forces
 # it to be compiled again: a stale copy still reported `passed: 8 failed: 0`.
 	touch test/acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src test/acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/acceptance.scm
 	@echo ""
 	@echo "# The assembly path: a document alone produces a running instance."
 	touch test/assembly-acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src test/assembly-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/assembly-acceptance.scm
 	@echo ""
 	@echo "# The boot path: a document's components answer a task through the shell."
 	touch test/boot-acceptance.scm
@@ -98,3 +98,7 @@ acceptance:
 	@echo "# The profiles this tree ships expand to the components they claim."
 	touch test/profile-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src test/profile-acceptance.scm
+	@echo ""
+	@echo "# The harness the standard profile assembles: a model drives a tool and a delegation."
+	touch test/harness-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src test/harness-acceptance.scm
