@@ -54,5 +54,24 @@
                  eutopia-spill eutopia-attachment eutopia-workspace))
         #t #f)))
 
+;;; A component that is declared in a bundle and never named as a row is a component the
+;;; profile claims to ship and does not assemble. The standard profile carries every
+;;; component the milestones before 0.4.0 shipped that a deployment may name.
+(check-that "the standard profile carries the 0.1.0 layers beside the loop"
+  (let ((names (row-names (compose-profile 'standard))))
+    (if (every (lambda (n) (memq n names))
+               '(eutopia-keyring eutopia-compaction eutopia-token-meter
+                 eutopia-sandbox eutopia-subprocess eutopia-permission
+                 eutopia-session-persistence eutopia-session-query))
+        #t #f)))
+
+;;; The standard profile names no component twice: a duplicate id would make a later row
+;;; replace an earlier one and the expansion would hide which of the two is in force.
+(check-that "every profile names each component once"
+  (every (lambda (p)
+           (let ((names (row-names (compose-profile p))))
+             (= (length names) (length (delete-duplicates names)))))
+         '(standard acp base)))
+
 (format #t "~%~a passed, ~a failed~%" passed failed)
 (exit (if (zero? failed) 0 1))
