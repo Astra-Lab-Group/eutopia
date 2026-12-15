@@ -59,14 +59,14 @@
 
 (check-that "a subagent is created, controlled, and reclaimed with no process left behind"
   (let* ((registry (make-subagent-registry))
-         (parent (list 'agent (cons 'name "root") (cons 'role 'executor))))
+         (parent (session-open (list 'id "acceptance-parent"))))
     (register-provider! registry 'acp start-sleeper)
-    (let* ((child (start-subagent! registry 'acp "wait" #:parent parent #:tools '()))
+    (let* ((child (start-subagent! registry 'acp "wait" #:session parent #:tools '()))
            (value (subagent-value child))
            (pid (let ((p (assq 'value (cdr value)))) (and p (cadr p)))))
       (and (subagent-live? child)
            (alive? pid)
-           (begin (unload-agent! parent)
+           (begin (unload-session! parent)
                   (and (not (subagent-live? child))
                        (not (alive? pid))))))))
 

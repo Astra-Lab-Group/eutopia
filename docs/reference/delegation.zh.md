@@ -16,10 +16,12 @@
 ## 接口
 
 ```scheme
-;; eutopia-subagent —— 提供者注册表，以及启动调用
-(subagent-register-provider (name 'spawn) (start (lambda (request) ...)))
-(subagent-start (parent agent) (task task-id) (provider 'spawn) (tools (name ...)))
-;; => (started (agent 子) (session session-id)) | (failed 原因)
+;; eutopia-subagent —— 提供者注册表，以及启动孩子的调用
+(make-subagent-registry (identity (name "eunomia") (role orchestrator)))
+(register-provider! registry (name 'spawn) (start (lambda (parent-session task tools) ...)))
+(start-subagent! registry 'spawn "阅读迁移并报告缺什么"
+  #:session session #:tools '(read_file grep))
+;; => 孩子；(subagent-await child) => (subagent-result (id ...) (status ...) (answer ...))
 
 ;; eutopia-constellation —— 有哪些实例，以及它们的角色
 (constellation-register (name "eunomia") (role 'orchestrator) (endpoint "…"))
