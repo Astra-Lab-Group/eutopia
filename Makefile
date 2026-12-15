@@ -86,3 +86,7 @@ acceptance:
 	@echo "# The boot path: a document's components answer a task through the shell."
 	touch test/boot-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src test/boot-acceptance.scm
+	@echo ""
+	@echo "# The 0.4.0 acceptance: delegation, a goal across rounds, jobs, and storage after a restart."
+	touch test/acceptance-0.4.0.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src test/acceptance-0.4.0.scm
