@@ -94,3 +94,7 @@ acceptance:
 	@echo "# The same conditions through an instance document: assembled, not called directly."
 	touch test/acceptance-0.4.0-assembled.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/acceptance-0.4.0-assembled.scm
+	@echo ""
+	@echo "# The profiles this tree ships expand to the components they claim."
+	touch test/profile-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src test/profile-acceptance.scm
