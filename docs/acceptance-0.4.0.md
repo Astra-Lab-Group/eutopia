@@ -26,7 +26,7 @@ From `PLAN.md` §0.4.0, `**Acceptance.**`:
 
 | # | Condition | Evidence |
 |:--|:--|:--|
-| 1 | A subagent is reclaimed with no process left behind | `make check` in `eutopia`, target `acceptance`: `test/acceptance-0.4.0.scm` registers a provider that forks a real process, starts the child, and reads the pid from the child it was given. `unload-agent!` on the parent runs the handle, which calls the child's `stop`; the pid is gone afterwards. |
+| 1 | A subagent is reclaimed with no process left behind | `make check` in `eutopia`, target `acceptance`: `test/acceptance-0.4.0.scm` registers a provider that forks a real process, starts the child, and reads the pid from the child it was given. `unload-session!` on the parent runs the handle, which calls the child's `stop`; the pid is gone afterwards. |
 | 2 | A goal advances across several rounds | Same suite: a goal over one session with a round limit of three; three rounds are recorded, each conclusion and reason become `note` entries in the session, and the status is `exhausted`. |
 | 3 | A job is submitted, queried, cancelled | Same suite: `jobs-submit` returns an id, `jobs-query` answers `running`, `jobs-cancel` stops the work, and `jobs-collect` answers an outcome that `job-cancelled?` recognises and `job-failed?` does not. |
 | 4 | Storage restores state after a restart | Same suite: a unit is written through a domain, the backend registration is dropped, a fresh backend and domain are opened on the same directory, and the value reads back unchanged. |

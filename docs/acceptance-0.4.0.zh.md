@@ -24,7 +24,7 @@
 
 | # | 条件 | 证据 |
 |:--|:--|:--|
-| 1 | 子代理被回收后没有残留进程 | `eutopia` 的 `make check`，`acceptance` 目标：`test/acceptance-0.4.0.scm` 注册一个真正 fork 出进程的 provider，启动孩子并从拿到的孩子里读出 pid；对父调用 `unload-agent!` 会运行句柄、调用孩子的 `stop`，之后 pid 已不存在。 |
+| 1 | 子代理被回收后没有残留进程 | `eutopia` 的 `make check`，`acceptance` 目标：`test/acceptance-0.4.0.scm` 注册一个真正 fork 出进程的 provider，启动孩子并从拿到的孩子里读出 pid；对父调用 `unload-session!` 会运行句柄、调用孩子的 `stop`，之后 pid 已不存在。 |
 | 2 | 目标跨若干轮推进 | 同一套件：一个会话里的目标，轮数上限为三；记录三轮，每轮的结论与理由都成为会话里的 `note` 条目，状态为 `exhausted`。 |
 | 3 | 作业被提交、查询、取消 | 同一套件：`jobs-submit` 返回 id，`jobs-query` 回答 `running`，`jobs-cancel` 停止工作，`jobs-collect` 回答的结果被 `job-cancelled?` 认出而不被 `job-failed?` 认出。 |
 | 4 | 存储在重启后恢复状态 | 同一套件：通过 domain 写一个单元，卸掉 backend 登记，在同一目录上重新打开一个全新的 backend 与 domain，值原样读出。 |

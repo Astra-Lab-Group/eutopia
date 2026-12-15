@@ -17,10 +17,12 @@ The size limit of a team is determined by the resource policy.
 ## The interface
 
 ```scheme
-;; eutopia-subagent — the registry of providers, and the start call
-(subagent-register-provider (name 'spawn) (start (lambda (request) ...)))
-(subagent-start (parent agent) (task task-id) (provider 'spawn) (tools (name ...)))
-;; => (started (agent child) (session session-id)) | (failed reason)
+;; eutopia-subagent — a registry of providers, and the call that starts a child
+(make-subagent-registry (identity (name "eunomia") (role orchestrator)))
+(register-provider! registry (name 'spawn) (start (lambda (parent-session task tools) ...)))
+(start-subagent! registry 'spawn "Read the migration and report what is missing"
+  #:session session #:tools '(read_file grep))
+;; => the child; (subagent-await child) => (subagent-result (id ...) (status ...) (answer ...))
 
 ;; eutopia-constellation — which instances exist, and their roles
 (constellation-register (name "eunomia") (role 'orchestrator) (endpoint "…"))
