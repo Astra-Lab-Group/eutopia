@@ -24,8 +24,9 @@
                (name eutopia-tool-terminal)
                (version "0.1.0")
                ;; The terminal runs a command inside a confined process: the sandbox resolves
-               ;; the session's policy and establishes the confinement.
-               (inject tools sandbox)
+               ;; the session's policy and establishes the confinement. The workspace
+               ;; component supplies the session's bound root when it has one.
+               (inject tools sandbox workspace)
                (config ((workspace "/tmp"))))
     (component (id tool-web)
                (name eutopia-tool-web)
