@@ -50,6 +50,9 @@
     (component (id permission)
                (name eutopia-permission)
                (version "0.1.0"))
+    (component (id approval)
+               (name eutopia-approval)
+               (version "0.1.0"))
     ;; The harness's own credentials: `(eutopia program)` reaches this key when a provider
     ;; names a `keyring:` reference.
     (component (id keyring)
