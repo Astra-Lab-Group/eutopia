@@ -1451,5 +1451,81 @@
            'eutopia-llm "0.2.0")
           "llm-v0.2.0"))
 
+;;; ---------------------------------------------------------------------------
+;;; assembly.md §Resolution — the evidence a build recorded, and the providers asked.
+;;;
+;;; A package build records, with the component, the commit it came from and the tags
+;;; pointing at it. The suite writes the module a build would: one per component on the
+;;; load path, named after the component. The component module itself is the real one.
+;;; ---------------------------------------------------------------------------
+
+(define evidence-root
+  (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-evidence-"
+                 (number->string (getpid))))
+
+(define (write-evidence!)
+  (let ((dir (string-append evidence-root "/eutopia/evidence")))
+    (system* "mkdir" "-p" dir)
+    (call-with-output-file (string-append dir "/eutopia-llm.scm")
+      (lambda (port)
+        (display "(define-module (eutopia evidence eutopia-llm)\n" port)
+        (display "  #:export (component-evidence))\n" port)
+        (display "(define component-evidence\n" port)
+        (display "  '((module (eutopia llm))\n" port)
+        (display "    (commit \"1111111111111111111111111111111111111111\")\n" port)
+        (display "    (tags (\"llm-v0.2.0\"))))\n" port)))
+    (add-to-load-path evidence-root)))
+
+(define (compose-one pin)
+  "The outcome of composing one llm row pinned by PIN: rows, or the key raised."
+  (catch #t
+    (lambda ()
+      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+       (list (list 'instance (list 'name "probe") (list 'role 'executor))
+             (cons 'components
+                   (list (list 'component (list 'id 'llm)
+                               (list 'name 'eutopia-llm) pin))))))
+    (lambda (key . args) key)))
+
+(check-that "a commit row the evidence records composes"
+  (begin (write-evidence!)
+         (pair? (compose-one (list 'commit "1111111111111111111111111111111111111111")))))
+
+(check-that "a commit the evidence does not record is a mismatch"
+  (eq? (compose-one (list 'commit "2222222222222222222222222222222222222222"))
+       'composition-commit-mismatch))
+
+(check-that "a tag the evidence records composes"
+  (pair? (compose-one (list 'tag "llm-v0.2.0"))))
+
+;; assembly.md §Resolution: "A tag that has moved since the build is a mismatch, and the
+;; row says so." The evidence holds the tags that pointed at the commit at the build; a
+;; tag that names something else now is not among them.
+(check-that "a tag that has moved since the build is a mismatch"
+  (eq? (compose-one (list 'tag "llm-v0.0.1")) 'composition-tag-mismatch))
+
+;; assembly.md §Resolution: "a provider that cannot supply it answers with what was asked
+;; for and from where". Each provider asked says the component's name, the pin it was
+;; asked for, and its own name.
+(check-that "a provider that cannot supply a row answers with what was asked and from where"
+  (let ((payload (catch 'composition-missing
+                   (lambda ()
+                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                            (cons 'components
+                                  (list (list 'component (list 'id 'nope)
+                                              (list 'name 'eutopia-nothing)
+                                              (list 'version "0.1.0")))))))
+                   (lambda (key . args) (car args)))))
+    (define (value-of answer key)
+      (let ((p (assq key answer))) (and p (cadr p))))
+    (and (list? payload)
+         (= 2 (length payload))
+         (equal? (map (lambda (a) (value-of a 'from)) payload) '(channel directory))
+         (every (lambda (answer)
+                  (and (eq? (value-of answer 'name) 'eutopia-nothing)
+                       (equal? (value-of answer 'asked) '(version "0.1.0"))))
+                payload))))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
