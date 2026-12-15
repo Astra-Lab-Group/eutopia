@@ -11,18 +11,18 @@
 (define bundle-rows
   '((component (id tools)
                (name eutopia-tools)
-               (version "0.1.0"))
+               (version "0.1.1"))
     (component (id tool-fs)
                (name eutopia-tool-fs)
-               (version "0.1.0")
+               (version "0.1.1")
                (inject tools))
     (component (id tool-search)
                (name eutopia-tool-search)
-               (version "0.1.0")
+               (version "0.1.1")
                (inject tools))
     (component (id tool-terminal)
                (name eutopia-tool-terminal)
-               (version "0.1.0")
+               (version "0.2.0")
                ;; The terminal runs a command inside a confined process: the sandbox resolves
                ;; the session's policy and establishes the confinement. The workspace
                ;; component supplies the session's bound root when it has one.
@@ -30,11 +30,11 @@
                (config ((workspace "/tmp"))))
     (component (id tool-web)
                (name eutopia-tool-web)
-               (version "0.1.0")
+               (version "0.1.1")
                (inject tools))
     (component (id tool-todo)
                (name eutopia-tool-todo)
-               (version "0.1.0")
+               (version "0.1.1")
                (inject tools)
                ;; todo.md: whether several items may be in progress at once is declared when
                ;; the tool is composed, with no default. The standard profile runs one at a

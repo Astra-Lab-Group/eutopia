@@ -275,9 +275,9 @@
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
-   "    (component (id tools) (name eutopia-tools) (version \"0.1.0\"))\n"
-   "    (component (id sandbox) (name eutopia-sandbox) (version \"0.1.0\"))\n"
-   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.1.0\")\n"
+   "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
+   "    (component (id sandbox) (name eutopia-sandbox) (version \"0.2.0\"))\n"
+   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.2.0\")\n"
    "      (inject tools sandbox))) \n"
    ")\n"))
 

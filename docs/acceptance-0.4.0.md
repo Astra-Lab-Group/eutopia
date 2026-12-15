@@ -51,3 +51,21 @@ they proved:
 | 2 | The exhausted branch removed from `goal-advance!` | Red: the goal stays `active` after its last round |
 | 3 | `job-cancelled?` made to answer `#f` | Red: cancellation is no longer distinguishable |
 | 4 | The backend writes `#f` instead of the value | Red: the restart reads back nothing |
+
+## This release's own delivery
+
+The four conditions are unchanged from the milestone's block. This release also shipped, and
+asserted, what makes them usable beyond the component boundary:
+
+| Added | Evidence |
+|:--|:--|
+| The terminal is confined by the sandbox through the assembled `standard` profile | `test/sandbox-acceptance.scm`: a write inside the workspace succeeds; a write outside is refused by the kernel (`Read-only file system`) and no file is created |
+| The standard profile carries every layer this release needs | `test/profile-acceptance.scm`: the 0.1.0 layers beside the loop, the 0.4.0 components, and no component named twice — 34 rows |
+| `eutopia-sandbox` has three modes and a session switch | `eutopia-execution` invariants: `read-only` grants no writable path, `danger-full-access` is unconfined, a typo is refused, and a session's last `sandbox-mode` entry wins |
+| `eutopia-approval` is a component with a decision chain | `eutopia-execution` invariants: an `allow` settles the chain, a throwing source abstains, an exhausted chain asks the answerer and an absent answerer denies |
+| The meter and the compactor measure a content value, not only a string | `eutopia-context` acceptance: a run concludes after a compaction, the record keeps every message, and the projection is smaller |
+
+**Installed-profile verification.** `guix build -L . -e '(@ (astra packages eutopia) eutopia)'`
+built `eutopia-0.4.0` from the channel pins, the profile installed it, and
+`(profile standard)` assembled 34 components there; `sandbox-acceptance.scm` and
+`acceptance-0.4.0.scm` both pass against the installed profile.

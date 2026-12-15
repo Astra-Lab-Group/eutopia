@@ -35,10 +35,10 @@
                (version "0.1.0"))
     (component (id token-meter)
                (name eutopia-token-meter)
-               (version "0.1.0"))
+               (version "0.1.1"))
     (component (id compaction)
                (name eutopia-compaction)
-               (version "0.1.0"))
+               (version "0.1.1"))
     ;; What a process is started with, what constrains it, and whether an operation is
     ;; permitted before it starts: the three components behind every tool that runs one.
     (component (id subprocess)
@@ -46,7 +46,7 @@
                (version "0.1.0"))
     (component (id sandbox)
                (name eutopia-sandbox)
-               (version "0.1.0"))
+               (version "0.2.0"))
     (component (id permission)
                (name eutopia-permission)
                (version "0.1.0"))

@@ -59,7 +59,7 @@
    "      (inject session))\n"
    "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\")\n"
    "      (inject agent llm session))\n"
-   "    (component (id tools) (name eutopia-tools) (version \"0.1.0\"))\n"
+   "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
    "    (component (id subagent) (name eutopia-subagent) (version \"0.1.0\")\n"
    "      (inject agent loop))\n"
    "    (component (id goal) (name eutopia-goal) (version \"0.1.0\"))\n"

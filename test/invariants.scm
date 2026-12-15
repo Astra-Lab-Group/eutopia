@@ -1535,7 +1535,7 @@
                      (cons 'components
                            (list (list 'component (list 'id 'sandbox)
                                        (list 'name 'eutopia-sandbox)
-                                       (list 'version "0.1.0"))))))))
+                                       (list 'version "0.2.0"))))))))
     (and (pair? rows)
          (equal? ((module-ref (resolve-module '(eutopia composition)) 'composition-row-module)
                   (car rows))

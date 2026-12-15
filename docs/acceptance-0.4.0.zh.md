@@ -46,3 +46,19 @@
 | 2 | 从 `goal-advance!` 去掉 exhausted 分支 | 红：最后一轮之后目标仍是 `active` |
 | 3 | `job-cancelled?` 改为回答 `#f` | 红：取消不再可区分 |
 | 4 | backend 写入 `#f` 而不是那个值 | 红：重启后读不回东西 |
+
+## 本版本自己的交付
+
+四条验收条件从里程碑的块原样保留。本版本还交付并断言了它们能在组件边界之外被用起来所需的东西：
+
+| 新增 | 证据 |
+|:--|:--|
+| 经装配的 `standard` 配置，终端被沙箱约束 | `test/sandbox-acceptance.scm`：写工作区内成功；写工作区外被内核拒绝（`Read-only file system`），文件不创建 |
+| standard 配置携带本版本所需的每一层 | `test/profile-acceptance.scm`：循环旁的 0.1.0 各层、0.4.0 组件，无重复 id——34 行 |
+| `eutopia-sandbox` 有三档模式与会话切换 | `eutopia-execution` 不变量：`read-only` 无任何可写路径，`danger-full-access` 不约束，写错被拒；会话的最后一条 `sandbox-mode` 条目胜出 |
+| `eutopia-approval` 是带决策链的组件 | `eutopia-execution` 不变量：`allow` 终止链条，抛错的来源弃权，耗尽的链条询问应答者，没有应答者则拒绝 |
+| 计量器与压缩器量 content 值，不只量字符串 | `eutopia-context` 验收：一次运行在压缩之后收尾，记录保留每条消息，投影变短 |
+
+**已安装 profile 的验证。** `guix build -L . -e '(@ (astra packages eutopia) eutopia)'` 从 channel 的
+pin 构建出 `eutopia-0.4.0`，profile 安装它，`(profile standard)` 在那里装配出 34 个组件；
+`sandbox-acceptance.scm` 与 `acceptance-0.4.0.scm` 都在已安装的 profile 上通过。

@@ -427,7 +427,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-composition))
-(define (component-version) "0.1.0")
+(define (component-version) "0.2.0")
 
 (define (composition-service)
   "What a consumer of this component may call. Composition is a function, so the service is
