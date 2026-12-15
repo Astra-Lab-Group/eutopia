@@ -222,16 +222,14 @@
     (lambda (key . args) #f)))
 
 (define (module-for-name name)
-  "The module that provides component NAME."
+  "The module that provides component NAME, or #f when none does."
   (let* ((suggested (module-name-for name))
          (known (assq name *provider-declarations*)))
     (cond
      ;; A deployment that resolved this name before says where it came from.
      (known (cdr known))
      ((declares? suggested name) suggested)
-     (else
-      (throw 'composition-missing
-             (list (list 'name name) (list 'module suggested)))))))
+     (else #f))))
 
 ;; Names whose module does not follow the naming rule. A module that provides a component
 ;; under another name registers it here rather than making resolution guess.
@@ -243,10 +241,98 @@
         (cons (cons name module-name)
               (remove (lambda (p) (eq? (car p) name)) *provider-declarations*))))
 
+;; ---------------------------------------------------------------------------
+;; Evidence
+;; ---------------------------------------------------------------------------
+
+;; assembly.md §Resolution: "evidence recorded with the package when it was built — the
+;; commit it came from, and the tags that point at it." The build writes one evidence
+;; module per component it ships, named after the component: `(eutopia evidence
+;; eutopia-llm)` carries `component-evidence`. That name is derived, the way a module name
+;; is, so no lookup table stands between a component and what its package recorded.
+
+(define (field-of alist key)
+  "KEY's value in the two-element-list ALIST, or #f."
+  (let ((p (and (list? alist) (assq key (filter pair? alist)))))
+    (and p (cadr p))))
+
+(define (evidence-of name)
+  "The evidence recorded for component NAME, or #f when nothing recorded one."
+  (catch #t
+    (lambda ()
+      (let* ((iface (resolve-interface (list 'eutopia 'evidence name)))
+             (v (module-variable iface 'component-evidence)))
+        (and v (variable-bound? v) (variable-ref v))))
+    (lambda (key . args) #f)))
+
+;; ---------------------------------------------------------------------------
+;; Resolution providers
+;; ---------------------------------------------------------------------------
+
+;; assembly.md §Resolution: "Resolution asks a provider for what the row names; a provider
+;; that cannot supply it answers with what was asked for and from where." A provider is a
+;; name and a procedure of one row that answers either
+;;
+;;   (resolved ((module <module-name>) (evidence <evidence-or-#f>)))
+;;   (missing ((name <name>) (asked (<pin-name> <pin-value>)) (from <provider-name>)))
+;;
+;; The channel answers from the evidence its build recorded with the package; the
+;; directory answers from the modules a developer has on the load path, and has no
+;; evidence to offer. Composition asks them in order; a row no provider supplies is a
+;; structured requirement naming what was asked and from where.
+
+(define (provider name resolve)
+  (list (cons 'name name) (cons 'resolve resolve)))
+
+(define (provider-resolve p) (cdr (assq 'resolve p)))
+
+(define (row-pin row)
+  "What ROW asks for, strongest first: commit, then tag, then version — a two-element
+   list, or #f when the row writes none."
+  (cond
+   ((row-field row 'commit) (list 'commit (row-field row 'commit)))
+   ((composition-row-tag row) (list 'tag (composition-row-tag row)))
+   ((composition-row-version row) (list 'version (composition-row-version row)))
+   (else #f)))
+
+(define (missing-answer row from)
+  (list (list 'name (composition-row-name row))
+        (list 'asked (row-pin row))
+        (list 'from from)))
+
+(define (channel-provide row)
+  "The channel answers from the evidence its build recorded with the package."
+  (let ((evidence (evidence-of (composition-row-name row))))
+    (if evidence
+        (list 'resolved (list (list 'module (field-of evidence 'module))
+                              (list 'evidence evidence)))
+        (list 'missing (missing-answer row 'channel)))))
+
+(define (directory-provide row)
+  "A directory answers from the modules its load path holds, and offers no evidence."
+  (let ((module-name (module-for-name (composition-row-name row))))
+    (if module-name
+        (list 'resolved (list (list 'module module-name) (list 'evidence #f)))
+        (list 'missing (missing-answer row 'directory)))))
+
+;; The providers composition asks, in order.
+(define composition-providers
+  (make-parameter (list (provider 'channel channel-provide)
+                        (provider 'directory directory-provide))))
+
 (define (resolve-row row)
-  "ROW with its name resolved to the module that provides it."
-  (let ((module-name (module-for-name (row-field row 'name))))
-    (append row (list (list 'module module-name)))))
+  "ROW with the module that provides it and the evidence recorded for it, from the first
+   provider that can answer; a row no provider supplies raises what was asked and from
+   where."
+  (let loop ((ps (composition-providers)) (missing '()))
+    (if (null? ps)
+        (throw 'composition-missing (reverse missing))
+        (let ((answer ((provider-resolve (car ps)) row)))
+          (if (eq? (car answer) 'resolved)
+              (let ((fields (cadr answer)))
+                (append row (list (list 'module (field-of fields 'module))
+                                  (list 'evidence (field-of fields 'evidence)))))
+              (loop (cdr ps) (cons (cadr answer) missing)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Step 4 — check
@@ -273,21 +359,40 @@
     (for-each (lambda (row)
                 (let* ((module-name (composition-row-module row))
                        (iface (resolve-interface module-name))
-                       (v (module-variable iface 'component-version)))
+                       (v (module-variable iface 'component-version))
+                       (commit (row-field row 'commit))
+                       (tag (composition-row-tag row))
+                       (evidence (row-field row 'evidence)))
                   ;; assembly.md: a tag or a commit row is checked against evidence recorded
                   ;; with the package. A component installed without it cannot answer, and the
                   ;; failure names what is missing rather than passing an unchecked claim.
-                  (let ((pinned (or (composition-row-tag row) (row-field row 'commit))))
-                    (when pinned
-                      (let ((e (module-variable iface 'component-evidence)))
-                        (unless (and e (variable-bound? e))
-                          (throw 'composition-no-evidence
-                                 (format #f "~a carries no evidence, so ~a cannot be checked"
-                                         (composition-row-name row)
-                                         pinned))))))
-                  ;; A commit decides over a version: a development build states the commit it
-                  ;; was made from, so a disagreeing version is not the value that decided.
-                  (when (and v (not (row-field row 'commit)))
+                  (when (or commit tag)
+                    (unless evidence
+                      (throw 'composition-no-evidence
+                             (format #f "~a carries no evidence, so ~a cannot be checked"
+                                     (composition-row-name row)
+                                     (or commit tag))))
+                    (let ((built (field-of evidence 'commit))
+                          (tags (or (field-of evidence 'tags) '())))
+                      (cond
+                       ;; A commit is the content: the row asks for exactly the commit the
+                       ;; package was built from, or the answer is a mismatch.
+                       (commit
+                        (unless (equal? commit built)
+                          (throw 'composition-commit-mismatch
+                                 (format #f "~a was built from ~a, the document asks for ~a"
+                                         (composition-row-name row) built commit))))
+                       ;; A tag names a commit at the build; one the build did not record is
+                       ;; a tag that has moved since, and the answer is stale, not wrong.
+                       (tag
+                        (unless (member tag tags)
+                          (throw 'composition-tag-mismatch
+                                 (format #f "~a was built from ~a with tags ~s, and the document asks for ~a"
+                                         (composition-row-name row) built tags tag)))))))
+                  ;; A commit decides over a tag, which decides over a version: a commit
+                  ;; states what the content is, a tag names that content, and a version is
+                  ;; the module's own statement about it.
+                  (when (and v (not commit) (not tag))
                     (let ((installed ((variable-ref v))))
                       (when (not (string=? installed (composition-row-version row)))
                         (throw 'composition-version-mismatch

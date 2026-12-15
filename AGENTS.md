@@ -63,6 +63,10 @@ direction.
   from the component's name and append `-v` with its version — the same prefix rule that turns
   `eutopia-llm` into the module `(eutopia llm)`. A row can then ask for `llm-v0.2.0` and a
   reader reaches a commit from that string without a lookup table.
+- The channel's build records, with each package, the commit it was built from and each
+  component's tag as an evidence module `(eutopia evidence <component>)`. Composition checks a
+  tag or commit row against it; a checkout is not a build and carries no evidence, so such a
+  row against one is refused before anything starts.
 - Releases are written for the product and for the channel, because those are what a person
   installs and reads. Components get tags, not releases: their readers are other components.
   A repository that is not part of this project's release decides for itself.

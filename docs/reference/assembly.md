@@ -213,6 +213,11 @@ it was built — the commit it came from, and the tags that point at it. A compo
 without that evidence cannot satisfy a `tag` or `commit` row, and the failure names the missing
 part rather than passing on something nobody checked.
 
+**The evidence is a module named after the component.** The build writes `(eutopia evidence
+<component>)`: `component-evidence` names the module that provides the component, the commit the
+package was built from, and the tags that pointed at it then. A tree that was never built as a
+package has no such module, and the failure says that part is missing.
+
 **A tag that has moved since the build is a mismatch, and the row says so.** Tags can be
 re-pointed, which is how a corrected commit gets a name without waiting for a release; the
 evidence keeps that freedom honest, because the build still answers with the commit it was
@@ -225,6 +230,11 @@ with what was asked for and from where, and the instance does not exist. Provide
 distribution concern the way a module path is: the channel provider supplies released pins, a
 local directory supplies what a developer is editing, and composition does not know which one
 answered.
+
+**Composition asks its providers in order and takes the first answer.** The channel provider is
+asked first and answers from evidence; the directory provider is asked next and answers from the
+load path, offering no evidence. A row neither supplies is refused with, for each provider, the
+provider's name, the component it was asked for and the pin it was asked to satisfy.
 
 ## What a component is
 
