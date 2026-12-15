@@ -62,7 +62,7 @@ invariants:
 # from before the edit. The cache lives under ~/.cache/guile, not beside the
 # source, so the importer is touched rather than a file here being removed.
 	touch test/invariants.scm
-	guile -L src -L ../eutopia-cordis/src test/invariants.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-execution/src test/invariants.scm
 
 # The components assembled and driven: a task, a model, a tool call, a result, a conclusion,
 # and the record that holds them. The model is scripted, so this runs with no key, no network
