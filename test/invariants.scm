@@ -1527,5 +1527,19 @@
                        (equal? (value-of answer 'asked) '(version "0.1.0"))))
                 payload))))
 
+;;; assembly.md §Resolution: "The distribution says where the code lives." A component whose
+;;; module name does not follow the rule resolves through the distribution's statement.
+(check-that "a component whose module is named differently resolves through the distribution"
+  (let ((rows ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
+               (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                     (cons 'components
+                           (list (list 'component (list 'id 'sandbox)
+                                       (list 'name 'eutopia-sandbox)
+                                       (list 'version "0.1.0"))))))))
+    (and (pair? rows)
+         (equal? ((module-ref (resolve-module '(eutopia composition)) 'composition-row-module)
+                  (car rows))
+                 '(eutopia confinement)))))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

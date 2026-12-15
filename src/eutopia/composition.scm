@@ -25,7 +25,7 @@
             composition-compose
             composition-row-id composition-row-name composition-row-version
             composition-row-module composition-row-inject composition-row-config
-            composition-rows-of register-provider!))
+            composition-rows-of))
 
 ;; ---------------------------------------------------------------------------
 ;; A row
@@ -221,25 +221,32 @@
                  (and (list? names) (memq name names) #t))))))
     (lambda (key . args) #f)))
 
+;; assembly.md §Resolution: "Resolution is by name, not by path... where its source lives is a
+;; question for the distribution channel." A development tree answers for itself through its
+;; distribution module; an installed package answers through the evidence its build recorded.
+;; Both are data: the answer does not depend on which modules happen to have been loaded.
+(define (distribution-module name)
+  "The module this tree's distribution names for component NAME, or #f."
+  (catch #t
+    (lambda ()
+      (let* ((iface (resolve-interface '(eutopia distribution)))
+             (v (module-variable iface 'component-modules)))
+        (and v (variable-bound? v)
+             (let ((p (assq name (variable-ref v))))
+               (and p (cdr p))))))
+    (lambda (key . args) #f)))
+
 (define (module-for-name name)
-  "The module that provides component NAME, or #f when none does."
+  "The module that provides component NAME, or #f when none does.
+
+   The distribution's statement wins; then the naming rule, with the module confirming it
+   provides the name."
   (let* ((suggested (module-name-for name))
-         (known (assq name *provider-declarations*)))
+         (declared (distribution-module name)))
     (cond
-     ;; A deployment that resolved this name before says where it came from.
-     (known (cdr known))
+     ((and declared (declares? declared name)) declared)
      ((declares? suggested name) suggested)
      (else #f))))
-
-;; Names whose module does not follow the naming rule. A module that provides a component
-;; under another name registers it here rather than making resolution guess.
-(define *provider-declarations* '())
-
-(define (register-provider! name module-name)
-  "States that MODULE-NAME provides the component NAME."
-  (set! *provider-declarations*
-        (cons (cons name module-name)
-              (remove (lambda (p) (eq? (car p) name)) *provider-declarations*))))
 
 ;; ---------------------------------------------------------------------------
 ;; Evidence

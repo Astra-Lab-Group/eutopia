@@ -182,9 +182,17 @@ name describes what it does, and a module's name describes where the code lives.
 from the other makes the naming convention a hidden requirement, and a component whose name
 and module disagree would fail with no statement of which was wrong.
 
-**A module provides one component, or several.** `(eutopia confinement)` provides
-`eutopia-sandbox` and `eutopia-sandbox-policy` and says so. Two components in one module
-cannot be replaced independently; splitting them is the change to make when they must be.
+**The distribution says where the code lives.** A module whose name does not follow the
+naming rule — `(eutopia confinement)` providing `eutopia-sandbox` — is named by the
+distribution that ships it: an installed package records the module in the evidence its build
+wrote, and a development tree names it in its distribution module, `(eutopia distribution)`'s
+`component-modules`. Resolution reads that statement before it tries the rule, and the module
+still confirms that it provides the name. The rule is a convenience for the majority, not a
+requirement; the statement is data, so the answer does not depend on which modules happened to
+be loaded first.
+
+**A module provides one component, or several.** Two components in one module cannot be
+replaced independently; splitting them is the change to make when they must be.
 
 **Resolution fails on ambiguity, not on order.** Guile searches the load path in order and
 takes the first match, so two directories holding the same module name yield whichever came
