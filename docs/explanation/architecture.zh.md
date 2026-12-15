@@ -218,7 +218,6 @@ flowchart TD
 |:--|:--|
 | `eutopia-subprocess` | 以程序与其参数启动，并拥有它的生命周期 |
 | `eutopia-sandbox` | 建立一个进程运行于其下的约束 |
-| `eutopia-sandbox-policy` | 解析这个会话、在这个工作区里被允许触达什么 |
 | `eutopia-permission` | 在一个操作开始之前判定它是否被允许 |
 | `eutopia-credentials` | 把一个凭证引用解析成一个值 |
 | `eutopia-approval` | 在有后果的操作之前询问人 |
@@ -384,7 +383,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 58 |
+| 组件 | 57 |
 | 仓库 | 16 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -395,7 +394,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、tool-subagent、tool-credential、skill |
-| `eutopia-execution` | subprocess、sandbox、sandbox-policy、permission、approval、jobs |
+| `eutopia-execution` | subprocess、sandbox、permission、approval、jobs |
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
