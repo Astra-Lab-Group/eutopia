@@ -276,10 +276,9 @@
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
    "    (component (id tools) (name eutopia-tools) (version \"0.1.0\"))\n"
-   "    (component (id sandbox-policy) (name eutopia-sandbox-policy) (version \"0.1.0\"))\n"
    "    (component (id sandbox) (name eutopia-sandbox) (version \"0.1.0\"))\n"
    "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.1.0\")\n"
-   "      (inject tools sandbox-policy sandbox))) \n"
+   "      (inject tools sandbox))) \n"
    ")\n"))
 
 ;; registry.md §The call: the model asks for a tool, the registry dispatches, and what the tool
