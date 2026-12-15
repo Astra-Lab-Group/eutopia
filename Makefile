@@ -62,7 +62,7 @@ invariants:
 # from before the edit. The cache lives under ~/.cache/guile, not beside the
 # source, so the importer is touched rather than a file here being removed.
 	touch test/invariants.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-execution/src test/invariants.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-execution/src -L ../eutopia-context/src -L ../eutopia-security/src -L ../eutopia-tools/src -L ../eutopia-storage/src -L ../eutopia-delegation/src -L ../eutopia-agency/src test/invariants.scm
 
 # The components assembled and driven: a task, a model, a tool call, a result, a conclusion,
 # and the record that holds them. The model is scripted, so this runs with no key, no network
@@ -77,28 +77,28 @@ acceptance:
 # removing an in-tree `.go` clears nothing. Touching the importer is what forces
 # it to be compiled again: a stale copy still reported `passed: 8 failed: 0`.
 	touch test/acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-context/src -L ../eutopia-security/src test/acceptance.scm
 	@echo ""
 	@echo "# The assembly path: a document alone produces a running instance."
 	touch test/assembly-acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/assembly-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-cli/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-context/src -L ../eutopia-security/src test/assembly-acceptance.scm
 	@echo ""
 	@echo "# The boot path: a document's components answer a task through the shell."
 	touch test/boot-acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src test/boot-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-context/src -L ../eutopia-security/src -L ../eutopia-execution/src -L ../eutopia-tools/src -L ../eutopia-storage/src -L ../eutopia-delegation/src -L ../eutopia-agency/src test/boot-acceptance.scm
 	@echo ""
 	@echo "# The 0.4.0 acceptance: delegation, a goal across rounds, jobs, and storage after a restart."
 	touch test/acceptance-0.4.0.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src test/acceptance-0.4.0.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-context/src -L ../eutopia-security/src -L ../eutopia-tools/src test/acceptance-0.4.0.scm
 	@echo ""
 	@echo "# The same conditions through an instance document: assembled, not called directly."
 	touch test/acceptance-0.4.0-assembled.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/acceptance-0.4.0-assembled.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-context/src -L ../eutopia-security/src test/acceptance-0.4.0-assembled.scm
 	@echo ""
 	@echo "# The profiles this tree ships expand to the components they claim."
 	touch test/profile-acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src test/profile-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/profile-acceptance.scm
 	@echo ""
 	@echo "# The harness the standard profile assembles: a model drives a tool and a delegation."
 	touch test/harness-acceptance.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src test/harness-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/harness-acceptance.scm

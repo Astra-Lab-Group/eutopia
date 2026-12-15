@@ -126,6 +126,29 @@ declaration that cannot be read is not the same as one that was never made."
   (lambda (agent-entry task)
     ((service-ref norma 'turn) (scopes-of norma agent-entry))))
 
+;;; agent.md §Compaction: "The loop decides when to compact and which range to replace. It
+;;; reads the meter, applies Session's retention rule, and hands `eutopia-compaction` the
+;;; range it has already chosen." The two are separate components, each read by the key it
+;;; publishes: the loop is handed the surface the loop expects, not the two modules.
+;;;
+;;; Neither key is required. A document that loaded no meter compacts on the overflow path
+;;; alone, and one that loaded neither never compacts — an instance with no compaction is a
+;;; deployment that chose not to, not a broken one.
+(define (compaction-surface root)
+  (let ((meter (catch #t
+                 (lambda () (ctx-ref root 'eutopia-token-meter))
+                 (lambda (key . args) #f)))
+        (compactor (catch #t
+                     (lambda () (ctx-ref root 'eutopia-compaction))
+                     (lambda (key . args) #f))))
+    (and meter compactor
+         (compaction-of
+          (lambda (record window)
+            ((service-ref meter 'pressure) record #:window window))
+          (lambda (record range trigger target)
+            ((service-ref compactor 'compact!) record range
+                                                 #:trigger trigger #:target target))))))
+
 (define (boot path)
   "PATH becomes a procedure of one task. The procedure answers with the loop's conclusion.
 
@@ -166,7 +189,8 @@ declaration that cannot be read is not the same as one that was never made."
        (list 'window ((service-ref llm 'window)))
        (list 'tools (and tools ((service-ref tools 'surface) 'all)))
        (list 'prompt (and prompt (assembling-prompt prompt norma skills)))
-       (list 'turn (and norma (turn-text-of norma)))))
+       (list 'turn (and norma (turn-text-of norma)))
+       (list 'compaction (compaction-surface root))))
     (lambda (task-text)
       ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
       ;; answer." The record is opened per task: the shell holds no state between runs, so a

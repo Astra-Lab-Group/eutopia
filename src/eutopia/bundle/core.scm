@@ -19,4 +19,34 @@
     (component (id agent-loop)
                (name eutopia-agent-loop)
                (version "0.1.0")
-               (inject agent llm session))))
+               (inject agent llm session))
+    ;; The record the loop writes and the layers that read it back: the store, the query
+    ;; surface, and the two that keep the context inside the window.
+    (component (id session-persistence)
+               (name eutopia-session-persistence)
+               (version "0.1.0"))
+    (component (id session-query)
+               (name eutopia-session-query)
+               (version "0.1.0"))
+    (component (id token-meter)
+               (name eutopia-token-meter)
+               (version "0.1.0"))
+    (component (id compaction)
+               (name eutopia-compaction)
+               (version "0.1.0"))
+    ;; What a process is started with, what constrains it, and whether an operation is
+    ;; permitted before it starts: the three components behind every tool that runs one.
+    (component (id subprocess)
+               (name eutopia-subprocess)
+               (version "0.1.0"))
+    (component (id sandbox)
+               (name eutopia-sandbox)
+               (version "0.1.0"))
+    (component (id permission)
+               (name eutopia-permission)
+               (version "0.1.0"))
+    ;; The harness's own credentials: `(eutopia program)` reaches this key when a provider
+    ;; names a `keyring:` reference.
+    (component (id keyring)
+               (name eutopia-keyring)
+               (version "0.1.0"))))
