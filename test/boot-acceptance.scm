@@ -156,7 +156,7 @@
       (display "  (instance (name \"broken\") (role executor))\n" port)
       (display "  (components\n" port)
       (display "    (component (id x) (name eutopia-nobody-provides-this) (version \"0.1.0\"))))\n" port)))
-  (catch 'composition-no-module
+  (catch 'composition-missing
     (lambda () (boot no-module-path) #f)
     (lambda (key . args) #t))))
 
@@ -296,8 +296,15 @@
                    (else (find (cdr blocks))))))
           (else (loop (cdr ms))))))
 
+(define *tool-format-rounds* 0)
+
 (define (tool-scripted-format request)
+  (set! *tool-format-rounds* (+ 1 *tool-format-rounds*))
   (let ((answered (tool-answer-of (or (assq-ref request 'messages) '()))))
+    (when (and (not answered) (> *tool-format-rounds* 8))
+      ;; A model that keeps asking because no answer arrives would spin forever. Saying so
+      ;; makes the assertion fail with a reason instead of the suite hanging.
+      (set! answered "<the tool never answered>"))
     (if answered
         (llm-message (list 'role 'assistant)
                      (list 'content

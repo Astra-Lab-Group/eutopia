@@ -20,7 +20,7 @@
   #:use-module (ice-9 ftw)
   #:use-module (eutopia cordis)
   #:use-module (eutopia loader)
-  #:export (component-provides component-version
+  #:export (component-provides component-version component-tag-name
             composition-effect-body composition-service
             composition-compose
             composition-row-id composition-row-name composition-row-version
@@ -40,6 +40,7 @@
 (define (composition-row-id row) (row-field row 'id))
 (define (composition-row-name row) (row-field row 'name))
 (define (composition-row-version row) (row-field row 'version))
+(define (composition-row-tag row) (row-field row 'tag))
 (define (composition-row-module row) (row-field row 'module))
 (define (composition-row-inject row)
   (let ((p (assq 'inject (cdr row))))
@@ -200,6 +201,15 @@
               (list 'eutopia (string->symbol (string-join rest "-")))))
         (list (string->symbol s)))))
 
+(define (component-tag-name name version)
+  "The tag NAME's VERSION carries, derived the way a module name is:
+`eutopia-llm` at 0.2.0 is `llm-v0.2.0` — drop `eutopia-`, append `-v` and the version."
+  (let* ((module-name (module-name-for name))
+         (rest (if (and (pair? module-name) (eq? (car module-name) 'eutopia))
+                   (cdr module-name)
+                   (list (string->symbol (symbol->string name))))))
+    (string-append (string-join (map symbol->string rest) "-") "-v" version)))
+
 (define (declares? module-name name)
   "Whether MODULE-NAME declares it provides NAME."
   (catch #t
@@ -220,8 +230,8 @@
      (known (cdr known))
      ((declares? suggested name) suggested)
      (else
-      (throw 'composition-no-module
-             (format #f "no module provides ~a (looked for ~a)" name suggested))))))
+      (throw 'composition-missing
+             (list (list 'name name) (list 'module suggested)))))))
 
 ;; Names whose module does not follow the naming rule. A module that provides a component
 ;; under another name registers it here rather than making resolution guess.
@@ -264,7 +274,20 @@
                 (let* ((module-name (composition-row-module row))
                        (iface (resolve-interface module-name))
                        (v (module-variable iface 'component-version)))
-                  (when v
+                  ;; assembly.md: a tag or a commit row is checked against evidence recorded
+                  ;; with the package. A component installed without it cannot answer, and the
+                  ;; failure names what is missing rather than passing an unchecked claim.
+                  (let ((pinned (or (composition-row-tag row) (row-field row 'commit))))
+                    (when pinned
+                      (let ((e (module-variable iface 'component-evidence)))
+                        (unless (and e (variable-bound? e))
+                          (throw 'composition-no-evidence
+                                 (format #f "~a carries no evidence, so ~a cannot be checked"
+                                         (composition-row-name row)
+                                         pinned))))))
+                  ;; A commit decides over a version: a development build states the commit it
+                  ;; was made from, so a disagreeing version is not the value that decided.
+                  (when (and v (not (row-field row 'commit)))
                     (let ((installed ((variable-ref v))))
                       (when (not (string=? installed (composition-row-version row)))
                         (throw 'composition-version-mismatch
