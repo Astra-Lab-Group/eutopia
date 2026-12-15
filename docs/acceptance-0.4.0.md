@@ -34,6 +34,12 @@ From `PLAN.md` §0.4.0, `**Acceptance.**`:
 The component suites carry the same conditions at contract granularity: `eutopia-delegation`
 16 assertions, `eutopia-agency` 7, `eutopia-execution` 23 + 7, `eutopia-storage` 9.
 
+**The same four conditions run assembled.** `test/acceptance-0.4.0-assembled.scm` writes one
+instance document naming the components, loads it with `assembly-load`, configures the loop
+with the model service the document mounted, and runs each condition against the services the
+instance published. The subagent condition runs last because it stops the instance: that stop
+is the effect cascade, and the child is not live afterwards.
+
 ## How each is known to be a test
 
 Every condition was proved able to fail before its pass was trusted. The breakages, and what

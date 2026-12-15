@@ -90,3 +90,7 @@ acceptance:
 	@echo "# The 0.4.0 acceptance: delegation, a goal across rounds, jobs, and storage after a restart."
 	touch test/acceptance-0.4.0.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src test/acceptance-0.4.0.scm
+	@echo ""
+	@echo "# The same conditions through an instance document: assembled, not called directly."
+	touch test/acceptance-0.4.0-assembled.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src test/acceptance-0.4.0-assembled.scm
