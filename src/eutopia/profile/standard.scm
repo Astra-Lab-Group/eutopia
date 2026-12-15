@@ -6,4 +6,4 @@
 (define-module (eutopia profile standard)
   #:export (profile-bundles))
 
-(define profile-bundles '(base core improvement))
+(define profile-bundles '(base core improvement long-task))
