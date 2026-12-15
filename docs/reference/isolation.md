@@ -77,13 +77,14 @@ A policy is a declaration of what each class takes.
 
 | Dimension | Values |
 |:--|:--|
-| Filesystem | `read-only` / `workspace-write` / `unrestricted` |
-| Network | `none` / `loopback` / `unrestricted` |
+| Filesystem | `read-only` / `workspace-write` / `danger-full-access` |
+| Network | `none` / `host` |
 | Process | `isolated` / `shared` |
 | Resources | A set of limits |
 
-**The default is `workspace-write` + `none` + `isolated`.** A tool that needs the
-network declares it in its instance document.
+**The default is `workspace-write` + `host` + `isolated`.** A deployment that wants no network
+declares `none` in its instance document; a deployment that wants no writable path declares
+`read-only`.
 
 **A policy is part of the instance document**, not a constant in code: the same tool
 can receive a different policy in a development instance and a production one.

@@ -99,6 +99,11 @@ acceptance:
 	touch test/profile-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-tools/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/profile-acceptance.scm
 	@echo ""
+	@echo "# The assembled harness confines a terminal command: a write inside the workspace, a write refused outside it."
+	touch test/sandbox-acceptance.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/sandbox-acceptance.scm
+
+	@echo ""
 	@echo "# The harness the standard profile assembles: a model drives a tool and a delegation."
 	touch test/harness-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/harness-acceptance.scm

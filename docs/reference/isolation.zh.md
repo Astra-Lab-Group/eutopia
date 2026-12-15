@@ -70,13 +70,13 @@ harness 如何约束它启动的进程，以及为什么隔离不在语言里做
 
 | 维度 | 取值 |
 |:--|:--|
-| 文件系统 | `read-only` / `workspace-write` / `unrestricted` |
-| 网络 | `none` / `loopback` / `unrestricted` |
+| 文件系统 | `read-only` / `workspace-write` / `danger-full-access` |
+| 网络 | `none` / `host` |
 | 进程 | `isolated` / `shared` |
 | 资源 | 一组上限 |
 
-**默认值是 `workspace-write` + `none` + `isolated`。** 一个工具若需要网络，必须在它
-的实例文档中显式声明。
+**默认值是 `workspace-write` + `host` + `isolated`。** 想要无网络的部署在它的实例文档里声明
+`none`；想要无可写路径的部署声明 `read-only`。
 
 **策略是实例文档的一部分**，不是代码里的常量：同一个工具在开发实例与生产实例上可以
 拿到不同的策略。
