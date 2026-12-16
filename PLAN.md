@@ -253,17 +253,17 @@ below a few thousand entries.
 
 | # | Repository | Components | Note |
 |--:|:--|--:|:--|
-| 3 | `eutopia-execution` | 6 | built: process, permission, confinement, approval, jobs, keyring |
-| 4 | `eutopia-storage` | 4 | next after the core |
-| 5 | `eutopia-tools` | 8 | built: registry and ten tools, 66/66 assertions |
-| 6 | `eutopia-context` | 2 | built: token-meter and compaction, 20/20 assertions |
-| 7 | `eutopia-delegation` | 4 | |
-| 8 | `eutopia-protocol` | 4 | |
-| 9 | `eutopia-agency` | 2 | |
-| 10 | `eutopia-rsi` | 1 | |
-| 11 | `eutopia-cli` | 1 | built: one task, one run, one output, 9/9 assertions |
-| 12 | `eutopia-security` | 2 | built: keyring and access, 21/21 assertions |
-| 13 | `eutopia-extensions` | 7 | |
+| 3 | `eutopia-execution` | 5 | built: subprocess, sandbox, permission, approval, jobs |
+| 4 | `eutopia-storage` | 4 | built: storage, spill, attachment, workspace |
+| 5 | `eutopia-tools` | 9 | built: registry, the tool rows and skill |
+| 6 | `eutopia-context` | 2 | built: token-meter and compaction |
+| 7 | `eutopia-delegation` | 2 | built: subagent and constellation |
+| 8 | `eutopia-protocol` | 3 | built: protocol-host, protocol-acp, protocol-a2a |
+| 9 | `eutopia-agency` | 1 | built: goal |
+| 10 | `eutopia-rsi` | 1 | built: rsi |
+| 11 | `eutopia-cli` | 1 | built: one task, one run, one output |
+| 12 | `eutopia-security` | 2 | built: access and keyring |
+| 13 | `eutopia-extensions` | 7 | next: the capability layer |
 | 14 | `eutopia-ui-server` | 1 | |
 | 15 | `eutopia-desktop` | 1 | |
 
@@ -438,6 +438,14 @@ sessions can keep advancing.
 **Brake.** If reclaiming a subagent requires the parent to intervene actively — if
 it cannot be done by the effect cascade of unloading the parent component — the
 composition model does not hold across process boundaries. Stop and report.
+
+**Delivered.** The four conditions hold in `acceptance-0.4.0.scm`, proved able to fail
+before their pass was trusted. The release also ships what makes them usable beyond the
+component boundary: the sandbox's three filesystem modes carried on the session, the
+approval decision chain, the confined terminal, the meter and compactor measuring a
+content value, and ACP `session/request`. The `standard` profile carries 34 rows and
+assembles; the terminal it builds refuses a write outside the workspace by the kernel.
+Evidence is in [acceptance](docs/acceptance-0.4.0.md).
 
 ## 0.5.0 — aligned with the reference implementation
 
