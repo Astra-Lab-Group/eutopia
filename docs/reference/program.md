@@ -45,6 +45,28 @@ path and returns a procedure of one task:
 **It adds no component and reads no configuration of its own.** Everything it needs came from
 the document; a value it invented would be a second place a deployment is configured.
 
+## Sessions: more than one task over one program
+
+**`boot-sessions` is the entry a long-running harness behind a protocol surface uses.** It
+takes the same document path and returns a source of sessions instead of one task:
+
+```scheme
+(boot-sessions "/etc/eutopia/instance.scm")
+;; => ((open . ...) (prompt . ...) (live? . ...) (close . ...))
+```
+
+**A session is a record and an agent over it.** `open` makes one; `prompt` runs a turn on it
+and answers with the loop's conclusion; a second prompt continues the same conversation,
+because the record is the same. `close` ends it.
+
+**The source is provided on the root context as `eutopia-sessions`.** A component whose
+effect body is a client of sessions — the protocol host — reads it by key and does not import
+this module; that is how a deployment reaches the harness over a protocol without the
+protocol knowing the harness.
+
+**`boot` and `boot-sessions` do the same four things up to wiring.** A document assembled once
+serves either.
+
 ## What it reports
 
 **A document that cannot produce a running harness fails before a task starts.** A component no
