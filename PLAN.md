@@ -480,26 +480,24 @@ release does not target, not a gap in the tool set.
 **Acceptance.** Every entry in the reference implementation's base configuration
 has an `eutopia-*` counterpart, or a reason recorded under "not migrated".
 
-**Acceptance: deployable as an executor.** The release is also the first one a deployment can
-run **as an executor** without the deployment writing harness code around it. That is a gate of
-its own because a component set equal to the reference implementation's is not the same claim as
-a harness something can drive:
+**Acceptance: the ACP profile is a working surface.** The release also ships the profile a
+deployment reaches over ACP as something that assembles and serves, not only as rows that
+compose. A component set equal to the reference implementation's is one claim; a profile
+something can connect to and drive is another:
 
 - An ACP client connects to an instance built from `(profile acp)`, opens a session, sends a
   prompt, receives a streamed reply and closes — through `assembly-load` of an instance document,
   with no code outside the product. Today the profile composes but does not assemble:
   `protocol-host`'s effect body is a stub that raises, and the only driver of
   `acp-app-serve` is a script under `e2e-untracked/`.
-- The harness serves more than one task: a connection stays open, a session persists, a second
-  prompt is answered on the same connection. `program.md` says this release has no resident
-  form; an executor is one.
-- The ACP surface a deployment gets is the product's: the host, the adapter, the access row
-  and the tool surface come from the profile, and the deployment supplies only its own facts
-  (name, role, model, credentials, policy).
+- A connection serves more than one task: it stays open, a session persists, a second prompt is
+  answered on the same connection.
+- The ACP surface is the product's: the host, the adapter, the access row and the tool surface
+  come from the profile, and the deployment supplies only its own facts (name, role, model,
+  credentials, policy).
 
-**What "deployable" does not include.** Credentials, endpoint and model are the deployment's
-configuration − no distribution chooses them. This release makes the area a deployment must
-fill in explicit rather than implicit.
+**What the product does not choose.** Credentials, endpoint and model are the deployment's
+configuration — no distribution picks them.
 
 **Not this release.** Fleet orchestration, multi-host topology, a supervisor that keeps an
 instance running after a crash, and the web/desktop interfaces (0.6.0 and 0.7.0).
