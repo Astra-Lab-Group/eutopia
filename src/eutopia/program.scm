@@ -18,7 +18,7 @@
   #:use-module (eutopia agent)
   #:use-module (eutopia agent-loop)
   #:use-module (eutopia session)
-  #:export (boot)
+  #:export (boot boot-sessions)
   #:re-export (current-event-sink))
 
 ;; ---------------------------------------------------------------------------
@@ -149,15 +149,11 @@ declaration that cannot be read is not the same as one that was never made."
             ((service-ref compactor 'compact!) record range
                                                  #:trigger trigger #:target target))))))
 
-(define (boot path)
-  "PATH becomes a procedure of one task. The procedure answers with the loop's conclusion.
+(define (booted path)
+  "Assemble PATH and wire its services. Answers (root loop registry records configured).
 
-   Assembling is `assembly-load`'s work and the kernel's; wiring is this module's only
-   contribution. The model layer publishes a call and knows nothing of a loop; the loop needs a
-   call and knows nothing of a provider. This is where those two become one running harness.
-
-   A document that cannot produce a running harness fails here, before any task starts, so a
-   deployment learns its document is wrong rather than watching a run produce nothing."
+   Shared by `boot` (one task) and `boot-sessions` (many sessions): both do the same four
+   things up to wiring, and differ only in what they hand the caller."
   (let* ((instance (assembly-load (list 'path path)))
          (root (assembly-instance-root instance))
          (llm (service root 'eutopia-llm))
@@ -191,6 +187,43 @@ declaration that cannot be read is not the same as one that was never made."
        (list 'prompt (and prompt (assembling-prompt prompt norma skills)))
        (list 'turn (and norma (turn-text-of norma)))
        (list 'compaction (compaction-surface root))))
+    ;; The wired program, as a value: the loop's services, the wired loop, and the context —
+    ;; what a caller that opens sessions (rather than answers one task) needs.
+    ;;
+    ;; The sessions source is provided on the root context as well, so a component whose
+    ;; effect body is a client of sessions (the protocol host) can read it by key without
+    ;; importing this module. program.md: a later release may hold a long-running harness
+    ;; behind a protocol surface; this is that surface's session source.
+    (let ((sessions (make-session-source loop registry records)))
+      (ctx-provide root 'eutopia-sessions sessions)
+      (list 'program (cons 'root root) (cons 'loop loop)
+            (cons 'registry registry) (cons 'records records)
+            (cons 'sessions sessions)))))
+
+;; The loop's conclusion is a tagged value and the program's answer is not: `(concluded "x")`
+;; reaches the caller as `"x"`, and a failure reaches it as the kind the layer named.
+(define (unpack outcome)
+  (cond ((not (pair? outcome)) outcome)
+        ((eq? (car outcome) 'concluded) (cadr outcome))
+        ((eq? (car outcome) 'failed) outcome)
+        (else outcome)))
+
+(define (program-field program key)
+  (let ((p (assq key (cdr program)))) (and p (cdr p))))
+
+(define (boot path)
+  "PATH becomes a procedure of one task. The procedure answers with the loop's conclusion.
+
+   Assembling is `assembly-load`'s work and the kernel's; wiring is this module's only
+   contribution. The model layer publishes a call and knows nothing of a loop; the loop needs a
+   call and knows nothing of a provider. This is where those two become one running harness.
+
+   A document that cannot produce a running harness fails here, before any task starts, so a
+   deployment learns its document is wrong rather than watching a run produce nothing."
+  (let* ((program (booted path))
+         (loop (program-field program 'loop))
+         (registry (program-field program 'registry))
+         (records (program-field program 'records)))
     (lambda (task-text)
       ;; program.md: "Answer one task — start the loop, drive it to its conclusion, return the
       ;; answer." The record is opened per task: the shell holds no state between runs, so a
@@ -208,10 +241,60 @@ declaration that cannot be read is not the same as one that was never made."
                                 (list (list 'task task-text)))))
             (unpack outcome)))))))
 
-;; The loop's conclusion is a tagged value and the program's answer is not: `(concluded "x")`
-;; reaches the caller as `"x"`, and a failure reaches it as the kind the layer named.
-(define (unpack outcome)
-  (cond ((not (pair? outcome)) outcome)
-        ((eq? (car outcome) 'concluded) (cadr outcome))
-        ((eq? (car outcome) 'failed) outcome)
-        (else outcome)))
+;; ---------------------------------------------------------------------------
+;; Sessions: more than one task over one assembled program
+;; ---------------------------------------------------------------------------
+;;
+;; "A later release may hold a long-running harness behind a protocol surface" (program.md).
+;; This is that entry: an assembled program that opens SESSIONS, each one an agent over a
+;; record that outlives a prompt. A session answers as many prompts as it is given — each
+;; prompt joins the same record, so the conversation continues rather than restarting.
+;;
+;; A session is a value:
+;;   (session (record . r) (agent . entry) (handle . h))
+;; and the entry to this module returns (open prompt live? close).
+
+(define (session-field s key)
+  "KEY's value in session S."
+  (let ((p (and (pair? s) (eq? (car s) 'session) (assq key (cdr s)))))
+    (and p (cdr p))))
+
+(define (make-session-source loop registry records)
+  "The session source: (open), (prompt session text), (live? session), (close session).
+
+   Each session opens a record and an agent over it. A prompt runs a turn on that agent
+   against the record it already has, so a second prompt continues the same conversation."
+  (list
+   (cons 'open
+         (lambda ()
+           (let* ((record (apply (service-ref records 'open) (list (list 'id "session"))))
+                  (created (apply (service-ref registry 'create)
+                                  (list (list 'session record)
+                                        (list 'config (list (list 'id 'agent)))))))
+             (unless (eq? (car created) 'created)
+               (throw 'program-no-agent (cadr created)))
+             (list 'session (cons 'record record)
+                   (cons 'entry (agent-handle-agent (cadr created)))
+                   (cons 'live #t)))))
+   (cons 'prompt
+         (lambda (session text)
+           (let ((entry (session-field session 'entry)))
+             (and entry
+                  (let ((outcome (apply (service-ref loop 'run) entry
+                                        (list (list 'task text)))))
+                    (unpack outcome))))))
+   (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
+   (cons 'close
+         (lambda (session)
+           (let ((p (and (pair? session) (assq 'live (cdr session)))))
+             (when p (set-cdr! p #f)))
+           #t))))
+
+(define (boot-sessions path)
+  "PATH becomes a provider of sessions: (open) → a session; (prompt session text) → the loop's
+   conclusion; (live? session) → whether it is still there; (close session) → end it.
+
+   Returns a value shaped like the session source `booted` provides on the root context."
+  (let* ((program (booted path))
+         (sessions (program-field program 'sessions)))
+    sessions))
