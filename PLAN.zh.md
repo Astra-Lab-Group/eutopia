@@ -381,8 +381,7 @@ channel 把它与官方集合一起分发。
 **证明什么。** 组件集合覆盖参照实现的全部能力，不含界面。
 
 **组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
-`eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`、
-`eutopia-compaction`。
+`eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`。
 
 **额外的模型 provider 是 `eutopia-llm` 内的模块**，不是组件：provider 没有独立的生命周期。
 **终端工具启动哪个 shell 是一个设置**，也不是组件；一个不提供 POSIX shell 的宿主是这个版本
@@ -391,9 +390,30 @@ channel 把它与官方集合一起分发。
 **验收。** 参照实现的 base 配置中每一个 entry 都有一个 `eutopia-*` 的对应物，
 或在「不迁移项」中登记了理由。
 
+**验收：可作为执行者部署。** 这个版本也是第一个部署可以**作为执行者**跑起来的版本，不需要
+部署在它周围写 harness 代码。这是独立于「组件集合等于参照实现」的一条闸门——后者不蕴含前者：
+
+- 一个 ACP 客户端能连上由 `(profile acp)` 装配出的实例，开会话、发 prompt、收到流式回复、
+  关闭——走的是实例文档的 `assembly-load`，产品外不需要任何代码。今天这个 profile 能组合但
+  不能装配：`protocol-host` 的 effect body 是抛错的桩，而 `acp-app-serve` 目前唯一的驱动是
+  `e2e-untracked/` 下的脚本。
+- harness 能服务不止一个任务：连接保持打开、会话持久化、同一个连接上再答第二个 prompt。
+  `program.md` 说这个版本没有常驻形态；执行者就是常驻的。
+- 部署拿到的 ACP 表面就是产品的：host、adapter、access 行与工具表面来自 profile，部署只提供
+  自己的事实（名字、role、模型、凭据、策略）。
+
+**「可部署」不包含什么。** 凭据、endpoint 与模型是部署的配置——没有任何分发替它选。这个版本
+把部署必须填的这一块写成显式而非隐含。
+
+**不是这个版本。** 舰队编排、多主机拓扑、进程崩溃后把它拉起的 supervisor，以及 web/desktop
+界面（0.6.0 与 0.7.0）。
+
 **刹车。** 如果某个 entry 无法在 Scheme 里表达而不引入一个新机制——即它依赖参照
 实现所在宿主语言的某个特性——把它记入「不迁移项」并说明后果，而不是发明一个
 只为它存在的机制。
+
+**刹车：如果 ACP 表面无法只靠 profile 装配出来、还需要 profile 之外的一个组件，停下汇报**
+——那意味着 profile 不是部署的起点，而这条闸门就架在这个前提上。
 
 ## 0.6.0 — Web 界面
 
