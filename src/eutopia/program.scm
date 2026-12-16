@@ -18,6 +18,10 @@
   #:use-module (eutopia agent)
   #:use-module (eutopia agent-loop)
   #:use-module (eutopia session)
+  #:use-module (eutopia session-persistence)
+  #:use-module (eutopia loader)
+  #:use-module (eutopia config-editor)
+  #:use-module (eutopia home)
   #:export (boot boot-sessions)
   #:re-export (current-event-sink))
 
@@ -149,6 +153,63 @@ declaration that cannot be read is not the same as one that was never made."
             ((service-ref compactor 'compact!) record range
                                                  #:trigger trigger #:target target))))))
 
+;; ---------------------------------------------------------------------------
+;; The instance's name, and the directory its data lives in
+;; ---------------------------------------------------------------------------
+;;
+;; instance.md §instance: `name` is required. A document that does not write one is still
+;; given a name here, so a deployment someone downloaded starts: "default", and when that
+;; directory already belongs to someone else, "default-1", "default-2" — and the name is
+;; written back to the document so the deployment keeps it.
+
+(define (document-instance-name doc)
+  "The name the `instance` field declares, or #f.
+   DOC is a normalised document: `(instance (name \"x\") (role y)) ...`."
+  (let ((inst (assq 'instance doc)))
+    (and inst
+         (let ((n (assq 'name (cdr inst))))
+           (and n (cadr n))))))
+
+(define (instance-name-of path)
+  "The name the document at PATH declares, or #f when it declares none (or is unreadable)."
+  (let ((doc (catch #t (lambda () (loader-read (list 'path path)))
+                    (lambda (k . a) #f))))
+    (and doc (document-instance-name doc))))
+
+(define (dir-exists? p)
+  (catch #t (lambda () (stat p) #t) (lambda (k . a) #f)))
+
+(define (default-name-choice)
+  "The first name no deployment has taken yet: default, default-1, default-2, ...
+   The directory is the ledger — a deployment whose home directory exists has the name."
+  (let loop ((n 0))
+    (let ((name (if (= n 0) "default" (string-append "default-" (number->string n)))))
+      (if (dir-exists? (eutopia-home name))
+          (loop (+ n 1))
+          name))))
+
+(define (write-name-back path name)
+  "Write (instance (name NAME) ...) into the document at PATH, keeping what else it says."
+  (let* ((doc (loader-read (list 'path path)))
+         (inst (assq 'instance doc))
+         (rest (cdr inst))
+         (new-inst (cons 'instance (cons (list 'name name)
+                                         (remove (lambda (x) (and (pair? x) (eq? (car x) 'name)))
+                                                 rest)))))
+    (config-editor-write (cons 'eutopia (cons new-inst (remove (lambda (x) (eq? x inst)) doc)))
+                         (list 'path path))))
+
+(define (resolved-instance-name path)
+  "The deployment's name: what the document declares, or the default this deployment takes
+   (and keeps, written back into the document)."
+  (let ((name (instance-name-of path)))
+    (if name
+        name
+        (let ((chosen (default-name-choice)))
+          (catch #t (lambda () (write-name-back path chosen))
+                    (lambda (k . a) #f))
+          chosen))))
+
 (define (booted path)
   "Assemble PATH and wire its services. Answers (root loop registry records configured).
 
@@ -194,11 +255,17 @@ declaration that cannot be read is not the same as one that was never made."
     ;; effect body is a client of sessions (the protocol host) can read it by key without
     ;; importing this module. program.md: a later release may hold a long-running harness
     ;; behind a protocol surface; this is that surface's session source.
-    (let ((sessions (make-session-source loop registry records)))
+    (let* ((agent-name (resolved-instance-name path))
+           (home (eutopia-home agent-name))
+           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name))))
       (ctx-provide root 'sessions sessions)
+      ;; The deployment's home, so a component that keeps its own durable state (the protocol
+      ;; host's mapping) places it under the one directory the deployment owns.
+      (ctx-provide root 'eutopia-home home)
       (list 'program (cons 'root root) (cons 'loop loop)
             (cons 'registry registry) (cons 'records records)
-            (cons 'sessions sessions)))))
+            (cons 'sessions sessions)
+            (cons 'name agent-name)))))
 
 ;; The loop's conclusion is a tagged value and the program's answer is not: `(concluded "x")`
 ;; reaches the caller as `"x"`, and a failure reaches it as the kind the layer named.
@@ -259,36 +326,74 @@ declaration that cannot be read is not the same as one that was never made."
   (let ((p (and (pair? s) (eq? (car s) 'session) (assq key (cdr s)))))
     (and p (cdr p))))
 
-(define (make-session-source loop registry records)
+(define (make-session-source loop registry records state-dir)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
    Each session opens a record and an agent over it. A prompt runs a turn on that agent
-   against the record it already has, so a second prompt continues the same conversation."
-  (list
+   against the record it already has, so a second prompt continues the same conversation.
+
+   STATE-DIR is the directory records are written to (`<home>/sessions`): an open session is
+   stored there, and every prompt stores it again — the record is the transcript, so a
+   session that outlives the process is one a later process can load."
+  (define (ensure-dir! d)
+    "Make D and its parents."
+    (let loop ((d d))
+      (when (and d (not (string-null? d)) (not (file-exists? d)))
+        (loop (dirname d))
+        (catch #t (lambda () (mkdir d #o700)) (lambda (k . a) #f)))))
+
+  (define (store! session)
+    (let ((record (session-field session 'record))
+          (id (session-field session 'id)))
+      (catch #t
+        (lambda ()
+          (ensure-dir! state-dir)
+          (session-store record (list 'path (string-append state-dir "/" (number->string id) ".scm"))))
+        (lambda (k . a) #f))
+      session))
+  (let ((n 0))
+    (list
    (cons 'open
          (lambda ()
+           (set! n (+ n 1))
            (let* ((record (apply (service-ref records 'open) (list (list 'id "session"))))
                   (created (apply (service-ref registry 'create)
                                   (list (list 'session record)
                                         (list 'config (list (list 'id 'agent)))))))
              (unless (eq? (car created) 'created)
                (throw 'program-no-agent (cadr created)))
-             (list 'session (cons 'record record)
-                   (cons 'entry (agent-handle-agent (cadr created)))
-                   (cons 'live #t)))))
+             (store! (list 'session (cons 'id n) (cons 'record record)
+                           (cons 'entry (agent-handle-agent (cadr created)))
+                           (cons 'live #t))))))
    (cons 'prompt
          (lambda (session text)
            (let ((entry (session-field session 'entry)))
              (and entry
                   (let ((outcome (apply (service-ref loop 'run) entry
                                         (list (list 'task text)))))
+                    (store! session)
                     (unpack outcome))))))
+   (cons 'resume
+         (lambda (id)
+           ;; Load the record written at <state-dir>/<id>.scm and open an agent over it: a
+           ;; session that outlives the process is one a later process picks up, and its next
+           ;; prompt continues the conversation the record holds.
+           (let* ((p (string-append state-dir "/" (number->string id) ".scm"))
+                  (record (session-load (list 'path p)))
+                  (created (apply (service-ref registry 'create)
+                                  (list (list 'session record)
+                                        (list 'config (list (list 'id 'agent)))))))
+             (unless (eq? (car created) 'created)
+               (throw 'program-no-agent (cadr created)))
+             (list 'session (cons 'id id) (cons 'record record)
+                   (cons 'entry (agent-handle-agent (cadr created)))
+                   (cons 'live #t)))))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close
          (lambda (session)
            (let ((p (and (pair? session) (assq 'live (cdr session)))))
              (when p (set-cdr! p #f)))
-           #t))))
+           #t)))))
 
 (define (boot-sessions path)
   "PATH becomes a provider of sessions: (open) → a session; (prompt session text) → the loop's

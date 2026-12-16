@@ -15,12 +15,15 @@
 /4/4:  # Program › Sessions: more than one task over one program
   en: 24b608224ed86357
   zh: eecafdc101d04377
-/5/5:  # Program › What it reports
+/5/5:  # Program › Where a deployment's data lives
+  en: 9af507bd5fd2c3b0
+  zh: b4310ea6e1aa7274
+/6/6:  # Program › What it reports
   en: e8e493c2171255ae
   zh: 8b51ffb235c3eea0
-/6/6:  # Program › What it is not
+/7/7:  # Program › What it is not
   en: a4decb60fe8a6cff
   zh: d24360887665b52f
-/7/7:  # Program › The run's event sink
+/8/8:  # Program › The run's event sink
   en: 705b92d7c0867395
   zh: a252673b4d7601c3
