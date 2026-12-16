@@ -241,7 +241,8 @@ project(records, options) → messages
 ## 存储
 
 **一条记录是一个任务一份 S-expression 文档**，位于
-`<状态根>/sessions/<task-id>.scm`。
+`<状态根>/sessions/<task-id>.scm`。状态根就是部署的 home（[Program](program.zh.md)
+「一个部署的数据存在哪里」）；home 怎么命名是程序的事，不是这个组件的事。
 
 ```scheme
 (record

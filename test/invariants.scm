@@ -11,6 +11,7 @@
 
 (use-modules (srfi srfi-1)
              (eutopia service)
+             (eutopia home)
              (ice-9 format)
              (ice-9 receive))
 
@@ -1259,6 +1260,12 @@
 (check-that "eutopia-plugin-manager exports the component contract"
   (component-contract-holds? '(eutopia plugin-manager)))
 
+(check-that "eutopia-hmr exports the component contract"
+  (component-contract-holds? '(eutopia hmr)))
+
+(check-that "eutopia-config-editor exports the component contract"
+  (component-contract-holds? '(eutopia config-editor)))
+
 
 ;;; ---------------------------------------------------------------------------
 ;;; Composition and assembly.
@@ -1540,6 +1547,27 @@
          (equal? ((module-ref (resolve-module '(eutopia composition)) 'composition-row-module)
                   (car rows))
                  '(eutopia confinement)))))
+
+;;; program.md §Where a deployment's data lives: the deployment's home is named by its
+;;; instance name, under the platform's data directory, and two environment variables
+;;; override the default.
+(check-that "eutopia-home names the deployment's directory by its instance name"
+  (let ((h (eutopia-home "probe")))
+    (and (string? h) (string-contains h "eutopia/probe") #t)))
+
+(check-that "EUTOPIA_HOME overrides the whole deployment directory"
+  (let ((before (getenv "EUTOPIA_HOME")))
+    (setenv "EUTOPIA_HOME" "/tmp/eutopia-home-probe")
+    (let ((h (eutopia-home "probe")))
+      (if before (setenv "EUTOPIA_HOME" before) (unsetenv "EUTOPIA_HOME"))
+      (and (equal? h "/tmp/eutopia-home-probe") #t))))
+
+(check-that "eutopia-agents-home is ~/.agents unless overridden"
+  (let ((before (getenv "EUTOPIA_AGENTS_HOME")))
+    (unsetenv "EUTOPIA_AGENTS_HOME")
+    (let ((a (eutopia-agents-home)))
+      (if before (setenv "EUTOPIA_AGENTS_HOME" before) #t)
+      (and (string-suffix? "/.agents" a) #t))))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

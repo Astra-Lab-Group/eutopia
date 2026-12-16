@@ -55,12 +55,29 @@
 **一个会话是一条 record 和其上的一个 agent。** `open` 造一个；`prompt` 在它上面跑一轮
 并回答循环的结论；第二次 prompt 继续同一段对话，因为 record 是同一条。`close` 结束它。
 
-**这个来源在根 context 上以 `eutopia-sessions` 提供。** 效果体是会话客户端的组件——
+**这个来源在根 context 上以 `sessions` 提供。** 效果体是会话客户端的组件——
 协议宿主——按 key 读它，而不 import 这个模块；这就是部署能经由协议到达 harness、
 而协议不必知道 harness 的方式。
 
 **`boot` 与 `boot-sessions` 在接线之前做的是同样四件事。** 一个装配了一次的文档
 能服务其中任意一个。
+
+## 一个部署的数据存在哪里
+
+**一个部署就是一个实例，实例的名字就是它的目录。** 部署的数据——会话记录、协议宿主的映射——
+位于 `(eutopia home)` 解析出的 home 之下：
+
+| 平台 | Home |
+|:--|:--|
+| Linux、macOS、BSD | `$XDG_DATA_HOME/eutopia/<name>`（缺省 `~/.local/share/eutopia/<name>`） |
+| Windows | `%LOCALAPPDATA%\eutopia\<name>` |
+
+两个环境变量在所有平台上覆盖默认值：`EUTOPIA_HOME` 是整个部署目录（`<name>` 那一层被替换），
+`EUTOPIA_AGENTS_HOME` 是共享的 agents 目录（缺省 `~/.agents`）。
+
+**没写实例名的文档也会被命名。** `instance` 必须带 `name`，但一个没写名字就启动的部署
+会得到 `default`——若该目录已被占用，则 `default-1`、`default-2`——并且这个名字会写回文档，
+于是部署以后一直用它。
 
 ## 它报告什么
 

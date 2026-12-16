@@ -6,9 +6,13 @@
 ;;; and the loader and the kernel decide what that means.
 
 (define-module (eutopia config-editor)
+  #:use-module (eutopia service)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (config-editor-read config-editor-write
+  #:export (component-provides component-version
+            config-editor-effect-body config-editor-service
+            config-editor-read config-editor-write
             config-editor-get config-editor-set
             ;; keyword forms
             path key value))
@@ -79,3 +83,22 @@
    ((and (pair? (car items)) (eq? (caar items) k))
     (cons (cons k v) (cdr items)))
    (else (cons (car items) (set-field (cdr items) k v)))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-config-editor))
+(define (component-version) "0.1.0")
+
+(define (config-editor-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'read config-editor-read)
+        (cons 'write config-editor-write)
+        (cons 'get config-editor-get)
+        (cons 'set config-editor-set)))
+
+(define (config-editor-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-config-editor (config-editor-service)))
