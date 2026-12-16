@@ -449,6 +449,20 @@ Evidence is in [acceptance](docs/acceptance-0.4.0.md).
 
 ## 0.5.0 — aligned with the reference implementation
 
+**Delivered.** The seven extension components (`eutopia-ptc`, `eutopia-workflow`,
+`eutopia-mcp`, `eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`)
+are built and asserted in `eutopia-extensions`, and `eutopia-hmr` / `eutopia-config-editor`
+take the component shape. The second gate — the ACP profile as a working surface — holds:
+`(profile acp)` assembles, an ACP client opens a session, sends a prompt, receives a
+streamed reply and closes; a connection serves more than one session and the same session
+answers a second prompt; the surface (host, adapter, access row, tools) comes from the
+profile. Deployment data lives under the instance's name in the platform data directory
+(`(eutopia home)`; `EUTOPIA_HOME` / `EUTOPIA_AGENTS_HOME` override), session records are
+stored and resumed across processes, and the protocol host's mapping is a file under the
+same home.
+
+
+
 **What it proves.** The component set covers the reference implementation's full
 capability, excluding the interface.
 
