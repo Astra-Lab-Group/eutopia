@@ -217,17 +217,17 @@ Scheme 仓，不只这一个。只记录，未开始。
 
 | # | 仓库 | 组件 | 备注 |
 |--:|:--|--:|:--|
-| 3 | `eutopia-execution` | 6 | 已建：process、permission、confinement、approval、jobs、keyring |
-| 4 | `eutopia-storage` | 4 | 核心之后的下一个 |
-| 5 | `eutopia-tools` | 8 | 已建：注册表与十个工具，66/66 断言通过 |
-| 6 | `eutopia-context` | 2 | 已建：token-meter 与 compaction，20/20 断言通过 |
-| 7 | `eutopia-delegation` | 4 | |
-| 8 | `eutopia-protocol` | 4 | |
-| 9 | `eutopia-agency` | 2 | |
-| 10 | `eutopia-rsi` | 1 | |
-| 11 | `eutopia-cli` | 1 | 已建：一个任务、一次运行、一个输出，9/9 断言通过 |
-| 12 | `eutopia-security` | 2 | 已建：keyring 与 access，21/21 断言通过 |
-| 13 | `eutopia-extensions` | 7 | |
+| 3 | `eutopia-execution` | 5 | 已建：subprocess、sandbox、permission、approval、jobs |
+| 4 | `eutopia-storage` | 4 | 已建：storage、spill、attachment、workspace |
+| 5 | `eutopia-tools` | 9 | 已建：注册表、工具行与 skill |
+| 6 | `eutopia-context` | 2 | 已建：token-meter 与 compaction |
+| 7 | `eutopia-delegation` | 2 | 已建：subagent 与 constellation |
+| 8 | `eutopia-protocol` | 3 | 已建：protocol-host、protocol-acp、protocol-a2a |
+| 9 | `eutopia-agency` | 1 | 已建：goal |
+| 10 | `eutopia-rsi` | 1 | 已建：rsi |
+| 11 | `eutopia-cli` | 1 | 已建：一个任务、一次运行、一个输出 |
+| 12 | `eutopia-security` | 2 | 已建：access 与 keyring |
+| 13 | `eutopia-extensions` | 7 | 下一个：能力层 |
 | 14 | `eutopia-ui-server` | 1 | |
 | 15 | `eutopia-desktop` | 1 | |
 

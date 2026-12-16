@@ -67,9 +67,15 @@ direction.
   component's tag as an evidence module `(eutopia evidence <component>)`. Composition checks a
   tag or commit row against it; a checkout is not a build and carries no evidence, so such a
   row against one is refused before anything starts.
-- Releases are written for the product and for the channel, because those are what a person
-  installs and reads. Components get tags, not releases: their readers are other components.
-  A repository that is not part of this project's release decides for itself.
+- Releases are written for the product, because that is what a person installs and reads.
+  Components get tags, not releases: their readers are other components. **The channel
+  carries no release**: it is a channel, consumed by `guix pull` from its `master`, and a
+  release page there would tie a channel of many projects to one of them. A repository that
+  is not part of this project's release decides for itself.
+- **A component's version moves with the change it carries.** A new capability is a minor
+  version, a fix inside the same component set is a patch, and a component that has not
+  reached its next complete form stays at its version. The release's bundle names the
+  versions it uses; a component version never matches the release number.
 - Acceptance runs before any of it: the packaged deliverable, and the end-to-end checks in
   `e2e-untracked/`. A tag on an unverified tree is a claim nobody checked.
 
