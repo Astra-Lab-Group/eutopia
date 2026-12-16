@@ -59,7 +59,7 @@ takes the same document path and returns a source of sessions instead of one tas
 and answers with the loop's conclusion; a second prompt continues the same conversation,
 because the record is the same. `close` ends it.
 
-**The source is provided on the root context as `eutopia-sessions`.** A component whose
+**The source is provided on the root context as `sessions`.** A component whose
 effect body is a client of sessions — the protocol host — reads it by key and does not import
 this module; that is how a deployment reaches the harness over a protocol without the
 protocol knowing the harness.

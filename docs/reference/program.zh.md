@@ -55,7 +55,7 @@
 **一个会话是一条 record 和其上的一个 agent。** `open` 造一个；`prompt` 在它上面跑一轮
 并回答循环的结论；第二次 prompt 继续同一段对话，因为 record 是同一条。`close` 结束它。
 
-**这个来源在根 context 上以 `eutopia-sessions` 提供。** 效果体是会话客户端的组件——
+**这个来源在根 context 上以 `sessions` 提供。** 效果体是会话客户端的组件——
 协议宿主——按 key 读它，而不 import 这个模块；这就是部署能经由协议到达 harness、
 而协议不必知道 harness 的方式。
 

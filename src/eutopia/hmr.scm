@@ -6,9 +6,13 @@
 ;;; succession are serialised, not interleaved: a reload in progress means the next waits.
 
 (define-module (eutopia hmr)
+  #:use-module (eutopia service)
+  #:use-module (eutopia cordis)
   #:use-module (srfi srfi-1)
   #:use-module (ice-9 format)
-  #:export (hmr-watch hmr-unwatch hmr-detect hmr-reload hmr-serialise
+  #:export (component-provides component-version
+            hmr-effect-body hmr-service
+            hmr-watch hmr-unwatch hmr-detect hmr-reload hmr-serialise
             ;; keyword forms
             paths on-change changed))
 
@@ -87,3 +91,22 @@
     (if thunk
         (hmr-serialise thunk)
         (error "hmr: a reload needs something to do"))))
+
+;; ---------------------------------------------------------------------------
+;; The component
+;; ---------------------------------------------------------------------------
+
+(define (component-provides) '(eutopia-hmr))
+(define (component-version) "0.1.0")
+
+(define (hmr-service)
+  "What a consumer of this component may call."
+  (list 'service
+        (cons 'watch hmr-watch)
+        (cons 'unwatch hmr-unwatch)
+        (cons 'detect hmr-detect)
+        (cons 'reload hmr-reload)))
+
+(define (hmr-effect-body ctx config)
+  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
+  (ctx-provide ctx 'eutopia-hmr (hmr-service)))

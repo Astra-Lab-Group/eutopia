@@ -195,7 +195,7 @@ declaration that cannot be read is not the same as one that was never made."
     ;; importing this module. program.md: a later release may hold a long-running harness
     ;; behind a protocol surface; this is that surface's session source.
     (let ((sessions (make-session-source loop registry records)))
-      (ctx-provide root 'eutopia-sessions sessions)
+      (ctx-provide root 'sessions sessions)
       (list 'program (cons 'root root) (cons 'loop loop)
             (cons 'registry registry) (cons 'records records)
             (cons 'sessions sessions)))))

@@ -1259,6 +1259,12 @@
 (check-that "eutopia-plugin-manager exports the component contract"
   (component-contract-holds? '(eutopia plugin-manager)))
 
+(check-that "eutopia-hmr exports the component contract"
+  (component-contract-holds? '(eutopia hmr)))
+
+(check-that "eutopia-config-editor exports the component contract"
+  (component-contract-holds? '(eutopia config-editor)))
+
 
 ;;; ---------------------------------------------------------------------------
 ;;; Composition and assembly.
