@@ -7,29 +7,47 @@
   en: 03c9ab0d0277bdcb
   zh: 7e0c971a151bf4b6
 /2/2:  # Protocol › Scope
-  en: 7cf06ac37988baa2
-  zh: df5deb38eaaaf988
+  en: f812b2166e806192
+  zh: 35a8816fdf0c7928
 /3/3:  # Protocol › The interface
   en: 9d1e4427f3c35417
   zh: 4c6b3fd09505fe5a
 /4/4:  # Protocol › Transport
-  en: e2ee078172e415e1
-  zh: e1ec006acca91f20
+  en: 86eb8722b41eb1ab
+  zh: 6413276ead19df3e
 /5/5:  # Protocol › Session
-  en: c3ac46190d068138
-  zh: 17a67d56a99a42a2
+  en: f31407d7feb272e9
+  zh: 5f0921c282703a38
 /6/6:  # Protocol › Message classes
-  en: 4ff93cc7662188ce
-  zh: 69b8da9adeeef1af
-/7/7:  # Protocol › Capability discovery
+  en: 41c1637a6d9617fd
+  zh: 766071e000551151
+/7/7:  # Protocol › Updates
+  en: a3355f4dfe871d66
+  zh: 26184ec985087f03
+/8/8:  # Protocol › Requests
+  en: 1cbbf866c9a7f9b1
+  zh: 8a964ce1e1b9b252
+/9/9:  # Protocol › Attach and history
+  en: 3b5eaf3f544bad6f
+  zh: 804ef64d6a15d358
+/10/10:  # Protocol › Session list
+  en: bebda9d1dacf5bfe
+  zh: 0cd70a8dbb812a67
+/11/11:  # Protocol › Models
+  en: 9902c2e419957ee8
+  zh: 4378ac3d6ddfbbc5
+/12/12:  # Protocol › Fork and rewind
+  en: bf7fc350e14bf571
+  zh: 317df824c331dbbf
+/13/13:  # Protocol › Capability discovery
   en: d94f3e333227e22b
   zh: 577ce686eacbd28c
-/8/8:  # Protocol › One task
+/14/14:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
-/9/9:  # Protocol › Errors
-  en: 04cf8ef4ed0f641a
-  zh: 0105b06947b2e603
-/10/10:  # Protocol › Versioning
+/15/15:  # Protocol › Errors
+  en: 9dfa094f53450a72
+  zh: bcdb18f30c07a25c
+/16/16:  # Protocol › Versioning
   en: 1df4b39fddc98889
   zh: f541057b3f84e160
