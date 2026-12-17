@@ -8,4 +8,4 @@
 (define-module (eutopia profile acp)
   #:export (profile-bundles))
 
-(define profile-bundles '(base core tools acp-app))
+(define profile-bundles '(base core tools acp-app extensions))

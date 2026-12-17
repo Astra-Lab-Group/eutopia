@@ -65,6 +65,19 @@
                  eutopia-session-persistence eutopia-session-query))
         #t #f)))
 
+;;; The capability layer ships with the product: the seven extension components and the
+;;; three that act on a running instance are rows of both profiles, not optional plugins.
+;;; A deployment that wants none of them patches the row out.
+(check-that "both profiles carry the capability layer and the instance-editing components"
+  (let ((expected '(eutopia-ptc eutopia-workflow eutopia-mcp eutopia-lsp eutopia-schedule
+                    eutopia-command eutopia-telemetry eutopia-hmr eutopia-config-editor
+                    eutopia-plugin-manager)))
+    (if (every (lambda (p)
+                 (let ((names (row-names (compose-profile p))))
+                   (every (lambda (n) (memq n names)) expected)))
+               '(standard acp))
+        #t #f)))
+
 ;;; The standard profile names no component twice: a duplicate id would make a later row
 ;;; replace an earlier one and the expansion would hide which of the two is in force.
 (check-that "every profile names each component once"
