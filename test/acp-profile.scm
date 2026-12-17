@@ -1,13 +1,12 @@
-;;; 0.5.0 acceptance — the ACP profile as a working surface.
+;;; The ACP profile as a working surface — a functional test of the profile, not a record.
 ;;;
-;;; PLAN.md §0.5.0 states three conditions. They are driven here through the product's own
-;;; entry: an instance document that names `(profile acp)`, `boot-sessions` to make the
-;;; harness's session source, and the profile's own protocol-acp service to serve one
-;;; connection over it. A scripted model keeps the run offline and free.
+;;; Driven through the product's own entry: an instance document that names `(profile acp)`,
+;;; `boot-sessions` to make the harness's session source, and the profile's own protocol-acp
+;;; service to serve one connection over it. A scripted model keeps the run offline and free.
 ;;;
 ;;; Nothing is stubbed and nothing is rebuilt here: the profile's rows assemble the host,
 ;;; the adapter, the access row and the tool surface, and the connection is the service the
-;;; profile provided. Replace the profile with one that lacks those rows and the suite fails.
+;;; profile provided. Replace the profile with one that lacks those rows and the test fails.
 
 (use-modules (srfi srfi-1)
              (ice-9 format)
