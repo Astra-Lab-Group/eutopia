@@ -19,7 +19,7 @@
                (version "0.1.0"))
     (component (id agent-loop)
                (name eutopia-agent-loop)
-               (version "0.1.0")
+               (version "0.2.0")
                (inject agent llm session))
     ;; The root a session operates in: the sandbox asks it for the workspace root before it
     ;; resolves the constraints, so it belongs beside the layers that resolve.
