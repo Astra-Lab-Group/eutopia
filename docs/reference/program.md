@@ -67,6 +67,25 @@ protocol knowing the harness.
 **`boot` and `boot-sessions` do the same four things up to wiring.** A document assembled once
 serves either.
 
+**`boot-serve` drives the surface a document declares.** It takes the same path and answers a
+procedure that serves the protocol surface the document assembled — or `#f` for a document
+that assembles none, which is a one-shot deployment and whose entry is `boot`:
+
+```scheme
+(boot-serve "/etc/eutopia/agent.scm")
+;; => (lambda () ...)   ; serves the surface until the input ends
+;; => #f                ; this document declares no surface
+```
+
+**The document decides the form; the launcher does not.** A profile and its patch decide
+whether a deployment is a one-shot run or a surface a client drives. A flag choosing between
+them would be a second place the form is stated, and the two could disagree.
+
+**The driver binds the event sink for the connection it serves.** The protocol service carries
+the notifier its connection owns; `boot-serve` binds it around the run, so what the model
+produces while a prompt runs reaches the client as it arrives. The transport is the only
+writer.
+
 ## Where a deployment's data lives
 
 **One deployment is one instance, and the instance's name is the directory.** A deployment's
@@ -103,16 +122,17 @@ header, and does not wrap it. Whether it was the right answer is not the program
 
 ## What it is not
 
-**It is not a resident process.** It runs one task and exits. A later release may hold a
-long-running harness behind a protocol surface; this one does not, and a program that stays
-resident would be that release's work rather than a variation on this one.
+**It is resident only when the document declares a surface.** `boot` runs one task and exits;
+`boot-serve` serves the surface the document assembled until the input ends. Which of the two
+a deployment is, is its document's answer — not the program's to choose.
 
 **It is not a frontend.** A deployment that runs no command line carries no shell, and the
 program that starts it is not a frontend either: what it hands the task to is a component the
 document named.
 
-**It is not the protocol surface.** Nothing reaches this program over a socket; a client that
-does is a later release's entry, and it will not be this one renamed.
+**It is not the protocol surface.** `boot-serve` drives the surface the document assembled; it
+does not define the wire. A client reaches the harness through the adapter the document named,
+and this module only hands the connection to it.
 
 **It carries no default instance.** There is no document built in, in the same way there is no
 default role: a path that names nothing is an error before anything starts.
