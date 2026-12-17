@@ -10,10 +10,10 @@
 (define bundle-rows
   '((component (id protocol-host)
                (name eutopia-protocol-host)
-               (version "0.2.0"))
+               (version "0.3.0"))
     (component (id protocol-acp)
                (name eutopia-protocol-acp)
-               (version "0.3.0")
+               (version "0.4.0")
                (inject protocol-host))
     (component (id access)
                (name eutopia-access)
