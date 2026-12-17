@@ -263,7 +263,9 @@ the record at any time.
 ## Storage
 
 **A record is one S-expression document per task**, at
-`<state root>/sessions/<task-id>.scm`.
+`<state root>/sessions/<task-id>.scm`. The state root is the deployment's home
+([Program](program.md) §Where a deployment's data lives); how the home is named is the
+program's business, not this component's.
 
 ```scheme
 (record

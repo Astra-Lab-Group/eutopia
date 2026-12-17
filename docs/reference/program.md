@@ -45,6 +45,48 @@ path and returns a procedure of one task:
 **It adds no component and reads no configuration of its own.** Everything it needs came from
 the document; a value it invented would be a second place a deployment is configured.
 
+## Sessions: more than one task over one program
+
+**`boot-sessions` is the entry a long-running harness behind a protocol surface uses.** It
+takes the same document path and returns a source of sessions instead of one task:
+
+```scheme
+(boot-sessions "/etc/eutopia/instance.scm")
+;; => ((open . ...) (prompt . ...) (live? . ...) (close . ...))
+```
+
+**A session is a record and an agent over it.** `open` makes one; `prompt` runs a turn on it
+and answers with the loop's conclusion; a second prompt continues the same conversation,
+because the record is the same. `close` ends it.
+
+**The source is provided on the root context as `sessions`.** A component whose
+effect body is a client of sessions — the protocol host — reads it by key and does not import
+this module; that is how a deployment reaches the harness over a protocol without the
+protocol knowing the harness.
+
+**`boot` and `boot-sessions` do the same four things up to wiring.** A document assembled once
+serves either.
+
+## Where a deployment's data lives
+
+**One deployment is one instance, and the instance's name is the directory.** A deployment's
+data — session records, the protocol host's mapping — lives under a home that this module's
+`(eutopia home)` resolves:
+
+| Platform | Home |
+|:--|:--|
+| Linux, macOS, BSD | `$XDG_DATA_HOME/eutopia/<name>` (default `~/.local/share/eutopia/<name>`) |
+| Windows | `%LOCALAPPDATA%\eutopia\<name>` |
+
+Two environment variables override the default, on every platform: `EUTOPIA_HOME` is the
+whole deployment directory (the `<name>` level replaced), and `EUTOPIA_AGENTS_HOME` is the
+shared agents directory (default `~/.agents`).
+
+**A document that names no instance is still named.** `instance` must carry a `name`, but a
+deployment started without one is given `default` — or `default-1`, `default-2` when that
+directory is already taken — and the name is written back into the document, so the
+deployment keeps it.
+
 ## What it reports
 
 **A document that cannot produce a running harness fails before a task starts.** A component no

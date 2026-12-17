@@ -378,6 +378,16 @@ channel 把它与官方集合一起分发。
 
 ## 0.5.0 — 与参照实现对齐
 
+**已交付。** 七个扩展组件（`eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-lsp`、
+`eutopia-schedule`、`eutopia-command`、`eutopia-telemetry`）已在 `eutopia-extensions` 建成并有断言，
+`eutopia-hmr` / `eutopia-config-editor` 也取得了组件形状。第二道闸门——ACP 配置是一个可用的表面
+——成立：`(profile acp)` 能装配，ACP 客户端开会话、发 prompt、收流式回复、关闭；一个连接服务
+不止一个会话，同一会话能答第二次 prompt；表面（host、adapter、access 行、工具）来自 profile。
+部署数据以实例名字存在平台数据目录下（`(eutopia home)`；`EUTOPIA_HOME` / `EUTOPIA_AGENTS_HOME`
+覆盖），会话记录跨进程存放并可恢复，协议宿主的映射是同一 home 下的一个文件。
+
+
+
 **证明什么。** 组件集合覆盖参照实现的全部能力，不含界面。
 
 **组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
