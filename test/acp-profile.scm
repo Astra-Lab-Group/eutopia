@@ -16,7 +16,6 @@
              (eutopia assembly)
              (eutopia llm)
              (eutopia program)
-             (eutopia acp-app)
              (eutopia protocol-acp))
 
 (define passed 0)
@@ -81,20 +80,17 @@
 (define (lines-of text)
   (string-split (string-trim-right text (integer->char 10)) (integer->char 10)))
 
-;; Serve one connection over the profile's own protocol-acp service: the document is
-;; assembled with the ports bound (the service captures the ports in force when it was
-;; made), the harness's session source is provided on the root as `program` does, and the
-;; service's own `serve` is called — no host, adapter or backend is built here.
+;; Serve one connection through the product's own entry: the document is booted with
+;; `boot-serve`, which answers the driver of the surface the document declares — no host,
+;; adapter or session source is built here.
 (define (serve-script script)
   (let* ((in (open-input-string script))
-         (out (open-output-string))
-         (sessions (boot-sessions document-path)))
-    (parameterize ((current-input-port in) (current-output-port out)
-                   (current-event-sink (acp-notifier out)))
-      (let* ((instance (assembly-load (list 'path document-path)))
-             (root (assembly-instance-root instance)))
-        (ctx-provide root 'sessions sessions)
-        ((service-ref (ctx-ref root 'eutopia-protocol-acp) 'serve))))
+         (out (open-output-string)))
+    (parameterize ((current-input-port in) (current-output-port out))
+      (let ((driver (boot-serve document-path)))
+        (unless driver
+          (error "the acp profile declares no protocol surface"))
+        (driver)))
     (get-output-string out)))
 
 ;; ---------------------------------------------------------------------------
