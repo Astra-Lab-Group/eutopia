@@ -105,8 +105,8 @@ acceptance:
 
 	@echo ""
 	@echo "# The ACP profile as a working surface: a client opens a session, streams a reply, and prompts twice."
-	touch test/acceptance-0.5.0.scm
-	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/acceptance-0.5.0.scm
+	touch test/acp-profile.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src test/acp-profile.scm
 	@echo ""
 	@echo "# The harness the standard profile assembles: a model drives a tool and a delegation."
 	touch test/harness-acceptance.scm

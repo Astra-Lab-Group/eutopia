@@ -127,6 +127,10 @@ no syntactic pre-check; the constructors fail when a required field is absent.
 
 **Loading fails when `role` is absent.** There is no default role.
 
+**Loading fails when `name` is absent.** There is no default name either: the name is the
+deployment's ipsitas, it names the directory the deployment's data lives in (see
+[Program](program.md)), and an invented one would put two deployments in one home.
+
 `name` should be unique within a deployment. The loader does not enforce it, but two
 instances sharing a `name` write to the same observation directory and produce
 mutually incompatible segments.

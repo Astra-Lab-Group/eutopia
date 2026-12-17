@@ -20,7 +20,6 @@
   #:use-module (eutopia session)
   #:use-module (eutopia session-persistence)
   #:use-module (eutopia loader)
-  #:use-module (eutopia config-editor)
   #:use-module (eutopia home)
   #:export (boot boot-sessions)
   #:re-export (current-event-sink))
@@ -157,10 +156,9 @@ declaration that cannot be read is not the same as one that was never made."
 ;; The instance's name, and the directory its data lives in
 ;; ---------------------------------------------------------------------------
 ;;
-;; instance.md §instance: `name` is required. A document that does not write one is still
-;; given a name here, so a deployment someone downloaded starts: "default", and when that
-;; directory already belongs to someone else, "default-1", "default-2" — and the name is
-;; written back to the document so the deployment keeps it.
+;; instance.md §instance: `name` is required — the deployment's ipsitas. A document that
+;; does not write one is refused here: the name is what the deployment is called, and a
+;; program that invented "default" would be configuring the deployment from a second place.
 
 (define (document-instance-name doc)
   "The name the `instance` field declares, or #f.
@@ -176,39 +174,12 @@ declaration that cannot be read is not the same as one that was never made."
                     (lambda (k . a) #f))))
     (and doc (document-instance-name doc))))
 
-(define (dir-exists? p)
-  (catch #t (lambda () (stat p) #t) (lambda (k . a) #f)))
-
-(define (default-name-choice)
-  "The first name no deployment has taken yet: default, default-1, default-2, ...
-   The directory is the ledger — a deployment whose home directory exists has the name."
-  (let loop ((n 0))
-    (let ((name (if (= n 0) "default" (string-append "default-" (number->string n)))))
-      (if (dir-exists? (eutopia-home name))
-          (loop (+ n 1))
-          name))))
-
-(define (write-name-back path name)
-  "Write (instance (name NAME) ...) into the document at PATH, keeping what else it says."
-  (let* ((doc (loader-read (list 'path path)))
-         (inst (assq 'instance doc))
-         (rest (cdr inst))
-         (new-inst (cons 'instance (cons (list 'name name)
-                                         (remove (lambda (x) (and (pair? x) (eq? (car x) 'name)))
-                                                 rest)))))
-    (config-editor-write (cons 'eutopia (cons new-inst (remove (lambda (x) (eq? x inst)) doc)))
-                         (list 'path path))))
-
 (define (resolved-instance-name path)
-  "The deployment's name: what the document declares, or the default this deployment takes
-   (and keeps, written back into the document)."
-  (let ((name (instance-name-of path)))
-    (if name
-        name
-        (let ((chosen (default-name-choice)))
-          (catch #t (lambda () (write-name-back path chosen))
-                    (lambda (k . a) #f))
-          chosen))))
+  "The deployment's name: what the document declares. A document that names no instance is
+   refused — there is no default ipsitas."
+  (or (instance-name-of path)
+      (throw 'program-no-instance-name
+             "a deployment needs an instance name: (instance (name ...) (role ...))")))
 
 (define (booted path)
   "Assemble PATH and wire its services. Answers (root loop registry records configured).
