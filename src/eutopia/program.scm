@@ -22,7 +22,7 @@
   #:use-module (eutopia loader)
   #:use-module (eutopia config-editor)
   #:use-module (eutopia home)
-  #:export (boot boot-sessions)
+  #:export (boot boot-sessions boot-serve)
   #:re-export (current-event-sink))
 
 ;; ---------------------------------------------------------------------------
@@ -403,3 +403,30 @@ declaration that cannot be read is not the same as one that was never made."
   (let* ((program (booted path))
          (sessions (program-field program 'sessions)))
     sessions))
+
+;; ---------------------------------------------------------------------------
+;; The surface a deployment declares: drive it
+;; ---------------------------------------------------------------------------
+;;
+;; The launcher names one thing — the deployment's ipsitas document — and the document decides
+;; the form: a document that assembles a protocol surface is served as that surface; one that
+;; does not is a one-shot run. The launcher does not choose a form, because the form is a value
+;; the document's profile and patch produce, and a flag would be a second place to say it.
+
+(define (boot-serve path)
+  "PATH becomes a driver of the surface its document declares.
+
+   Answers #f when the document assembles no protocol surface — the deployment is one-shot,
+   and its entry is `boot`. Otherwise answers the procedure that serves the surface: it binds
+   events to the surface's own notifier on the current output port and serves until the input
+   ends."
+  (let* ((program (booted path))
+         (root (program-field program 'root))
+         (acp (catch #t (lambda () (ctx-ref root 'eutopia-protocol-acp)) (lambda (k . a) #f))))
+    (and acp
+         (lambda ()
+           ;; The sink is bound around the serve, not passed to it: the loop writes what the
+           ;; model produces to the sink the connection owns, and the transport writes it.
+           (let ((sink ((service-ref acp 'notifier))))
+             (parameterize ((current-event-sink sink))
+               ((service-ref acp 'serve))))))))
