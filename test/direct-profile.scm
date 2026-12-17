@@ -52,7 +52,11 @@
              (patch (component (id llm)
                                (config ((format direct-scripted)
                                         (endpoint "https://example.invalid/v1")
-                                        (model "scripted"))))))
+                                        (model "scripted")
+                                        (models (((id "scripted")
+                                                  (provider "local")
+                                                  (window 200000)
+                                                  (label "Scripted")))))))))
            port)))
 
 (define (call id method params)
@@ -106,6 +110,15 @@
                  (call 2 "session/list" "{}")))))
     (and (string-contains text "\"id\":2")
          (string-contains text "\"internal\"")
+         (not (string-contains text "\"error\""))
+         #t)))
+
+
+(check-that "session/models answers the deployment's model list"
+  (let* ((text (serve-script (call 1 "session/models" "{}"))))
+    (and (string-contains text "\"id\":1")
+         (string-contains text "scripted")
+         (string-contains text "\"provider\":\"local\"")
          (not (string-contains text "\"error\""))
          #t)))
 

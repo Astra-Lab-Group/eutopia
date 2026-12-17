@@ -257,7 +257,7 @@ declaration that cannot be read is not the same as one that was never made."
     ;; behind a protocol surface; this is that surface's session source.
     (let* ((agent-name (resolved-instance-name path))
            (home (eutopia-home agent-name))
-           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name))))
+           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm)))
       (ctx-provide root 'sessions sessions)
       ;; The deployment's home, so a component that keeps its own durable state (the protocol
       ;; host's mapping) places it under the one directory the deployment owns.
@@ -353,7 +353,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                     (cons 'live #t)))
       id)))
 
-(define (make-session-source loop registry records state-dir)
+(define (make-session-source loop registry records state-dir . rest)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
    Each session opens a record and an agent over it. A prompt runs a turn on that agent
@@ -472,6 +472,14 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          ;; the entry id of the user input being acted on; TEXT is the new input appended.
          (lambda (session at text)
            (clone-session-into records registry store! session at text)))
+   (cons 'models
+         ;; protocol.md §Models: the models the deployment offers. The model layer holds the
+         ;; list (llm's `models` config entry); this source hands it through.
+         (lambda ()
+           (let ((llm (and (pair? rest) (car rest))))
+             (if llm
+                 (catch #t (lambda () ((service-ref llm 'models))) (lambda (k . a) '()))
+                 '()))))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close
          (lambda (session)
