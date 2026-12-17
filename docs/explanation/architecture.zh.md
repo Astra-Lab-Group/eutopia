@@ -256,6 +256,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-protocol-host` | 把外部标识映射到一个会话，以及控制该会话的六个操作 |
 | `eutopia-protocol-acp` | ACP 表面：走 stdio，也走套接字 |
 | `eutopia-protocol-a2a` | A2A 表面：供别的智能体调用的服务端，以及向外的桥 |
+| `eutopia-protocol-direct` | harness 自己的线，被服务起来：界面客户端直接说的协议 |
 
 **每一个协议都是主机之上的一层薄适配器。** 主机持有持久的 `(protocol, externalId) → session`
 映射与会话控制面；一个协议组件只把自己的线格式翻译成那些操作，不做别的。增加一个协议
@@ -383,7 +384,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 57 |
+| 组件 | 58 |
 | 仓库 | 16 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -398,7 +399,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
-| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、acp-app |
+| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、protocol-direct、acp-app |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
 | `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |
