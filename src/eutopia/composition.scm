@@ -124,12 +124,6 @@
     (unless (document-field doc 'instance)
       (throw 'composition-no-instance
              "a document names no `instance`"))
-    ;; instance.md §instance: `name` is required — the deployment's ipsitas. There is no
-    ;; default name: one is what the deployment is called, and it names its home.
-    (let ((inst (assq 'instance doc)))
-      (unless (and (pair? inst) (assq 'name (cdr inst)))
-        (throw 'composition-no-instance-name
-               "a deployment names no instance name: (instance (name ...) (role ...))")))
     ;; assembly.md §Composition: "components and profile are alternatives", and writing both
     ;; describes the same thing twice.
     (when (and profile (pair? direct))

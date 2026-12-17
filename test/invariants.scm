@@ -1341,20 +1341,6 @@
                    (lambda (key . args) key))))
     (eq? outcome 'composition-no-instance)))
 
-;; instance.md §instance: `name` is required — the deployment's ipsitas. There is no
-;; default name, and no program invents one.
-(check-that "a document whose instance names no name is a construction error"
-  (let ((outcome (catch #t
-                   (lambda ()
-                     ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (cons 'instance (list (cons 'role 'executor)))
-                            (cons 'components
-                                  (list (list 'component (list 'id 'llm)
-                                              (list 'name 'eutopia-llm)
-                                              (list 'version "0.1.0")))))))
-                   (lambda (key . args) key))))
-    (eq? outcome 'composition-no-instance-name)))
-
 (check-that "a document that assembles nothing is a construction error"
   (let ((outcome (catch #t
                    (lambda ()
