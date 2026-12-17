@@ -501,9 +501,7 @@ something can connect to and drive is another:
 
 - An ACP client connects to an instance built from `(profile acp)`, opens a session, sends a
   prompt, receives a streamed reply and closes — through `assembly-load` of an instance document,
-  with no code outside the product. Today the profile composes but does not assemble:
-  `protocol-host`'s effect body is a stub that raises, and the only driver of
-  `acp-app-serve` is a script under `e2e-untracked/`.
+  with no code outside the product.
 - A connection serves more than one task: it stays open, a session persists, a second prompt is
   answered on the same connection.
 - The ACP surface is the product's: the host, the adapter, the access row and the tool surface
