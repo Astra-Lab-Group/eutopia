@@ -371,7 +371,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-cli` | 一个任务、一次运行、一份输出 |
 | `eutopia-acp-app` | 一个 ACP 客户端启动的进程；它承载 `eutopia-protocol-acp` |
 | `eutopia-ui-server` | 把协议消息转成界面状态，并推送流式更新 |
-| `eutopia-client` | 界面本身：用户看到什么、用户做什么 |
+| `eutopia-webui` | 界面本身：用户看到什么、用户做什么 |
 | `eutopia-desktop` | 承载客户端的窗口 |
 
 **外壳不含 harness 逻辑。** 它翻译、转发与呈现；一个需要 harness 内部状态的功能，说明
@@ -406,7 +406,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `astra-norma` | norma |
 | `eutopia-cli` | cli |
 | `eutopia-ui-server` | ui-server |
-| `eutopia-client` | client |
+| `eutopia-webui` | webui |
 | `eutopia-desktop` | desktop |
 
 **`astra-norma` 是共享仓。** 它的核心服务每一个宿主，所以组件列在这里只为给它一个归属；

@@ -420,7 +420,7 @@ it adds no row.
 | `eutopia-cli` | One task, one run, one output |
 | `eutopia-acp-app` | The process an ACP client starts; it hosts `eutopia-protocol-acp` |
 | `eutopia-ui-server` | Turns protocol messages into interface state, and pushes streaming updates |
-| `eutopia-client` | The interface itself: what the user sees and what the user does |
+| `eutopia-webui` | The interface itself: what the user sees and what the user does |
 | `eutopia-desktop` | A window carrying the client |
 
 **A shell contains no harness logic.** It translates, forwards and renders; a feature that
@@ -457,7 +457,7 @@ repository is only where its source lives.
 | `astra-norma` | norma |
 | `eutopia-cli` | cli |
 | `eutopia-ui-server` | ui-server |
-| `eutopia-client` | client |
+| `eutopia-webui` | webui |
 | `eutopia-desktop` | desktop |
 
 **`astra-norma` is shared.** Its core serves every host, so the component is listed here to
