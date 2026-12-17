@@ -82,11 +82,10 @@ Two environment variables override the default, on every platform: `EUTOPIA_HOME
 whole deployment directory (the `<name>` level replaced), and `EUTOPIA_AGENTS_HOME` is the
 shared agents directory (default `~/.agents`).
 
-**The deployment's name is required and has no default.** `instance` must carry a `name` —
-the deployment's ipsitas — and a document that names none is refused at composition, before
-anything is assembled. A program that invented a name would be configuring the deployment
-from a second place, and two deployments given the same invented name would write to one
-home.
+**A document that names no instance is still named.** `instance` must carry a `name`, but a
+deployment started without one is given `default` — or `default-1`, `default-2` when that
+directory is already taken — and the name is written back into the document, so the
+deployment keeps it.
 
 ## What it reports
 
