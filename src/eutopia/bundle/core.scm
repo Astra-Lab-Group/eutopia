@@ -1,4 +1,5 @@
-;;; (eutopia bundle core) — what 0.1.0 ships beyond the shared base.
+;;; (eutopia bundle core) — the harness's basic form: what 0.1.0 ships beyond the shared
+;;; base, and every component the harness itself carries.
 ;;;
 ;;; assembly.md §Bundles and profiles are modules: a bundle exports its rows, and a row with
 ;;; an id the base already carries replaces it. This bundle adds the loop and the assembler
@@ -57,4 +58,39 @@
     ;; names a `keyring:` reference.
     (component (id keyring)
                (name eutopia-keyring)
+               (version "0.1.0"))
+    ;; The capability layer: what a complete agent has and the harness ships with it. These
+    ;; are not optional plugins — what is optional is supplied by the ecosystem, published
+    ;; by whoever wrote it, and never listed here.
+    (component (id ptc)
+               (name eutopia-ptc)
+               (version "0.1.0"))
+    (component (id workflow)
+               (name eutopia-workflow)
+               (version "0.1.0"))
+    (component (id mcp)
+               (name eutopia-mcp)
+               (version "0.1.0"))
+    (component (id lsp)
+               (name eutopia-lsp)
+               (version "0.1.0"))
+    (component (id schedule)
+               (name eutopia-schedule)
+               (version "0.1.0"))
+    (component (id command)
+               (name eutopia-command)
+               (version "0.1.0"))
+    (component (id telemetry)
+               (name eutopia-telemetry)
+               (version "0.1.0"))
+    ;; The three that act on a running instance: watching and reloading, editing a document
+    ;; as data, and changing the component set while the instance runs.
+    (component (id hmr)
+               (name eutopia-hmr)
+               (version "0.1.0"))
+    (component (id config-editor)
+               (name eutopia-config-editor)
+               (version "0.1.0"))
+    (component (id plugin-manager)
+               (name eutopia-plugin-manager)
                (version "0.1.0"))))
