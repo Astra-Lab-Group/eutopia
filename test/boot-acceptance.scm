@@ -66,7 +66,7 @@
       (display "  (components\n" port)
       (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
       (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
-      (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n" port)
+      (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
       (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
       (display "               (config ((format scripted)\n" port)
       (display "                        (model \"scripted-model\")\n" port)
@@ -172,7 +172,7 @@
         (display "  (components\n" port)
         (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
-        (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))))\n" port)))
+        (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))))\n" port)))
     (catch 'program-no-service
       (lambda () (boot no-llm-path) #f)
       (lambda (key expected . args) (eq? expected 'eutopia-llm)))))
@@ -248,7 +248,7 @@
         (display "  (components\n" port)
         (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
-        (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n" port)
+        (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
         (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
         (display "               (config ((format scripted)\n" port)
         (display "                        (model \"scripted-model\")\n" port)
@@ -268,7 +268,7 @@
    "  (components\n"
    "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
-   "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\"))\n"
+   "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n"
    "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n"
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"

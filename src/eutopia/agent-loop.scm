@@ -702,7 +702,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-agent-loop))
-(define (component-version) "0.1.0")
+(define (component-version) "0.2.0")
 
 (define (agent-loop-service)
   "What a consumer of this component may call."
