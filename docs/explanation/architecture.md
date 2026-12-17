@@ -290,6 +290,7 @@ own.
 | `eutopia-protocol-host` | Maps an external identifier to a session, and the six operations that control one |
 | `eutopia-protocol-acp` | The ACP surface, over stdio and over a socket |
 | `eutopia-protocol-a2a` | The A2A surface: a server other agents call, and a bridge out |
+| `eutopia-protocol-direct` | The harness's own wire, served: the protocol an interface client speaks directly |
 
 **Every protocol is a thin adapter over the host.** The host owns the durable
 `(protocol, externalId) → session` mapping and the session control plane; a protocol
@@ -433,7 +434,7 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 57 |
+| Components | 58 |
 | Repositories | 16 |
 
 **Every repository, and the components it holds.** A repository exports one package per
@@ -449,7 +450,7 @@ repository is only where its source lives.
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
-| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, acp-app |
+| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, protocol-direct, acp-app |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
 | `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |
