@@ -326,6 +326,33 @@ declaration that cannot be read is not the same as one that was never made."
   (let ((p (and (pair? s) (eq? (car s) 'session) (assq key (cdr s)))))
     (and p (cdr p))))
 
+(define *session-clone-counter* 0)
+
+(define (clone-session-into records registry store! session at text)
+  "protocol.md §Fork and rewind: a new session whose record keeps every entry before AT (the
+entry id of the user input being acted on). TEXT non-#f appends it as the new user input (a
+rewind); #f appends nothing (a fork). The source record is untouched."
+  (let* ((record (session-field session 'record))
+         (entries ((service-ref records 'entries) record))
+         (before (let loop ((xs entries) (out '()))
+                   (cond ((null? xs) (reverse out))
+                         ((string=? (entry-id-of (car xs)) at) (reverse out))
+                         (else (loop (cdr xs) (cons (car xs) out))))))
+         (fresh ((service-ref records 'open) (list 'id "session"))))
+    (for-each (lambda (e) ((service-ref records 'append) fresh e)) before)
+    (when text
+      ((service-ref records 'append) fresh
+       (session-entry (kind 'task) (content text) (producer 'user))))
+    (set! *session-clone-counter* (+ *session-clone-counter* 1))
+    (let* ((id (+ 100000 (* 10 (current-time)) *session-clone-counter*))
+           (created (apply (service-ref registry 'create)
+                           (list (list 'session fresh)
+                                 (list 'config (list (list 'id 'agent)))))))
+      (store! (list 'session (cons 'id id) (cons 'record fresh)
+                    (cons 'entry (agent-handle-agent (cadr created)))
+                    (cons 'live #t)))
+      id)))
+
 (define (make-session-source loop registry records state-dir)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
@@ -399,6 +426,52 @@ declaration that cannot be read is not the same as one that was never made."
              (list 'session (cons 'id id) (cons 'record record)
                    (cons 'entry (agent-handle-agent (cadr created)))
                    (cons 'live #t)))))
+   (cons 'history
+         ;; protocol.md §Attach and history: one page of the projected history. The cursor is
+         ;; opaque to the caller and is an entry id here; `order` is latest (the default) or
+         ;; oldest; `limit` is capped by the caller (protocol-host). A cursor whose entry is no
+         ;; longer in the surface answers `reset`.
+         (lambda (session cursor limit order)
+           (let* ((record (session-field session 'record))
+                  (entries ((service-ref records 'entries) record))
+                  (surface (filter (lambda (e)
+                                     (memq (entry-kind-of e)
+                                           '(task reply tool-call tool-result summary conclusion input)))
+                                   entries))
+                  (ordered (if (eq? order 'latest) (reverse surface) surface))
+                  (n (length ordered))
+                  (idx (if (not cursor)
+                           0
+                           (let loop ((xs ordered) (i 0))
+                             (cond ((null? xs) #f)
+                                   ((string=? (entry-id-of (car xs)) cursor) i)
+                                   (else (loop (cdr xs) (+ i 1)))))))
+                  (page (and idx (take (drop ordered idx) limit)))
+                  (more? (and idx page (< (+ idx (length page)) n)))
+                  (next (and more?
+                             (let ((rest (drop ordered (+ idx (length page)))))
+                               (and (pair? rest) (entry-id-of (car rest)))))))
+             (list (cons 'items
+                         (if page
+                             (map (lambda (e)
+                                    (list (cons 'kind (symbol->string (entry-kind-of e)))
+                                          (cons 'id (entry-id-of e))
+                                          (cons 'entry e)))
+                                  page)
+                             '()))
+                   (cons 'cursor next)
+                   (cons 'has_more more?)
+                   (cons 'reset (not idx))))))
+   (cons 'fork
+         ;; protocol.md §Fork and rewind: a new session whose record keeps every entry before AT
+         ;; (the entry id of the user input being acted on). The source record is untouched.
+         (lambda (session at)
+           (clone-session-into records registry store! session at #f)))
+   (cons 'rewind
+         ;; protocol.md §Fork and rewind: a fork whose branch becomes the current session. AT is
+         ;; the entry id of the user input being acted on; TEXT is the new input appended.
+         (lambda (session at text)
+           (clone-session-into records registry store! session at text)))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close
          (lambda (session)
