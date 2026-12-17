@@ -405,9 +405,7 @@ channel 把它与官方集合一起分发。
 被驱动的 profile 是另一条：
 
 - 一个 ACP 客户端能连上由 `(profile acp)` 装配出的实例，开会话、发 prompt、收到流式回复、
-  关闭——走的是实例文档的 `assembly-load`，产品外不需要任何代码。今天这个 profile 能组合但
-  不能装配：`protocol-host` 的 effect body 是抛错的桩，而 `acp-app-serve` 目前唯一的驱动是
-  `e2e-untracked/` 下的脚本。
+  关闭——走的是实例文档的 `assembly-load`，产品外不需要任何代码。
 - 一个连接能服务不止一个任务：连接保持打开、会话持久化、同一个连接上再答第二个 prompt。
 - ACP 表面是产品的：host、adapter、access 行与工具表面来自 profile，部署只提供自己的事实
   （名字、role、模型、凭据、策略）。
