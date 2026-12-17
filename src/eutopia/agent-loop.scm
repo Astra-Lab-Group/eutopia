@@ -29,6 +29,7 @@
             agent-loop-effect-body agent-loop-service
             agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
             agent-loop-configure! tools-of compaction-of current-event-sink
+            agent-loop-submit! agent-loop-inbox agent-loop-drain! agent-loop-take!
             ;; The field reader a consumer of an agent needs: an agent is a list of fields,
             ;; and reading one by key is what a deployment does with what it was given.
             agent-value
@@ -203,6 +204,72 @@
     (list 'done (or why 'cancelled))))
 
 ;; ---------------------------------------------------------------------------
+;; The inbox, and the four input modes
+;; ---------------------------------------------------------------------------
+;;
+;; input-modes.md: ownership answers who may write; a mode answers what happens when they
+;; do. A message submitted to a run lands in its inbox, and the loop takes it at the point
+;; the mode names — a turn of its own (`queue`), the next step of the running turn
+;; (`steer`), the model's context without a turn (`inject`). `interrupt` is `agent-loop-stop`
+;; with the queued work kept: stopping cancels the turn, it does not empty the inbox.
+;;
+;; An inbox is per run identity, and it is a list of (mode . text) pairs in arrival order.
+
+(define *inboxes* '())   ; (id . ((mode . text) ...)) oldest first
+
+(define (inbox-of id)
+  (let ((p (assq id *inboxes*)))
+    (and p (cdr p))))
+
+(define (set-inbox! id entries)
+  (set! *inboxes* (cons (cons id entries)
+                        (remove (lambda (p) (equal? (car p) id)) *inboxes*)))
+  entries)
+
+(define (agent-loop-inbox agent-entry)
+  "What is waiting in AGENT_ENTRY's inbox, oldest first: a list of (mode . text)."
+  (or (inbox-of (agent-value agent-entry 'id)) '()))
+
+(define (agent-loop-submit! agent-entry mode text)
+  "Put a message into AGENT_ENTRY's inbox under MODE.
+
+   MODE is one of `queue`, `steer`, `interrupt`, `inject` (input-modes.md). `interrupt` is
+   not a message: it stops the running turn at once and keeps what was queued, so it takes
+   effect here and leaves the inbox as it was. The others are appended in arrival order and
+   the loop takes them at the point their mode names."
+  (let ((identity (agent-value agent-entry 'id)))
+    (unless identity (error "agent-loop: an agent has an id"))
+    (cond
+     ((eq? mode 'interrupt)
+      (agent-loop-stop agent-entry)
+      (list 'interrupted))
+     ((memq mode '(queue steer inject))
+      (set-inbox! identity (append (or (inbox-of identity) '()) (list (cons mode text))))
+      (list 'accepted mode))
+     (else (error "agent-loop: not an input mode" mode)))))
+
+(define (agent-loop-drain! agent-entry mode)
+  "Take every message of MODE out of the inbox, oldest first."
+  (let* ((identity (agent-value agent-entry 'id))
+         (entries (or (inbox-of identity) '()))
+         (mine (filter (lambda (e) (eq? (car e) mode)) entries))
+         (rest (filter (lambda (e) (not (eq? (car e) mode))) entries)))
+    (set-inbox! identity rest)
+    (map cdr mine)))
+
+(define (agent-loop-take! agent-entry mode)
+  "Take the oldest message of MODE out of the inbox, or #f when there is none."
+  (let* ((identity (agent-value agent-entry 'id))
+         (entries (or (inbox-of identity) '()))
+         (mine (filter (lambda (e) (eq? (car e) mode)) entries)))
+    (if (null? mine)
+        #f
+        (let ((first (car mine)))
+          (set-inbox! identity
+                      (remove (lambda (e) (eq? e first)) entries))
+          (cdr first)))))
+
+;; ---------------------------------------------------------------------------
 ;; The step
 ;; ---------------------------------------------------------------------------
 
@@ -236,11 +303,24 @@
    a caller that wants a turn at a time uses `agent-loop-step`.
 
    A step reports one of two things, never both and never neither, so a step that reports
-   neither is an error here rather than a loop that walks forever."
+   neither is an error here rather than a loop that walks forever.
+
+   A message queued while the turn ran (`queue`) is a turn of its own after this one
+   (input-modes.md): when a step reports `done` and the inbox holds one, the loop starts it
+   and keeps walking, and the result the caller receives is that last turn's."
   (apply agent-loop-start agent-entry fields)
   (let walk ()
     (let ((step (agent-loop-step agent-entry)))
-      (cond ((eq? (car step) 'done) (cadr step))
+      (cond ((eq? (car step) 'done)
+             (let ((queued (agent-loop-take! agent-entry 'queue)))
+               (if queued
+                   (begin
+                     (record-task! (record-of (agent-value agent-entry 'session)) queued)
+                     (set-run! (agent-value agent-entry 'id)
+                               (list (cons 'task queued) (cons 'state 'running)
+                                     (cons 'opened #t)))
+                     (walk))
+                   (cadr step))))
             ((eq? (car step) 'continue) (walk))
             (else (error "agent-loop-run: a step reported neither continue nor done" step))))))
 
@@ -310,6 +390,14 @@
          (turn-fn (config-value 'turn))
          (record (record-of (agent-value agent-entry 'session)))
          (task-value (field (run-of identity) 'task)))
+    ;; input-modes.md: `steer` joins the turn that is running, `inject` is context for the
+    ;; model at the next step. Both become an `input` entry of the record, so the projection
+    ;; hands them to the model — the record is the only transcript, so a steered message that
+    ;; was not written down would be a message the next turn cannot see.
+    (for-each (lambda (text) (record-input! record text))
+              (agent-loop-drain! agent-entry 'steer))
+    (for-each (lambda (text) (record-input! record text))
+              (agent-loop-drain! agent-entry 'inject))
     ;; agent.md §Compaction: "Compaction runs before the next model call." The meter
     ;; reports the fraction; at the threshold the loop compacts and then calls the model
     ;; with the smaller surface.
@@ -444,6 +532,15 @@
                     (session-entry (kind 'conclusion)
                                    (content text)
                                    (producer 'model)))))
+
+(define (record-input! record text)
+  "A message a writer put into the conversation under a mode: steer or inject. It is a
+   `input` entry so the projection shows it to the model (input-modes.md)."
+  (when (and record text)
+    (session-append record
+                    (session-entry (kind 'input)
+                                   (content text)
+                                   (producer 'user)))))
 
 (define (record-task! record task-value)
   "The task, once, at the start of the record. A resumed run reads it back rather than
@@ -616,6 +713,8 @@
         ;; agent.md §Where the provider comes from: the composition wires the model service's
         ;; call into the loop. It needs a way to say so, and that is what this is.
         (cons 'run agent-loop-run)
+        ;; input-modes.md: a message the writer sends under one of the four modes.
+        (cons 'submit! agent-loop-submit!)
         (cons 'configure! agent-loop-configure!)
         ;; What a policy states for one of the three numbers, or this layer's default when
         ;; it does not state one. A deployment reading its own thresholds asks here.

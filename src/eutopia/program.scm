@@ -366,13 +366,24 @@ declaration that cannot be read is not the same as one that was never made."
                            (cons 'entry (agent-handle-agent (cadr created)))
                            (cons 'live #t))))))
    (cons 'prompt
-         (lambda (session text)
-           (let ((entry (session-field session 'entry)))
+         ;; input-modes.md: a prompt without a mode is `queue` — the ordinary way to send a
+         ;; message (a turn of its own, after the current one). `steer`, `inject` and
+         ;; `interrupt` go to the loop's inbox: the running turn takes them at its next step,
+         ;; or the run stops and the queued work is kept.
+         (lambda (session text . rest)
+           (let* ((given (and (pair? rest) (pair? (car rest)) (car rest)))
+                  (mode (let ((m (and given (assq 'mode given)))) (and m (cdr m))))
+                  (entry (session-field session 'entry)))
              (and entry
-                  (let ((outcome (apply (service-ref loop 'run) entry
-                                        (list (list 'task text)))))
-                    (store! session)
-                    (unpack outcome))))))
+                  (if (and mode (not (eq? mode 'queue)))
+                      (begin
+                        ((service-ref loop 'submit!) entry mode text)
+                        (store! session)
+                        (if (eq? mode 'interrupt) 'done 'accepted))
+                      (let ((outcome (apply (service-ref loop 'run) entry
+                                            (list (list 'task text)))))
+                        (store! session)
+                        (unpack outcome)))))))
    (cons 'resume
          (lambda (id)
            ;; Load the record written at <state-dir>/<id>.scm and open an agent over it: a
