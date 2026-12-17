@@ -259,6 +259,21 @@ declaration that cannot be read is not the same as one that was never made."
            (home (eutopia-home agent-name))
            (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm)))
       (ctx-provide root 'sessions sessions)
+      ;; The answerer a component that asks a human (approval, ask-user) uses: the protocol
+      ;; host's `host-answerer`, over whichever surface the document assembled. A deployment
+      ;; that assembles no protocol surface has no answerer, and a question fails closed.
+      (let* ((host-svc (catch #t (lambda () (ctx-ref root 'eutopia-protocol-host))
+                             (lambda (k . a) #f)))
+             (host (and host-svc (let ((p (assq 'host (cdr host-svc)))) (and p (cdr p)))))
+             (surface (find (lambda (key) (catch #t (lambda () (ctx-ref root key)) (lambda (k . a) #f)))
+                            '(eutopia-protocol-direct eutopia-protocol-acp))))
+        (when (and host surface)
+          (let* ((svc (ctx-ref root surface))
+                 (write! (let ((p (assq 'write-request (cdr svc)))) (and p (cdr p)))))
+            (when write!
+              (ctx-provide root 'eutopia-answerer
+                           ( (module-ref (resolve-module '(eutopia protocol-host)) 'host-answerer)
+                             host #f write!))))))
       ;; The deployment's home, so a component that keeps its own durable state (the protocol
       ;; host's mapping) places it under the one directory the deployment owns.
       (ctx-provide root 'eutopia-home home)
