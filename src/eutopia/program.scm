@@ -497,7 +497,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
 ;; does not is a one-shot run. The launcher does not choose a form, because the form is a value
 ;; the document's profile and patch produce, and a flag would be a second place to say it.
 
-(define (boot-serve path)
+(define* (boot-serve path #:optional surface)
   "PATH becomes a driver of the surface its document declares.
 
    Answers #f when the document assembles no protocol surface — the deployment is one-shot,
@@ -506,11 +506,27 @@ rewind); #f appends nothing (a fork). The source record is untouched."
    ends."
   (let* ((program (booted path))
          (root (program-field program 'root))
-         (acp (catch #t (lambda () (ctx-ref root 'eutopia-protocol-acp)) (lambda (k . a) #f))))
-    (and acp
+         ;; Which surface is served: the document may declare more than one (the protocol
+         ;; host, protocol-acp and protocol-direct are all core components), and one
+         ;; connection can speak one wire. A deployment names its surface with `#:surface`;
+         ;; with none named, the ACP surface is served when the document has it, the direct
+         ;; wire otherwise.
+         (key (or surface
+                  (if (catch #t (lambda () (ctx-ref root 'eutopia-protocol-acp)) (lambda (k . a) #f))
+                      'acp
+                      (if (catch #t (lambda () (ctx-ref root 'eutopia-protocol-direct)) (lambda (k . a) #f))
+                          'direct
+                          #f))))
+         (surface (and key (catch #t (lambda () (ctx-ref root (case key
+                                                                 ((direct) 'eutopia-protocol-direct)
+                                                                 (else 'eutopia-protocol-acp))))
+                                    (lambda (k . a) #f)))))
+    (and surface
          (lambda ()
            ;; The sink is bound around the serve, not passed to it: the loop writes what the
            ;; model produces to the sink the connection owns, and the transport writes it.
-           (let ((sink ((service-ref acp 'notifier))))
+           (let ((sink (if (eq? key 'direct)
+                           ((service-ref surface 'notifier) 'session)
+                           ((service-ref surface 'notifier)))))
              (parameterize ((current-event-sink sink))
-               ((service-ref acp 'serve))))))))
+               ((service-ref surface 'serve))))))))

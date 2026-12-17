@@ -77,6 +77,11 @@ that assembles none, which is a one-shot deployment and whose entry is `boot`:
 ;; => #f                ; this document declares no surface
 ```
 
+**A document may declare more than one surface.** The protocol host, the ACP adapter and the direct
+wire are core components, so a profile that keeps the core carries all three; one connection
+speaks one wire, and `boot-serve` takes an optional surface name (`acp` or `direct`) to choose.
+With none named it serves ACP when the document has it, the direct wire otherwise.
+
 **The document decides the form; the launcher does not.** A profile and its patch decide
 whether a deployment is a one-shot run or a surface a client drives. A flag choosing between
 them would be a second place the form is stated, and the two could disagree.
