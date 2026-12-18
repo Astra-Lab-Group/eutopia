@@ -257,7 +257,7 @@ declaration that cannot be read is not the same as one that was never made."
     ;; behind a protocol surface; this is that surface's session source.
     (let* ((agent-name (resolved-instance-name path))
            (home (eutopia-home agent-name))
-           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm)))
+           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm path)))
       (ctx-provide root 'sessions sessions)
       ;; The answerer a component that asks a human (approval, ask-user) uses: the protocol
       ;; host's `host-answerer`, over whichever surface the document assembled. A deployment
@@ -368,6 +368,17 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                     (cons 'live #t)))
       id)))
 
+(define (set-config-field config field value)
+  "CONFIG with FIELD set to VALUE; the rest of the entries stay as they were.
+
+   CONFIG is the document's config: a list of fields, each a two-element list `(key value)`
+   (instance.md: the config is a list of fields). The field's entry keeps that shape."
+  (cond
+   ((null? config) (list (list field value)))
+   ((and (pair? (car config)) (= (length (car config)) 2) (eq? (car (car config)) field))
+    (cons (list field value) (cdr config)))
+   (else (cons (car config) (set-config-field (cdr config) field value)))))
+
 (define (make-session-source loop registry records state-dir . rest)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
@@ -384,6 +395,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
         (loop (dirname d))
         (catch #t (lambda () (mkdir d #o700)) (lambda (k . a) #f)))))
 
+  (define doc-path (and (pair? rest) (pair? (cdr rest)) (cadr rest)))
   (define (store! session)
     (let ((record (session-field session 'record))
           (id (session-field session 'id)))
@@ -495,6 +507,61 @@ rewind); #f appends nothing (a fork). The source record is untouched."
              (if llm
                  (catch #t (lambda () ((service-ref llm 'models))) (lambda (k . a) '()))
                  '()))))
+   (cons 'config-describe
+         ;; protocol.md §Configuration: the deployment's configuration, one entry per component.
+         ;; The document is the deployment's configuration; the components it patches carry
+         ;; the fields a settings surface can show.
+         (lambda ()
+           (catch #t
+             (lambda ()
+               (let* ((doc (config-editor-read (list 'path doc-path)))
+                      (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p)))))
+                 (map (lambda (entry)
+                        (let ((id (let ((p (assq 'id (cdr entry))))
+                                  (and p (cadr p))))
+                              (config (let ((p (assq 'config (cdr entry))))
+                                      (and p (cadr p)))))
+                          (list (cons 'id id)
+                                ;; A field is the document's `(key value)`; as data it is
+                                ;; one pair, so a decoder reads it as an object entry.
+                                (cons 'config (map (lambda (f)
+                                                     (if (and (pair? f) (pair? (cdr f)))
+                                                         (cons (car f) (cadr f))
+                                                         f))
+                                                   (or config '()))))))
+                      (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)))
+                              (or patch '())))))
+             (lambda (k . a) '()))))
+   (cons 'config-set
+         ;; protocol.md §Configuration: change one field of one component's configuration,
+         ;; whole and atomic. The field is an entry of that component's config list; the rest
+         ;; of the document stays as it was.
+         (lambda (component field value)
+           (let* ((doc (config-editor-read (list 'path doc-path)))
+                  (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p))))
+                  (changed-patch
+                   (map (lambda (entry)
+                          (if (and (pair? entry) (eq? (car entry) 'component)
+                                   (let ((id (let ((p (assq 'id (cdr entry))))
+                                                   (and p (cadr p)))))
+                                      (or (eq? id component)
+                                          (equal? (if (symbol? id) (symbol->string id) id)
+                                                  (if (symbol? component) (symbol->string component) component)))))
+                              (let* ((c (let ((p (assq 'config (cdr entry))))
+                                       (and p (cadr p))))
+                                      (new-config (set-config-field (or c '())
+                                                                  (if (string? field) (string->symbol field) field)
+                                                                  value)))
+                                (cons 'component
+                                      (append (list (list 'config new-config))
+                                              (remove (lambda (p) (eq? (car p) 'config))
+                                                      (cdr entry)))))
+                              entry))
+                        (or patch '())))
+                  (changed (config-editor-set doc (list 'key 'patch)
+                                              (list 'value changed-patch))))
+             (config-editor-write changed (list 'path doc-path))
+             value)))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close
          (lambda (session)
