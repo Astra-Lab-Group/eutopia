@@ -18,7 +18,7 @@
                (inject protocol-host))
     (component (id protocol-direct)
                (name eutopia-protocol-direct)
-               (version "0.1.0")
+               (version "0.2.0")
                (inject protocol-host))
     (component (id access)
                (name eutopia-access)
