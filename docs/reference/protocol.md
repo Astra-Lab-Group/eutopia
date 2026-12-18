@@ -108,6 +108,8 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session/select-model` | Choose the model for one session |
 | Client → server | `session/fork` | Branch a session at a completed turn |
 | Client → server | `session/rewind` | Fork at a completed turn and keep the branch as the current session |
+| Client → server | `config/describe` | The deployment's configuration, as the settings a surface may show |
+| Client → server | `config/set` | Change one configuration field of one component |
 | Server → client | `session/update` | Stream: text delta, tool call, tool result, done |
 | Server → client | `session/request` | Ask the client to decide something (approval, question) |
 
@@ -234,12 +236,34 @@ own description (provider, window, reasoning efforts, label); the deployment's d
 `reasoning` is optional; the deployment default is used when it is omitted.
 
 **The default model is the deployment's** (its ipsitas document), and an interface updates it
-through the configuration rather than through a protocol call. A session-level choice overrides
-it for that session.
+through `config/set` like any other configuration field. A session-level choice overrides it
+for that session.
 
 **A provider may be asked for its model list.** Listing models from a provider is an optional
 capability an adapter implements; a deployment that names its models in its document is
 authoritative, and discovery is an aid, never a requirement.
+
+## Configuration
+
+**`config/describe` answers the deployment's configuration, one entry per component.** Each
+entry names a component id and the configuration that component is running with.
+
+```
+config/describe  →  { components: [ { id, config } ] }
+```
+
+**`config/set { component, field, value }` changes one field of one component's configuration
+and answers the field's new value.** A write is atomic and whole: what is written is a complete
+document, and a value the deployment refuses is refused rather than half-written.
+
+**A field names one entry of that component's configuration,** never the whole document: a
+settings surface edits what a component is configured by, not the instance document's shape.
+
+**A secret is described, never disclosed.** A field that names a credential answers that a
+credential is set, not its value.
+
+**A change is written, not applied on the spot.** Who reloads, and when, is the deployment's;
+the protocol says what the configuration now reads.
 
 ## Fork and rewind
 

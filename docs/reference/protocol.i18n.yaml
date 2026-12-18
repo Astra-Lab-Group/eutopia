@@ -19,8 +19,8 @@
   en: f31407d7feb272e9
   zh: 5f0921c282703a38
 /6/6:  # Protocol › Message classes
-  en: 41c1637a6d9617fd
-  zh: 766071e000551151
+  en: e38882dc708dac58
+  zh: 1db76df5c88df48b
 /7/7:  # Protocol › Updates
   en: a3355f4dfe871d66
   zh: 26184ec985087f03
@@ -34,20 +34,23 @@
   en: bebda9d1dacf5bfe
   zh: 0cd70a8dbb812a67
 /11/11:  # Protocol › Models
-  en: 9902c2e419957ee8
+  en: 5ad88c8574d38291
   zh: 4378ac3d6ddfbbc5
-/12/12:  # Protocol › Fork and rewind
+/12/12:  # Protocol › Configuration
+  en: 14f82a5aec8723f1
+  zh: 2f0a71d407bdf177
+/13/13:  # Protocol › Fork and rewind
   en: bf7fc350e14bf571
   zh: 317df824c331dbbf
-/13/13:  # Protocol › Capability discovery
+/14/14:  # Protocol › Capability discovery
   en: d94f3e333227e22b
   zh: 577ce686eacbd28c
-/14/14:  # Protocol › One task
+/15/15:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
-/15/15:  # Protocol › Errors
+/16/16:  # Protocol › Errors
   en: 9dfa094f53450a72
   zh: bcdb18f30c07a25c
-/16/16:  # Protocol › Versioning
+/17/17:  # Protocol › Versioning
   en: 1df4b39fddc98889
   zh: f541057b3f84e160

@@ -64,6 +64,9 @@
    "{\"jsonrpc\":\"2.0\",\"id\":" (number->string id)
    ",\"method\":\"" method "\",\"params\":" params "}\n"))
 
+(define (assq-ref alist key)
+  (let ((p (assq key alist))) (and p (cadr p))))
+
 (define (lines-of text)
   (string-split (string-trim-right text (integer->char 10)) (integer->char 10)))
 
@@ -120,6 +123,37 @@
          (string-contains text "scripted")
          (string-contains text "\"provider\":\"local\"")
          (not (string-contains text "\"error\""))
+         #t)))
+
+(check-that "config/describe answers each component's configuration"
+  (let* ((text (serve-script (call 1 "config/describe" "{}"))))
+    (and (string-contains text "\"id\":1")
+         (string-contains text "llm")
+         (string-contains text "direct-scripted")
+         (string-contains text "scripted")
+         (not (string-contains text "\"error\""))
+         #t)))
+
+(check-that "config/set changes one field and the document keeps the rest"
+  (let* ((before (serve-script (call 1 "config/describe" "{}")))
+         (text (serve-script
+                (string-append
+                 (call 1 "config/set"
+                       "{\"component\":\"llm\",\"field\":\"model\",\"value\":\"changed\"}")
+                 (call 2 "config/describe" "{}"))))
+         (doc (call-with-input-file document-path read)))
+    (and (string-contains before "\"model\":\"scripted\"")
+         (string-contains text "\"id\":1")
+         (string-contains text "\"result\":\"changed\"")
+         (string-contains text "\"model\":\"changed\"")
+         (string-contains text "direct-scripted")
+         (string-contains text "https://example.invalid/v1")
+         ;; the document on disk changed one field and kept its other fields
+         (equal? (let* ((entry (car (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)))
+                                           (cdr (assq 'patch (cdr doc))))))
+                        (c (cadr (assq 'config (cdr entry)))))
+                   (list (assq-ref c 'format) (assq-ref c 'endpoint) (assq-ref c 'model)))
+                 '(direct-scripted "https://example.invalid/v1" "changed"))
          #t)))
 
 (format #t "~%~a passed, ~a failed~%" passed failed)
