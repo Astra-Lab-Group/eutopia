@@ -52,6 +52,7 @@
              (patch (component (id llm)
                                (config ((format direct-scripted)
                                         (endpoint "https://example.invalid/v1")
+                                        (credential "super-secret")
                                         (model "scripted")
                                         (models (((id "scripted")
                                                   (provider "local")
@@ -154,6 +155,21 @@
                         (c (cadr (assq 'config (cdr entry)))))
                    (list (assq-ref c 'format) (assq-ref c 'endpoint) (assq-ref c 'model)))
                  '(direct-scripted "https://example.invalid/v1" "changed"))
+         #t)))
+
+(check-that "config/describe describes a credential without disclosing it"
+  (let* ((text (serve-script (call 1 "config/describe" "{}"))))
+    (and (string-contains text "\"credential\":\"set\"")
+         (not (string-contains text "super-secret"))
+         #t)))
+
+(check-that "config/set refuses a component the document does not configure"
+  (let* ((before (call-with-input-file document-path read))
+         (text (serve-script
+                (call 1 "config/set"
+                      "{\"component\":\"nonesuch\",\"field\":\"model\",\"value\":\"x\"}"))))
+    (and (string-contains text "\"error\"")
+         (equal? before (call-with-input-file document-path read))
          #t)))
 
 (format #t "~%~a passed, ~a failed~%" passed failed)
