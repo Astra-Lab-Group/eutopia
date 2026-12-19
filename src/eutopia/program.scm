@@ -20,7 +20,7 @@
   #:use-module (eutopia session)
   #:use-module (eutopia session-persistence)
   #:use-module (eutopia loader)
-  #:use-module (eutopia config-editor)
+  #:use-module (eutopia config-manager)
   #:use-module (eutopia home)
   #:export (boot boot-sessions boot-serve)
   #:re-export (current-event-sink))
@@ -196,7 +196,7 @@ declaration that cannot be read is not the same as one that was never made."
          (new-inst (cons 'instance (cons (list 'name name)
                                          (remove (lambda (x) (and (pair? x) (eq? (car x) 'name)))
                                                  rest)))))
-    (config-editor-write (cons 'eutopia (cons new-inst (remove (lambda (x) (eq? x inst)) doc)))
+    (config-manager-write (cons 'eutopia (cons new-inst (remove (lambda (x) (eq? x inst)) doc)))
                          (list 'path path))))
 
 (define (resolved-instance-name path)
@@ -257,7 +257,7 @@ declaration that cannot be read is not the same as one that was never made."
     ;; behind a protocol surface; this is that surface's session source.
     (let* ((agent-name (resolved-instance-name path))
            (home (eutopia-home agent-name))
-           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm path)))
+           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm path root)))
       (ctx-provide root 'sessions sessions)
       ;; The answerer a component that asks a human (approval, ask-user) uses: the protocol
       ;; host's `host-answerer`, over whichever surface the document assembled. A deployment
@@ -277,6 +277,9 @@ declaration that cannot be read is not the same as one that was never made."
       ;; The deployment's home, so a component that keeps its own durable state (the protocol
       ;; host's mapping) places it under the one directory the deployment owns.
       (ctx-provide root 'eutopia-home home)
+      ;; The document this deployment runs with, so a reader that needs it as it stands
+      ;; asks the config manager (assembly.md §Editing a document) instead of opening it.
+      (ctx-provide root 'eutopia-document-path path)
       (list 'program (cons 'root root) (cons 'loop loop)
             (cons 'registry registry) (cons 'records records)
             (cons 'sessions sessions)
@@ -411,6 +414,22 @@ rewind); #f appends nothing (a fork). The source record is untouched."
         (catch #t (lambda () (mkdir d #o700)) (lambda (k . a) #f)))))
 
   (define doc-path (and (pair? rest) (pair? (cdr rest)) (cadr rest)))
+  ;; assembly.md §Editing a document: the manager is the one place the document is read or
+  ;; written. The service is asked for the document by name; a deployment that loaded no
+  ;; config manager falls back to the module function on the path the program was given.
+  (define manager (and (pair? rest) (pair? (cddr rest))
+                       (let ((root (caddr rest)))
+                         (and root (catch #t (lambda () (ctx-ref root 'eutopia-config-manager))
+                                          (lambda (k . a) #f))))))
+  (define (document-read)
+    (if manager
+        ((service-ref manager 'read) '())
+        (config-manager-read (list 'path doc-path))))
+  (define (document-write doc)
+    (if manager
+        ((service-ref manager 'write) doc '())
+        (config-manager-write doc (list 'path doc-path))))
+
   (define (store! session)
     (let ((record (session-field session 'record))
           (id (session-field session 'id)))
@@ -529,7 +548,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          (lambda ()
            (catch #t
              (lambda ()
-               (let* ((doc (config-editor-read (list 'path doc-path)))
+               (let* ((doc (document-read))
                       (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p)))))
                  (map (lambda (entry)
                         (let ((id (let ((p (assq 'id (cdr entry))))
@@ -549,7 +568,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          ;; of the document stays as it was. A component the document does not configure is
          ;; refused: the write does not happen, and the document is left as it was.
          (lambda (component field value)
-           (let* ((doc (config-editor-read (list 'path doc-path)))
+           (let* ((doc (document-read))
                   (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p))))
                   (named (lambda (entry)
                            (let ((id (let ((p (assq 'id (cdr entry))))
@@ -577,9 +596,9 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                                         (cdr entry)))))
                                 entry))
                           (or patch '())))
-                    (changed (config-editor-set doc (list 'key 'patch)
+                    (changed (config-manager-set doc (list 'key 'patch)
                                                 (list 'value changed-patch))))
-               (config-editor-write changed (list 'path doc-path))
+               (document-write changed)
                value))))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close

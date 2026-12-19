@@ -70,7 +70,7 @@
 ;;; A deployment that wants none of them patches the row out.
 (check-that "both profiles carry the capability layer and the instance-editing components"
   (let ((expected '(eutopia-ptc eutopia-workflow eutopia-mcp eutopia-lsp eutopia-schedule
-                    eutopia-command eutopia-telemetry eutopia-hmr eutopia-config-editor
+                    eutopia-command eutopia-telemetry eutopia-hmr eutopia-config-manager
                     eutopia-plugin-manager)))
     (if (every (lambda (p)
                  (let ((names (row-names (compose-profile p))))

@@ -1,7 +1,7 @@
 ;;; The core repository's components, as assertions.
 ;;;
 ;;; Every assertion below is written from a clause of one of the documents in docs/reference/:
-;;; assembly.md (loader, plugin-manager, hmr, config-editor), agent.md (agent, agent-loop,
+;;; assembly.md (loader, plugin-manager, hmr, config-manager), agent.md (agent, agent-loop,
 ;;; system-prompt, agent-instructions), model.md (llm), session.md (session,
 ;;; session-persistence, session-projection, session-query), tools.md (tools).
 ;;;
@@ -165,15 +165,15 @@
       #f))
 
 
-;; assembly.md: "config-editor reads and writes the document; it applies nothing." and "A write
+;; assembly.md: "config-manager reads and writes the document; it applies nothing." and "A write
 ;; is atomic and whole."
 (check-that "the document editor round-trips and applies nothing"
-  (if (need "eutopia-config-editor" '(eutopia config-editor)
-           '(config-editor-read config-editor-write config-editor-set))
-      (let* ((ed (resolve-module '(eutopia config-editor)))
-             (read* (module-ref ed 'config-editor-read))
-             (write* (module-ref ed 'config-editor-write))
-             (set* (module-ref ed 'config-editor-set))
+  (if (need "eutopia-config-manager" '(eutopia config-manager)
+           '(config-manager-read config-manager-write config-manager-set))
+      (let* ((ed (resolve-module '(eutopia config-manager)))
+             (read* (module-ref ed 'config-manager-read))
+             (write* (module-ref ed 'config-manager-write))
+             (set* (module-ref ed 'config-manager-set))
              (p "/tmp/eutopia-invariants-instance.scm")
              (doc '(eutopia (instance (name "t") (role executor))
                             (components (component (id llm) (name eutopia-llm)))))
@@ -185,8 +185,39 @@
           (and (equal? back changed)
                (equal? back (read* (list 'path p)))
                ;; The editor applies nothing: no export that activates, loads or starts.
-               (not (exports? '(eutopia config-editor) 'config-editor-apply))
-               (not (exports? '(eutopia config-editor) 'config-editor-reload)))))
+               (not (exports? '(eutopia config-manager) 'config-manager-apply))
+               (not (exports? '(eutopia config-manager) 'config-manager-reload)))))
+      #f))
+
+;; assembly.md: "It is the one place runtime configuration is read or written ... a reader
+;; that needs the document as it stands asks the manager, and nobody opens the document
+;; itself." The service answers the document the deployment runs with when the caller names
+;; no path: the program puts `eutopia-document-path` on the context and the manager reads it.
+(check-that "the service reads the document the context names when no path is given"
+  (if (need "eutopia-config-manager" '(eutopia config-manager)
+           '(config-manager-service config-manager-read config-manager-write))
+      (let* ((ed (resolve-module '(eutopia config-manager)))
+             (cordis (resolve-module '(eutopia cordis)))
+             (root-context (module-ref cordis 'root-context))
+             (ctx-provide (module-ref cordis 'ctx-provide))
+             (service (module-ref ed 'config-manager-service))
+             (write* (module-ref ed 'config-manager-write))
+             (p "/tmp/eutopia-invariants-doc-path.scm")
+             (doc '(eutopia (instance (name "t") (role executor))
+                            (components (component (id llm) (name eutopia-llm)))))
+             (ctx (root-context)))
+        (when (file-exists? p) (delete-file p))
+        ;; the program's role: the path goes on the context, then the component activates
+        (write* doc (list 'path p))
+        (ctx-provide ctx 'eutopia-document-path p)
+        (let* ((svc (service ctx))
+               (back ((service-ref svc 'read))))
+          ;; a read naming no path answers the deployment's document
+          (and (equal? back doc)
+               ;; a write naming no path lands on the same document
+               (begin ((service-ref svc 'write)
+                       (cons 'eutopia (cdr doc)))
+                      (equal? ((service-ref svc 'read)) doc)))))
       #f))
 
 ;; assembly.md: "HMR watches, and reloads; it does not decide what the new entries are. Two
@@ -1263,8 +1294,8 @@
 (check-that "eutopia-hmr exports the component contract"
   (component-contract-holds? '(eutopia hmr)))
 
-(check-that "eutopia-config-editor exports the component contract"
-  (component-contract-holds? '(eutopia config-editor)))
+(check-that "eutopia-config-manager exports the component contract"
+  (component-contract-holds? '(eutopia config-manager)))
 
 
 ;;; ---------------------------------------------------------------------------

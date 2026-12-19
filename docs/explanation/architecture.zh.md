@@ -143,7 +143,7 @@ flowchart TD
 | `eutopia-loader` | 把一份实例文档读成一组已装载的组件 |
 | `eutopia-plugin-manager` | 运行期查询与替换组件 |
 | `eutopia-hmr` | 在不重启实例的前提下重新装载已改动的组件 |
-| `eutopia-config-editor` | 在运行中读写实例文档 |
+| `eutopia-config-manager` | 在运行中读写实例文档 |
 
 **实例文档是程序。** 装载它等于求值它。因此不存在「配置校验失败」与「装载失败」
 两种错误——只有构造失败一种，而它发生在任何组件启动之前。
@@ -392,7 +392,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
+| `eutopia` | loader、plugin-manager、hmr、config-manager、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、tool-subagent、tool-credential、skill |
 | `eutopia-execution` | subprocess、sandbox、permission、approval、jobs |
