@@ -381,12 +381,12 @@ so does a result's content that hands the client a file.
   <session>s1</session>
   <text>read this</text>
   <attachments>
-    <attachment>
+    <item>
       <id>att-…</id>
       <media-type>image/png</media-type>
       <bytes>51200</bytes>
       <digest>…</digest>
-    </attachment>
+    </item>
   </attachments>
 </session-prompt>
 ```
@@ -433,11 +433,11 @@ version it speaks, the kind of peer it is, and the capabilities it has.
   <protocol>0.0.1</protocol>
   <kind>ui-server</kind>
   <capabilities>
-    <capability>streaming</capability>
-    <capability>tool-calls</capability>
-    <capability>approval</capability>
-    <capability>questions</capability>
-    <capability>cancel</capability>
+    <item>streaming</item>
+    <item>tool-calls</item>
+    <item>approval</item>
+    <item>questions</item>
+    <item>cancel</item>
   </capabilities>
 </hello>
 ```
@@ -460,8 +460,8 @@ sides act on, not merely an informative note.
 | `questions` | Asks the user questions |
 | `cancel` | Supports cancellation |
 
-**`kind` names the peer**: `ui-server`, `tui`. A client sends its own; the server sends its
-own in its answer.
+**`kind` names the peer**: `ui-server`, `tui`, `harness`. A client sends its own; the server
+sends its own in its answer.
 
 **The handshake may be repeated.** A client may send `hello` again at any time, and the new
 answer replaces the previous agreement. The server sends `capability-refresh` when what it
