@@ -131,9 +131,9 @@
 | 11 | `system-prompt` | 已建 |
 | 12 | `agent-instructions` | 已建 |
 | 13 | `hmr` | 已建 |
-| 14 | `config-editor` | 已建 |
+| 14 | `config-manager` | 已建 |
 
-`hmr` 与 `config-editor` 在核心契约里，但不在 0.1.0 的组件表里；它们随这个仓库一起建，而不
+`hmr` 与 `config-manager` 在核心契约里，但不在 0.1.0 的组件表里；它们随这个仓库一起建，而不
 留给以后的发行版，因为仓库是一次建完的。
 
 ### 文档语言，覆盖每个仓库
@@ -380,7 +380,7 @@ channel 把它与官方集合一起分发。
 
 **已交付。** 七个扩展组件（`eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-lsp`、
 `eutopia-schedule`、`eutopia-command`、`eutopia-telemetry`）已在 `eutopia-extensions` 建成并有断言，
-`eutopia-hmr` / `eutopia-config-editor` 也取得了组件形状。第二道闸门——ACP 配置是一个可用的表面
+`eutopia-hmr` / `eutopia-config-manager` 也取得了组件形状。第二道闸门——ACP 配置是一个可用的表面
 ——成立：`(profile acp)` 能装配，ACP 客户端开会话、发 prompt、收流式回复、关闭；一个连接服务
 不止一个会话，同一会话能答第二次 prompt；表面（host、adapter、access 行、工具）来自 profile。
 部署数据以实例名字存在平台数据目录下（`(eutopia home)`；`EUTOPIA_HOME` / `EUTOPIA_AGENTS_HOME`
@@ -396,7 +396,7 @@ ACP 是可机器读取的 `session-not-owned`。主张是运行期状态，从�
 **证明什么。** 组件集合覆盖参照实现的全部能力，不含界面。
 
 **组件。** `eutopia-ptc`、`eutopia-workflow`、`eutopia-mcp`、`eutopia-telemetry`、
-`eutopia-command`、`eutopia-hmr`、`eutopia-config-editor`。
+`eutopia-command`、`eutopia-hmr`、`eutopia-config-manager`。
 
 **额外的模型 provider 是 `eutopia-llm` 内的模块**，不是组件：provider 没有独立的生命周期。
 **终端工具启动哪个 shell 是一个设置**，也不是组件；一个不提供 POSIX shell 的宿主是这个版本

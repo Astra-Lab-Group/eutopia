@@ -146,9 +146,9 @@ assertion in `test/invariants.scm` passes; `make check` is green.
 | 11 | `system-prompt` | built |
 | 12 | `agent-instructions` | built |
 | 13 | `hmr` | built |
-| 14 | `config-editor` | built |
+| 14 | `config-manager` | built |
 
-`hmr` and `config-editor` are in the core's contract but not in 0.1.0's component list; they are
+`hmr` and `config-manager` are in the core's contract but not in 0.1.0's component list; they are
 built with this repository rather than left for a later release, because a repository is built
 once and completely.
 
@@ -451,7 +451,7 @@ Evidence is in [acceptance](docs/acceptance-0.4.0.md).
 
 **Delivered.** The seven extension components (`eutopia-ptc`, `eutopia-workflow`,
 `eutopia-mcp`, `eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`)
-are built and asserted in `eutopia-extensions`, and `eutopia-hmr` / `eutopia-config-editor`
+are built and asserted in `eutopia-extensions`, and `eutopia-hmr` / `eutopia-config-manager`
 take the component shape. The second gate — the ACP profile as a working surface — holds:
 `(profile acp)` assembles, an ACP client opens a session, sends a prompt, receives a
 streamed reply and closes; a connection serves more than one session and the same session
@@ -467,7 +467,7 @@ same home.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-manager`.
 
 **The execution layer is a backend set, and 0.1.0 already ships three.** `eutopia-sandbox`
 selects a backend by probing for its mechanism and checks a policy against the classes that

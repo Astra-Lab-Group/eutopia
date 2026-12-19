@@ -25,7 +25,7 @@ is **whether anything has happened yet**: three produce data, the fourth starts 
 | Assemble | `eutopia-assembly` | Resolved rows become running components through `eutopia-cordis` | Deciding what is in the rows |
 | Change | `eutopia-plugin-manager` | Changing the set of entries while the instance runs | Reading source, deciding when a change applies |
 | Watch | `eutopia-hmr` | Watching source and configuration, and reloading what changed | Where the change came from, or what the new entries should be |
-| Edit | `eutopia-config-editor` | Reading and writing an instance document as data | Applying anything it writes |
+| Edit | `eutopia-config-manager` | Reading and writing an instance document as data | Applying anything it writes |
 
 **`eutopia-composition` is pure and `eutopia-assembly` is not.** Composition takes a
 document value and returns rows; it opens no module and starts nothing, so a document can be
@@ -412,8 +412,13 @@ components.
 
 ## Editing a document
 
-**`eutopia-config-editor` reads and writes the document; it applies nothing.** Writing is a
+**`eutopia-config-manager` reads and writes the document; it applies nothing.** Writing is a
 production of a new document, and the loader and the kernel decide what that means.
+
+**It is the one place runtime configuration is read or written.** A component is configured
+by the value the assembly hands it; a reader that needs the document as it stands
+(the protocol's `config/describe`, a settings surface, a component that answers its field)
+asks the manager, and nobody opens the document itself.
 
 **A write is atomic and whole.** The document is a single value; a partially written one is
 not a document. An edit producing an invalid document is refused before it is written.

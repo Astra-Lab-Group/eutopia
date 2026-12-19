@@ -157,7 +157,7 @@ can be checked before the instance is loaded.
 | `eutopia-loader` | Reads an instance document into a set of loaded components |
 | `eutopia-plugin-manager` | Inspects and replaces components at runtime |
 | `eutopia-hmr` | Reloads a changed component without restarting the instance |
-| `eutopia-config-editor` | Reads and writes the instance document while running |
+| `eutopia-config-manager` | Reads and writes the instance document while running |
 
 **An instance document is a program.** Loading it is evaluating it. There is
 therefore no pair of errors called "configuration validation failed" and "load
@@ -443,7 +443,7 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
+| `eutopia` | loader, plugin-manager, hmr, config-manager, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, tool-credential, skill |
 | `eutopia-execution` | subprocess, sandbox, permission, approval, jobs |
