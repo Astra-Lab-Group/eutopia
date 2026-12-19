@@ -588,12 +588,20 @@ unsettled:
 - **How attachment bytes cross the wire.** The protocol carries a reference and never a
   payload ("large payloads travel as existing references, never inline"), but no method
   moves the bytes: a client cannot attach a file, and a result cannot carry one. Three
-  shapes are on the table, and none is chosen yet: (a) chunks on the one JSON line
-  stream; (b) a data channel multiplexed on the same connection, so no side listens on
-  a second port and NAT stays irrelevant; (c) an out-of-band transfer (an HTTP endpoint
-  or a shared path) that the client reaches with curl or the like. The choice decides
-  whether the transport grows a frame format and every adapter changes.
+  shapes are on the table, and none is chosen yet: (a) chunks on the one message stream; (b)
+  a data channel multiplexed on the same connection, so no side listens on a second port and
+  NAT stays irrelevant; (c) an out-of-band transfer (an HTTP endpoint or a shared path)
+  that the client reaches with curl or the like. The choice decides whether the transport
+  grows a frame format and every adapter changes.
 - **Resumable upload.** Download resumption is HTTP Range on the read side and costs
   little; an upload that resumes a partial body (`PUT` with `Content-Range`, or a
   segmented upload) carries mid-state, expiry and concurrency with it. Deferred past
   0.1.0–0.7.0: an upload is one `PUT`, bounded by the attachment limit.
+- **Whether `id` must be a string.** It is an attribute of the element now, so it is text:
+  a client that sent `7` gets `7` back, not `7`-as-a-number. Whether the protocol should
+  also require a particular shape (a number written in decimal, a short opaque token) is
+  unsettled.
+- **A handshake.** A connection may want to state who it is and which versions and
+  capabilities it speaks, so a client and a harness of different versions can still work
+  together. Not in this pass; the protocol today takes compatibility from the method set
+  and declares no version in a message.

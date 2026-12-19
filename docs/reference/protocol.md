@@ -13,7 +13,7 @@ implemented internally, and it does not cover how a client presents them.
 
 Authentication and authorisation are deployment concerns, not protocol.
 The transport is a library, not a process: the harness listens on stdio or on a socket,
-and the same lines travel either way.
+and the same documents travel either way.
 
 ## The interface
 
@@ -28,8 +28,8 @@ and the same lines travel either way.
 (protocol-list (protocol 'acp))
 (protocol-delete (session id))
 
-;; a message on the wire: method, id, and a typed payload
-(protocol-message (method "session/prompt") (id "7") (params ...))
+;; a message on the wire: an element named by the method, with the id as its attribute
+(protocol-message (session-prompt (id "7") (session "s1") (text "…")))
 ```
 
 **The host has no opinion about wire format.** It maps `(protocol, external id)` to one internal
@@ -44,27 +44,60 @@ lets a client resume rather than restart.
 
 ## Transport
 
-**JSON-RPC 2.0, one message per line.** UTF-8, terminated by a newline, over stdio or a socket.
+**A message is one XML document.** Its elements are the method names of this protocol:
+`session-prompt`, `config-set`, `session-update`. The document has one root element, and one
+complete document is one message.
+
+**The vocabulary has one namespace**: `https://eutopia.harness/ui-protocol/v1.0.0`
+(declared on the root element; a name, not an address to fetch).
 
 | Item | Value |
 |:--|:--|
-| Transport | Standard input and output, or a stream socket |
-| Encoding | JSON-RPC 2.0, one message per line |
+| Transport | Standard input and output, or a WebSocket |
+| Encoding | XML, one complete document per message (SXML in Scheme) |
 | Direction | Bidirectional; the server may also issue requests |
 | Standard error | Diagnostics, not part of the protocol |
 
+**Attributes are the envelope; elements are the content.** The only attribute a message
+carries is `id` — which reply answers which request — and the namespace declaration on the
+root. Every parameter and every result field is a child element. A field whose name is
+written `messageId` in this document is the element `message-id`: names are kebab-case.
+
+**A nested value is elements too.** An object is child elements named by its keys; a list is
+repeated elements of one name; a scalar is its text.
+
+```xml
+<session-prompt id="7" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
+  <session>s1</session>
+  <text>read this</text>
+</session-prompt>
+```
+
+**`id` is the only attribute**, and it is what pairs a reply with its request. A reply
+carries the request's `id` and a `<result>` (or an `<error>`) child; it does not repeat the
+method name.
+
+**One message is one complete document**, whether it travels on standard input or over a
+WebSocket. Over a WebSocket one text frame carries one document; the frame boundary is the
+delivery guarantee and the document's single root is the same boundary on a stream. No
+newline terminator is needed and none is sent.
+
 **The transport is a library, not a gateway process.** Where a client reaches a harness over a
-network socket, the harness listens on that socket itself; the bytes on the wire are the same
-lines stdio carries. There is no separate gateway process between them.
+network socket, the harness listens on that socket itself; there is no separate gateway
+process between them.
+
+**On standard input the harness is a pipe's other end.** A deployment that spawns the harness
+speaks this protocol over its standard streams: no port is chosen and no credential is
+presented, because only the process that spawned the pipe can write to it.
 
 **Four ways into the host.** An ACP client, an A2A client and a platform adapter are translated
 into the host's operations by their adapter; an interface client (ui-server, TUI) speaks this
 protocol directly and needs no adapter.
 
 **One writer per connection.** Replies and notifications are written on the same stream, in the
-order they were produced, so a client reading a line at a time sees the updates that arrived
+order they were produced, so a client reading a document at a time sees the updates that arrived
 while a task ran and the result that ended it, in one place and in sequence. A transport that
-wrote from two threads would interleave partial lines, and the client would read messages no
+wrote from two threads would interleave partial documents, and the client would read messages no
 side sent.
 
 **A connection serves while it pushes.** The server does not stop reading so that it can push.
@@ -79,10 +112,10 @@ A session is the record of one conversation; a task is one turn within it.
 
 | Stage | Client does | Server does |
 |:--|:--|:--|
-| Open | Sends `session/new` | Allocates a session identifier, returns available capabilities, attaches the connection |
-| Advance | Sends `session/prompt` | Streams messages and tool calls |
-| Cancel | Sends `session/cancel` | Stops the current turn, keeps the existing record |
-| Close | Sends `session/close` | Releases the session; the record stays on disk |
+| Open | Sends `session-new` | Allocates a session identifier, returns available capabilities, attaches the connection |
+| Advance | Sends `session-prompt` | Streams messages and tool calls |
+| Cancel | Sends `session-cancel` | Stops the current turn, keeps the existing record |
+| Close | Sends `session-close` | Releases the session; the record stays on disk |
 
 **One connection may carry several sessions.** Sessions share no state; cancelling one
 does not affect another.
@@ -97,56 +130,56 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 
 | Direction | Method | Purpose |
 |:--|:--|:--|
-| Client → server | `session/new` | Open a session (and attach to it) |
-| Client → server | `session/attach` | Subscribe to an existing session's stream |
-| Client → server | `session/prompt` | Submit a task or append a message (with an input mode) |
-| Client → server | `session/cancel` | Cancel the current turn |
-| Client → server | `session/close` | Close the session |
-| Client → server | `session/history` | One page of a session's projected history |
-| Client → server | `session/list` | Session summaries |
-| Client → server | `session/models` | The models the deployment offers |
-| Client → server | `session/select-model` | Choose the model for one session |
-| Client → server | `session/fork` | Branch a session at a completed turn |
-| Client → server | `session/rewind` | Fork at a completed turn and keep the branch as the current session |
-| Client → server | `config/describe` | The deployment's configuration, as the settings a surface may show — [Configuration](configuration.md) |
-| Client → server | `config/set` | Change one configuration field of one component — [Configuration](configuration.md) |
-| Server → client | `session/update` | Stream: text delta, tool call, tool result, done |
-| Server → client | `session/request` | Ask the client to decide something (approval, question) |
+| Client → server | `session-new` | Open a session (and attach to it) |
+| Client → server | `session-attach` | Subscribe to an existing session's stream |
+| Client → server | `session-prompt` | Submit a task or append a message (with an input mode) |
+| Client → server | `session-cancel` | Cancel the current turn |
+| Client → server | `session-close` | Close the session |
+| Client → server | `session-history` | One page of a session's projected history |
+| Client → server | `session-list` | Session summaries |
+| Client → server | `session-models` | The models the deployment offers |
+| Client → server | `session-select-model` | Choose the model for one session |
+| Client → server | `session-fork` | Branch a session at a completed turn |
+| Client → server | `session-rewind` | Fork at a completed turn and keep the branch as the current session |
+| Client → server | `config-describe` | The deployment's configuration, as the settings a surface may show — [Configuration](configuration.md) |
+| Client → server | `config-set` | Change one configuration field of one component — [Configuration](configuration.md) |
+| Server → client | `session-update` | Stream: text delta, tool call, tool result, done |
+| Server → client | `session-request` | Ask the client to decide something (approval, question) |
 
-**The two `config/*` methods travel on this wire and their semantics are
+**The two `config-*` elements travel on this wire and their semantics are
 [Configuration](configuration.md)'s.** They appear here because a message class list names
 every method a connection may carry; the rule about what a configuration change means lives
 in that document.
 
-**`session/update` is one-way.** The server pushes; the client does not reply. Several
+**`session-update` is one-way.** The server pushes; the client does not reply. Several
 arrive during one task, ending with the terminating marker carried by the last.
 
-**`session/request` is a blocking round trip.** The server waits for the client's answer;
+**`session-request` is a blocking round trip.** The server waits for the client's answer;
 that session does not advance meanwhile. A client that never answers blocks its own
 session and no other.
 
 ## Updates
 
-**Every `session/update` is a named object, not a positional list**, and carries `seq`, a
+**Every `session-update` is a named object, not a positional list**, and carries `seq`, a
 number that increases within a session. A client uses `seq` to order, to deduplicate, and to
 place an `attach` boundary.
 
 | Kind | Fields |
 |:--|:--|
-| `message` | `role`, `text`, `messageId`, `delta`, `seq` |
+| `message` | `role`, `text`, `message-id`, `delta`, `seq` |
 | `tool-call` | `id`, `name`, `arguments`, `seq` |
 | `result` | `id`, `status` (ok, error, refused), `content`, `seq` |
 | `done` | `state` (concluded, failed, cancelled), `seq` |
 
 **A message is delta.** `delta: true` marks a piece of a message; the pieces of one message
-share a `messageId`, and the last update of the turn carries the terminating `done`.
+share a `message-id`, and the last update of the turn carries the terminating `done`.
 
-**There is no `question` update kind.** A decision the server needs is a `session/request`,
+**There is no `question` update kind.** A decision the server needs is a `session-request`,
 which is a round trip, never a one-way update.
 
 ## Requests
 
-**A `session/request` carries a `kind` (`approval` or `question`) and a payload object.** The
+**A `session-request` carries a `kind` (`approval` or `question`) and a payload object.** The
 payload is a nested object, not an escaped string.
 
 **An approval names the operation, the consequence, and the options.**
@@ -173,12 +206,12 @@ missing approval is a refusal (`eutopia-approval`'s rule).
 
 ## Attach and history
 
-**`session/attach { session, cursor?, limit? }` subscribes a connection to a session's
+**`session-attach { session, cursor?, limit? }` subscribes a connection to a session's
 stream** and answers with one page of its projected history. Attaching is not writing: any
-number of connections may attach, and any of them may answer a `session/request` sent to it.
+number of connections may attach, and any of them may answer a `session-request` sent to it.
 
 ```
-session/attach { session, cursor?, limit? }
+session-attach { session, cursor?, limit? }
   → { items, cursor, has_more, seq }
 ```
 
@@ -187,15 +220,15 @@ session/attach { session, cursor?, limit? }
 | `items` | Projected messages, each with `seq` and `kind` |
 | `cursor` | Where the page's oldest entry begins; `null` when there is nothing earlier |
 | `has_more` | Whether earlier items exist |
-| `seq` | The boundary: every later `session/update` for this connection has a larger `seq` |
+| `seq` | The boundary: every later `session-update` for this connection has a larger `seq` |
 
-**`session/new` attaches as well.** Opening a session subscribes the connection that opened it.
+**`session-new` attaches as well.** Opening a session subscribes the connection that opened it.
 
 **`cursor` is opaque and bound to the session and the order.** `limit` defaults to 100 and is
 capped at 500; `order` is `latest` (older first, the default) or `oldest`.
 
-**`session/attach` and `session/history` are separate.** Attach has the subscription as its
-effect; history only reads a page. `session/history { session, cursor, limit?, order? }` takes
+**`session-attach` and `session-history` are separate.** Attach has the subscription as its
+effect; history only reads a page. `session-history { session, cursor, limit?, order? }` takes
 the same shape and answers the same page fields.
 
 **A stale cursor answers `reset`.** When compaction or a rewind has changed the history a cursor
@@ -207,15 +240,15 @@ there and the user scrolls down into the unread part. `last_seen` is the interfa
 is never a protocol field.
 
 **Only the recent page is fetched.** A long session is paged: earlier items are requested with
-`session/history` as the user scrolls. Large payloads travel as existing references (spill,
+`session-history` as the user scrolls. Large payloads travel as existing references (spill,
 attachment), never inline.
 
 ## Session list
 
-**`session/list` returns summaries, one per session.**
+**`session-list` returns summaries, one per session.**
 
 ```
-session/list { limit?, cursor? }  →  { items, cursor, has_more }
+session-list { limit?, cursor? }  →  { items, cursor, has_more }
 ```
 
 | Field | Source | Meaning |
@@ -234,14 +267,14 @@ reads from the stream; the status dot a sidebar paints is the interface's deriva
 
 ## Models
 
-**`session/models` returns the models the deployment offers.** A model in that list carries its
+**`session-models` returns the models the deployment offers.** A model in that list carries its
 own description (provider, window, reasoning efforts, label); the deployment's document names it.
 
-**`session/select-model { session, provider, model, reasoning? }` sets one session's model.**
+**`session-select-model { session, provider, model, reasoning? }` sets one session's model.**
 `reasoning` is optional; the deployment default is used when it is omitted.
 
 **The default model is the deployment's** (its ipsitas document), and an interface updates it
-through `config/set` like any other configuration field. A session-level choice overrides it
+through `config-set` like any other configuration field. A session-level choice overrides it
 for that session.
 
 **A provider may be asked for its model list.** Listing models from a provider is an optional
@@ -250,7 +283,7 @@ authoritative, and discovery is an aid, never a requirement.
 
 ## Configuration
 
-**The configuration methods — `config/describe` and `config/set` — are a separate contract,
+**The configuration methods — `config-describe` and `config-set` — are a separate contract,
 [Configuration](configuration.md).** They travel on this protocol's wire, and this document
 does not restate their semantics: a message's envelope is Protocol's, a configuration
 change's meaning is Configuration's.
@@ -261,8 +294,8 @@ change's meaning is Configuration's.
 rewritten: a fork is a new record, and the source record stays intact for audit.
 
 ```
-session/fork   { session, at }          → { session: <new id> }
-session/rewind { session, at, text }    → { session: <new id> }
+session-fork   { session, at }          → { session: <new id> }
+session-rewind { session, at, text }    → { session: <new id> }
 ```
 
 **`at` is the entry id of the user input being acted on** (a `task` entry). The new record
@@ -282,7 +315,7 @@ list hides it by default. Both records carry the link between them (`rewound-fro
 
 ## Capability discovery
 
-The `session/new` response carries the server's capability set:
+The `session-new` response carries the server's capability set:
 
 | Capability | Meaning |
 |:--|:--|
@@ -305,20 +338,20 @@ sequenceDiagram
     participant C as Client
     participant S as Server
 
-    C->>S: session/new
+    C->>S: session-new
     S-->>C: sessionId + capability set
-    C->>S: session/prompt (task)
+    C->>S: session-prompt (task)
     loop Until the task ends
-        S-->>C: session/update (text delta)
-        S-->>C: session/update (tool call)
+        S-->>C: session-update (text delta)
+        S-->>C: session-update (tool call)
         opt A decision is needed
-            S->>C: session/request (approval)
+            S->>C: session-request (approval)
             C-->>S: Answer
         end
-        S-->>C: session/update (tool result)
+        S-->>C: session-update (tool result)
     end
-    S-->>C: session/update (end)
-    C->>S: session/close
+    S-->>C: session-update (end)
+    C->>S: session-close
 ```
 
 Every step enters the session record on the server before it is pushed. The order a
@@ -327,18 +360,41 @@ content it saw before disconnecting.
 
 ## Errors
 
-| Class | When |
-|:--|:--|
-| Protocol error | Malformed JSON-RPC, or an unknown method |
-| Session error | Unknown or already-closed session identifier |
-| Task error | A task failed through the model, a tool, or cancellation |
-| Ownership error | `session-not-owned`: another connection holds the turn |
+**A failed call answers with an `<error>` child of the reply.** Its `<code>` is a name from a
+shared set (the gRPC status names, written kebab-case), and its `<data>` carries the specifics
+that belong to that name. No numeric code is sent.
+
+| Class | When | Code |
+|:--|:--|:--|
+| Protocol error | Malformed XML, or an unknown element | `invalid-argument`, `unimplemented` |
+| Session error | Unknown or already-closed session identifier | `not-found` |
+| Task error | A task failed through the model, a tool, or cancellation | `cancelled`, `internal`, `unavailable` |
+| Ownership error | `session-not-owned`: another connection holds the turn | `aborted` |
 
 **A task error is not a protocol error.** A failed task is a completed protocol
 interaction: the session stays usable and the client may append further messages.
 
-**An ownership error names who holds the turn and since when.** A client branches on it
-rather than parsing a sentence, and tells its user that another window has the session.
+**A refusal names its reason inside `data`.** `session-not-owned` is the `reason` of an
+`aborted` error's `data`, with the holder and since beside it: a client branches on the
+reason rather than parsing a sentence, and tells its user that another window has the
+session.
+
+```xml
+<error>
+  <code>aborted</code>
+  <message>another connection holds the turn</message>
+  <data>
+    <reason>session-not-owned</reason>
+    <holder>conn-2</holder>
+    <since>2026-12-19T12:00:00Z</since>
+  </data>
+</error>
+```
+
+**The code set is borrowed, not invented**: gRPC's status names, `invalid-argument`,
+`not-found`, `permission-denied`, `unauthenticated`, `aborted`, `failed-precondition`,
+`cancelled`, `unavailable`, `internal`, `unimplemented`, `already-exists`, `out-of-range`,
+`resource-exhausted`, `deadline-exceeded`, `data-loss`, `unknown`.
 
 ## Versioning
 
