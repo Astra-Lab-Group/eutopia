@@ -3,12 +3,12 @@
 English | [中文](protocol.zh.md)
 
 The harness's only outward interface: how a client connects, how one session advances,
-and which capabilities are discoverable.
+and what a connection negotiates before it starts.
 
 ## Scope
 
-This document fixes the outward interface: transport, message classes, session
-lifecycle, capability discovery. It does not describe how those messages are
+This document fixes the outward interface: transport, message classes, the handshake,
+session lifecycle. It does not describe how those messages are
 implemented internally, and it does not cover how a client presents them.
 
 Authentication and authorisation are deployment concerns, not protocol.
@@ -119,7 +119,7 @@ A session is the record of one conversation; a task is one turn within it.
 
 | Stage | Client does | Server does |
 |:--|:--|:--|
-| Open | Sends `session-new` | Allocates a session identifier, returns available capabilities, attaches the connection |
+| Open | Sends `session-new` | Allocates a session identifier, attaches the connection |
 | Advance | Sends `session-prompt` | Streams messages and tool calls |
 | Cancel | Sends `session-cancel` | Stops the current turn, keeps the existing record |
 | Close | Sends `session-close` | Releases the session; the record stays on disk |
@@ -137,6 +137,8 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 
 | Direction | Method | Purpose |
 |:--|:--|:--|
+| Client → server | `hello` | Open a connection: state version, kind and capabilities; repeated to renegotiate |
+| Server → client | `capability-refresh` | The server's capabilities have changed; answer with `hello` |
 | Client → server | `session-new` | Open a session (and attach to it) |
 | Client → server | `session-attach` | Subscribe to an existing session's stream |
 | Client → server | `session-prompt` | Submit a task or append a message (with an input mode) |
@@ -320,9 +322,35 @@ is a new session, and the interface opens it as a new tab.
 list hides it by default. Both records carry the link between them (`rewound-from`,
 `rewound-to`).
 
-## Capability discovery
+## Handshake
 
-The `session-new` response carries the server's capability set:
+**The first message on a connection is `hello`, and nothing else is accepted until it is
+answered.** The client sends it, the server answers with its own: each states the protocol
+version it speaks, the kind of peer it is, and the capabilities it has.
+
+```xml
+<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
+  <protocol>1.0.0</protocol>
+  <kind>ui-server</kind>
+  <capabilities>
+    <capability>streaming</capability>
+    <capability>tool-calls</capability>
+    <capability>approval</capability>
+    <capability>questions</capability>
+    <capability>cancel</capability>
+  </capabilities>
+</hello>
+```
+
+**The version is the wire protocol's, and it is its own**: a semVer string
+(`<major>.<minor>.<patch>`), distinct from the namespace's version — the namespace versions
+the vocabulary, this versions the wire. Two peers refuse to work together only when what
+they share is empty: the common minors are what they use, and an empty capability
+intersection is refused.
+
+**The capability set is the intersection of the two lists.** Each side sends what it has,
+each side computes the common list — there is no negotiated-set field. It is the list both
+sides act on, not merely an informative note.
 
 | Capability | Meaning |
 |:--|:--|
@@ -332,11 +360,20 @@ The `session-new` response carries the server's capability set:
 | `questions` | Asks the user questions |
 | `cancel` | Supports cancellation |
 
-**The client declares nothing.** A client that cannot render tool calls still receives
-them; it ignores updates it does not recognise rather than failing the session.
+**`kind` names the peer**: `ui-server`, `tui`. A client sends its own; the server sends its
+own in its answer.
 
-**The server does not change behaviour based on client capability.** The set is
-informative, not negotiated.
+**The handshake may be repeated.** A client may send `hello` again at any time, and the new
+answer replaces the previous agreement. The server sends `capability-refresh` when what it
+can do has changed — a component was added or removed, a plugin was installed — and the
+client answers with `hello`.
+
+```xml
+<capability-refresh/>
+```
+
+**A `hello` is what a connection starts with**, so a method sent before it is refused as a
+protocol error.
 
 ## One task
 
@@ -345,8 +382,10 @@ sequenceDiagram
     participant C as Client
     participant S as Server
 
+    C->>S: hello (version, kind, capabilities)
+    S-->>C: hello
     C->>S: session-new
-    S-->>C: sessionId + capability set
+    S-->>C: sessionId
     C->>S: session-prompt (task)
     loop Until the task ends
         S-->>C: session-update (text delta)
@@ -405,7 +444,10 @@ session.
 
 ## Versioning
 
-The protocol carries no version number. Compatibility is guaranteed by the method set:
-adding a method does not break an existing client; **changing the meaning of an existing
-method is an incompatible change**, and needs a new method name rather than a redefined
-one.
+**The wire protocol has a version, and `hello` carries it**: a semVer string, the wire's own
+and not the namespace's (see [Handshake](#handshake)). Two peers use the common minors of
+what they state, and refuse only when nothing is shared.
+
+Compatibility otherwise rests on the method set: adding a method does not break an existing
+client; **changing the meaning of an existing method is an incompatible change**, and needs
+a new method name rather than a redefined one.

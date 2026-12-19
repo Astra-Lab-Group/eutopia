@@ -597,7 +597,3 @@ unsettled:
   little; an upload that resumes a partial body (`PUT` with `Content-Range`, or a
   segmented upload) carries mid-state, expiry and concurrency with it. Deferred past
   0.1.0–0.7.0: an upload is one `PUT`, bounded by the attachment limit.
-- **A handshake.** A connection may want to state who it is and which versions and
-  capabilities it speaks, so a client and a harness of different versions can still work
-  together. Not in this pass; the protocol today takes compatibility from the method set
-  and declares no version in a message.
