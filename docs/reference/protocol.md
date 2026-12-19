@@ -48,7 +48,7 @@ lets a client resume rather than restart.
 `session-prompt`, `config-set`, `session-update`. The document has one root element, and one
 complete document is one message.
 
-**The vocabulary has one namespace**: `https://eutopia.harness/ui-protocol/v1.0.0`
+**The vocabulary has one namespace**: `https://eutopia.harness/ui-protocol/v0.0.1`
 (declared on the root element; a name, not an address to fetch).
 
 | Item | Value |
@@ -67,7 +67,7 @@ written `messageId` in this document is the element `message-id`: names are keba
 repeated elements of one name; a scalar is its text.
 
 ```xml
-<session-prompt id="7" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
+<session-prompt id="7" xmlns="https://eutopia.harness/ui-protocol/v0.0.1">
   <session>s1</session>
   <text>read this</text>
 </session-prompt>
@@ -429,8 +429,8 @@ answered.** The client sends it, the server answers with its own: each states th
 version it speaks, the kind of peer it is, and the capabilities it has.
 
 ```xml
-<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
-  <protocol>1.0.0</protocol>
+<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v0.0.1">
+  <protocol>0.0.1</protocol>
   <kind>ui-server</kind>
   <capabilities>
     <capability>streaming</capability>

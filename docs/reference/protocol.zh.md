@@ -43,7 +43,7 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 **一条消息是一份 XML 文档。** 它的元素就是本协议的方法名：`session-prompt`、`config-set`、
 `session-update`。文档有唯一一个根元素，而一份完整的文档就是一条消息。
 
-**词汇表只有一个命名空间**：`https://eutopia.harness/ui-protocol/v1.0.0`（在根元素上声明；
+**词汇表只有一个命名空间**：`https://eutopia.harness/ui-protocol/v0.0.1`（在根元素上声明；
 它是一个名字，不是一个要去取的地址）。
 
 | 项 | 值 |
@@ -61,7 +61,7 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 标量是它的文本。
 
 ```xml
-<session-prompt id="7" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
+<session-prompt id="7" xmlns="https://eutopia.harness/ui-protocol/v0.0.1">
   <session>s1</session>
   <text>read this</text>
 </session-prompt>
@@ -388,8 +388,8 @@ rewind 随后追加新的用户输入（`text`），fork 不追加。
 自己的 `hello` 作答：各自说出自己讲的协议版本、自己是什么对端、以及自己有什么能力。
 
 ```xml
-<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
-  <protocol>1.0.0</protocol>
+<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v0.0.1">
+  <protocol>0.0.1</protocol>
   <kind>ui-server</kind>
   <capabilities>
     <capability>streaming</capability>
