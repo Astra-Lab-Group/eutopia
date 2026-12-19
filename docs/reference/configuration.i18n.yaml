@@ -1,0 +1,17 @@
+# Bilingual-pair consistency record for configuration.md.
+# Keyed by heading POSITION (1-based ordinals), because a translated
+# heading does not share a slug. The trailing comment names the English
+# section, for a reader. Re-record with:
+#   python3 scripts/verify-pairing.py --write
+/1:  # Configuration
+  en: 86cc13e445848295
+  zh: 0ba43d880fad0a16
+/2/2:  # Configuration › Scope
+  en: ffe05123c21eb2e6
+  zh: 64db94cbe2449090
+/3/3:  # Configuration › The deployment's configuration
+  en: 26ea0a0a1983feb0
+  zh: 2f0a71d407bdf177
+/4/4:  # Configuration › What this contract does not do
+  en: 36bf9b46e44b5408
+  zh: 20f658fdb051fc64

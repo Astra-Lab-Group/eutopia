@@ -108,10 +108,15 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session/select-model` | Choose the model for one session |
 | Client → server | `session/fork` | Branch a session at a completed turn |
 | Client → server | `session/rewind` | Fork at a completed turn and keep the branch as the current session |
-| Client → server | `config/describe` | The deployment's configuration, as the settings a surface may show |
-| Client → server | `config/set` | Change one configuration field of one component |
+| Client → server | `config/describe` | The deployment's configuration, as the settings a surface may show — [Configuration](configuration.md) |
+| Client → server | `config/set` | Change one configuration field of one component — [Configuration](configuration.md) |
 | Server → client | `session/update` | Stream: text delta, tool call, tool result, done |
 | Server → client | `session/request` | Ask the client to decide something (approval, question) |
+
+**The two `config/*` methods travel on this wire and their semantics are
+[Configuration](configuration.md)'s.** They appear here because a message class list names
+every method a connection may carry; the rule about what a configuration change means lives
+in that document.
 
 **`session/update` is one-way.** The server pushes; the client does not reply. Several
 arrive during one task, ending with the terminating marker carried by the last.
@@ -245,25 +250,10 @@ authoritative, and discovery is an aid, never a requirement.
 
 ## Configuration
 
-**`config/describe` answers the deployment's configuration, one entry per component.** Each
-entry names a component id and the configuration that component is running with.
-
-```
-config/describe  →  { components: [ { id, config } ] }
-```
-
-**`config/set { component, field, value }` changes one field of one component's configuration
-and answers the field's new value.** A write is atomic and whole: what is written is a complete
-document, and a value the deployment refuses is refused rather than half-written.
-
-**A field names one entry of that component's configuration,** never the whole document: a
-settings surface edits what a component is configured by, not the instance document's shape.
-
-**A secret is described, never disclosed.** A field that names a credential answers that a
-credential is set, not its value.
-
-**A change is written, not applied on the spot.** Who reloads, and when, is the deployment's;
-the protocol says what the configuration now reads.
+**The configuration methods — `config/describe` and `config/set` — are a separate contract,
+[Configuration](configuration.md).** They travel on this protocol's wire, and this document
+does not restate their semantics: a message's envelope is Protocol's, a configuration
+change's meaning is Configuration's.
 
 ## Fork and rewind
 

@@ -46,6 +46,7 @@ Claim 1 is the load-bearing one. If it fails, the project has no argument.
 | [Credentials](docs/reference/credentials.md) | reference | where a secret comes from, and what may read it |
 | [Isolation](docs/reference/isolation.md) | reference | how the processes the harness starts are constrained |
 | [Protocol](docs/reference/protocol.md) | reference | the outward interface: transport, sessions, capabilities |
+| [Configuration](docs/reference/configuration.md) | reference | the deployment's configuration as a surface reads and changes it |
 | [Session](docs/reference/session.md) | reference | how a task is recorded, projected and compacted |
 | [Tools](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/registry.md) | reference | how a capability is declared, called and returned |
 | [RSI](docs/reference/rsi.md) | reference | observation, thresholds, requests and the ledger |

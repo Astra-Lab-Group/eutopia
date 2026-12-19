@@ -42,6 +42,7 @@ DeepSeek Harness 的发行版，不是 Astra Harness 的分支，也不是它们
 | [凭据](docs/reference/credentials.zh.md) | reference | 一个秘密从哪里来，以及谁能读它 |
 | [隔离](docs/reference/isolation.zh.md) | reference | harness 启动的进程如何被约束 |
 | [协议](docs/reference/protocol.zh.md) | reference | 对外接口：传输、会话、能力 |
+| [配置](docs/reference/configuration.zh.md) | reference | 部署的配置，作为一个界面读到和改到的样子 |
 | [会话](docs/reference/session.zh.md) | reference | 一个任务如何被记录、投影与压缩 |
 | [工具](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/registry.zh.md) | reference | 一个能力如何被声明、调用与返回 |
 | [RSI](docs/reference/rsi.zh.md) | reference | 观察、阈值、请求与台账 |
