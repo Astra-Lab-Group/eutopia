@@ -257,8 +257,23 @@ declaration that cannot be read is not the same as one that was never made."
     ;; behind a protocol surface; this is that surface's session source.
     (let* ((agent-name (resolved-instance-name path))
            (home (eutopia-home agent-name))
-           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name))))
+           (sessions (make-session-source loop registry records (eutopia-state-dir agent-name) llm path)))
       (ctx-provide root 'sessions sessions)
+      ;; The answerer a component that asks a human (approval, ask-user) uses: the protocol
+      ;; host's `host-answerer`, over whichever surface the document assembled. A deployment
+      ;; that assembles no protocol surface has no answerer, and a question fails closed.
+      (let* ((host-svc (catch #t (lambda () (ctx-ref root 'eutopia-protocol-host))
+                             (lambda (k . a) #f)))
+             (host (and host-svc (let ((p (assq 'host (cdr host-svc)))) (and p (cdr p)))))
+             (surface (find (lambda (key) (catch #t (lambda () (ctx-ref root key)) (lambda (k . a) #f)))
+                            '(eutopia-protocol-direct eutopia-protocol-acp))))
+        (when (and host surface)
+          (let* ((svc (ctx-ref root surface))
+                 (write! (let ((p (assq 'write-request (cdr svc)))) (and p (cdr p)))))
+            (when write!
+              (ctx-provide root 'eutopia-answerer
+                           ( (module-ref (resolve-module '(eutopia protocol-host)) 'host-answerer)
+                             host #f write!))))))
       ;; The deployment's home, so a component that keeps its own durable state (the protocol
       ;; host's mapping) places it under the one directory the deployment owns.
       (ctx-provide root 'eutopia-home home)
@@ -326,7 +341,60 @@ declaration that cannot be read is not the same as one that was never made."
   (let ((p (and (pair? s) (eq? (car s) 'session) (assq key (cdr s)))))
     (and p (cdr p))))
 
-(define (make-session-source loop registry records state-dir)
+(define *session-clone-counter* 0)
+
+(define (clone-session-into records registry store! session at text)
+  "protocol.md §Fork and rewind: a new session whose record keeps every entry before AT (the
+entry id of the user input being acted on). TEXT non-#f appends it as the new user input (a
+rewind); #f appends nothing (a fork). The source record is untouched."
+  (let* ((record (session-field session 'record))
+         (entries ((service-ref records 'entries) record))
+         (before (let loop ((xs entries) (out '()))
+                   (cond ((null? xs) (reverse out))
+                         ((string=? (entry-id-of (car xs)) at) (reverse out))
+                         (else (loop (cdr xs) (cons (car xs) out))))))
+         (fresh ((service-ref records 'open) (list 'id "session"))))
+    (for-each (lambda (e) ((service-ref records 'append) fresh e)) before)
+    (when text
+      ((service-ref records 'append) fresh
+       (session-entry (kind 'task) (content text) (producer 'user))))
+    (set! *session-clone-counter* (+ *session-clone-counter* 1))
+    (let* ((id (+ 100000 (* 10 (current-time)) *session-clone-counter*))
+           (created (apply (service-ref registry 'create)
+                           (list (list 'session fresh)
+                                 (list 'config (list (list 'id 'agent)))))))
+      (store! (list 'session (cons 'id id) (cons 'record fresh)
+                    (cons 'entry (agent-handle-agent (cadr created)))
+                    (cons 'live #t)))
+      id)))
+
+(define (credential-field? key)
+  "Whether KEY names a credential: a value under it is described, never disclosed."
+  (and (memq key '(credential secret token password api-key api_key auth-key)) #t))
+
+(define (describe-config fields)
+  "FIELDS as the surface may show them: a credential's presence, not its value."
+  (map (lambda (f)
+         (if (and (pair? f) (pair? (cdr f)))
+             (cons (car f)
+                   (if (credential-field? (car f))
+                       (if (cadr f) 'set 'unset)
+                       (cadr f)))
+             f))
+       (or fields '())))
+
+(define (set-config-field config field value)
+  "CONFIG with FIELD set to VALUE; the rest of the entries stay as they were.
+
+   CONFIG is the document's config: a list of fields, each a two-element list `(key value)`
+   (instance.md: the config is a list of fields). The field's entry keeps that shape."
+  (cond
+   ((null? config) (list (list field value)))
+   ((and (pair? (car config)) (= (length (car config)) 2) (eq? (car (car config)) field))
+    (cons (list field value) (cdr config)))
+   (else (cons (car config) (set-config-field (cdr config) field value)))))
+
+(define (make-session-source loop registry records state-dir . rest)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
    Each session opens a record and an agent over it. A prompt runs a turn on that agent
@@ -342,6 +410,7 @@ declaration that cannot be read is not the same as one that was never made."
         (loop (dirname d))
         (catch #t (lambda () (mkdir d #o700)) (lambda (k . a) #f)))))
 
+  (define doc-path (and (pair? rest) (pair? (cdr rest)) (cadr rest)))
   (define (store! session)
     (let ((record (session-field session 'record))
           (id (session-field session 'id)))
@@ -366,13 +435,24 @@ declaration that cannot be read is not the same as one that was never made."
                            (cons 'entry (agent-handle-agent (cadr created)))
                            (cons 'live #t))))))
    (cons 'prompt
-         (lambda (session text)
-           (let ((entry (session-field session 'entry)))
+         ;; input-modes.md: a prompt without a mode is `queue` — the ordinary way to send a
+         ;; message (a turn of its own, after the current one). `steer`, `inject` and
+         ;; `interrupt` go to the loop's inbox: the running turn takes them at its next step,
+         ;; or the run stops and the queued work is kept.
+         (lambda (session text . rest)
+           (let* ((given (and (pair? rest) (pair? (car rest)) (car rest)))
+                  (mode (let ((m (and given (assq 'mode given)))) (and m (cdr m))))
+                  (entry (session-field session 'entry)))
              (and entry
-                  (let ((outcome (apply (service-ref loop 'run) entry
-                                        (list (list 'task text)))))
-                    (store! session)
-                    (unpack outcome))))))
+                  (if (and mode (not (eq? mode 'queue)))
+                      (begin
+                        ((service-ref loop 'submit!) entry mode text)
+                        (store! session)
+                        (if (eq? mode 'interrupt) 'done 'accepted))
+                      (let ((outcome (apply (service-ref loop 'run) entry
+                                            (list (list 'task text)))))
+                        (store! session)
+                        (unpack outcome)))))))
    (cons 'resume
          (lambda (id)
            ;; Load the record written at <state-dir>/<id>.scm and open an agent over it: a
@@ -388,6 +468,119 @@ declaration that cannot be read is not the same as one that was never made."
              (list 'session (cons 'id id) (cons 'record record)
                    (cons 'entry (agent-handle-agent (cadr created)))
                    (cons 'live #t)))))
+   (cons 'history
+         ;; protocol.md §Attach and history: one page of the projected history. The cursor is
+         ;; opaque to the caller and is an entry id here; `order` is latest (the default) or
+         ;; oldest; `limit` is capped by the caller (protocol-host). A cursor whose entry is no
+         ;; longer in the surface answers `reset`.
+         (lambda (session cursor limit order)
+           (let* ((record (session-field session 'record))
+                  (entries ((service-ref records 'entries) record))
+                  (surface (filter (lambda (e)
+                                     (memq (entry-kind-of e)
+                                           '(task reply tool-call tool-result summary conclusion input)))
+                                   entries))
+                  (ordered (if (eq? order 'latest) (reverse surface) surface))
+                  (n (length ordered))
+                  (idx (if (not cursor)
+                           0
+                           (let loop ((xs ordered) (i 0))
+                             (cond ((null? xs) #f)
+                                   ((string=? (entry-id-of (car xs)) cursor) i)
+                                   (else (loop (cdr xs) (+ i 1)))))))
+                  (page (and idx (take (drop ordered idx) limit)))
+                  (more? (and idx page (< (+ idx (length page)) n)))
+                  (next (and more?
+                             (let ((rest (drop ordered (+ idx (length page)))))
+                               (and (pair? rest) (entry-id-of (car rest)))))))
+             (list (cons 'items
+                         (if page
+                             (map (lambda (e)
+                                    (list (cons 'kind (symbol->string (entry-kind-of e)))
+                                          (cons 'id (entry-id-of e))
+                                          (cons 'entry e)))
+                                  page)
+                             '()))
+                   (cons 'cursor next)
+                   (cons 'has_more more?)
+                   (cons 'reset (not idx))))))
+   (cons 'fork
+         ;; protocol.md §Fork and rewind: a new session whose record keeps every entry before AT
+         ;; (the entry id of the user input being acted on). The source record is untouched.
+         (lambda (session at)
+           (clone-session-into records registry store! session at #f)))
+   (cons 'rewind
+         ;; protocol.md §Fork and rewind: a fork whose branch becomes the current session. AT is
+         ;; the entry id of the user input being acted on; TEXT is the new input appended.
+         (lambda (session at text)
+           (clone-session-into records registry store! session at text)))
+   (cons 'models
+         ;; protocol.md §Models: the models the deployment offers. The model layer holds the
+         ;; list (llm's `models` config entry); this source hands it through.
+         (lambda ()
+           (let ((llm (and (pair? rest) (car rest))))
+             (if llm
+                 (catch #t (lambda () ((service-ref llm 'models))) (lambda (k . a) '()))
+                 '()))))
+   (cons 'config-describe
+         ;; protocol.md §Configuration: the deployment's configuration, one entry per component.
+         ;; The document is the deployment's configuration; the components it patches carry
+         ;; the fields a settings surface can show.
+         (lambda ()
+           (catch #t
+             (lambda ()
+               (let* ((doc (config-editor-read (list 'path doc-path)))
+                      (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p)))))
+                 (map (lambda (entry)
+                        (let ((id (let ((p (assq 'id (cdr entry))))
+                                  (and p (cadr p))))
+                              (config (let ((p (assq 'config (cdr entry))))
+                                      (and p (cadr p)))))
+                          (list (cons 'id id)
+                                ;; A field is the document's `(key value)`; as data it is
+                                ;; one pair, so a decoder reads it as an object entry.
+                                (cons 'config (describe-config config)))))
+                      (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)))
+                              (or patch '())))))
+             (lambda (k . a) '()))))
+   (cons 'config-set
+         ;; protocol.md §Configuration: change one field of one component's configuration,
+         ;; whole and atomic. The field is an entry of that component's config list; the rest
+         ;; of the document stays as it was. A component the document does not configure is
+         ;; refused: the write does not happen, and the document is left as it was.
+         (lambda (component field value)
+           (let* ((doc (config-editor-read (list 'path doc-path)))
+                  (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p))))
+                  (named (lambda (entry)
+                           (let ((id (let ((p (assq 'id (cdr entry))))
+                                       (and p (cadr p)))))
+                             (and id
+                                  (equal? (if (symbol? id) (symbol->string id) id)
+                                          (if (symbol? component)
+                                              (symbol->string component)
+                                              component))))))
+                  (target (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)
+                                                   (named e)))
+                                  (or patch '()))))
+             (when (null? target)
+               (error "config/set: no component configured by that id" component))
+             (let* ((key (if (string? field) (string->symbol field) field))
+                    (changed-patch
+                     (map (lambda (entry)
+                            (if (and (pair? entry) (eq? (car entry) 'component) (named entry))
+                                (let* ((c (let ((p (assq 'config (cdr entry))))
+                                            (and p (cadr p))))
+                                       (new-config (set-config-field (or c '()) key value)))
+                                  (cons 'component
+                                        (append (list (list 'config new-config))
+                                                (remove (lambda (p) (eq? (car p) 'config))
+                                                        (cdr entry)))))
+                                entry))
+                          (or patch '())))
+                    (changed (config-editor-set doc (list 'key 'patch)
+                                                (list 'value changed-patch))))
+               (config-editor-write changed (list 'path doc-path))
+               value))))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close
          (lambda (session)
@@ -413,7 +606,7 @@ declaration that cannot be read is not the same as one that was never made."
 ;; does not is a one-shot run. The launcher does not choose a form, because the form is a value
 ;; the document's profile and patch produce, and a flag would be a second place to say it.
 
-(define (boot-serve path)
+(define* (boot-serve path #:optional surface)
   "PATH becomes a driver of the surface its document declares.
 
    Answers #f when the document assembles no protocol surface — the deployment is one-shot,
@@ -422,11 +615,27 @@ declaration that cannot be read is not the same as one that was never made."
    ends."
   (let* ((program (booted path))
          (root (program-field program 'root))
-         (acp (catch #t (lambda () (ctx-ref root 'eutopia-protocol-acp)) (lambda (k . a) #f))))
-    (and acp
+         ;; Which surface is served: the document may declare more than one (the protocol
+         ;; host, protocol-acp and protocol-direct are all core components), and one
+         ;; connection can speak one wire. A deployment names its surface with `#:surface`;
+         ;; with none named, the ACP surface is served when the document has it, the direct
+         ;; wire otherwise.
+         (key (or surface
+                  (if (catch #t (lambda () (ctx-ref root 'eutopia-protocol-acp)) (lambda (k . a) #f))
+                      'acp
+                      (if (catch #t (lambda () (ctx-ref root 'eutopia-protocol-direct)) (lambda (k . a) #f))
+                          'direct
+                          #f))))
+         (surface (and key (catch #t (lambda () (ctx-ref root (case key
+                                                                 ((direct) 'eutopia-protocol-direct)
+                                                                 (else 'eutopia-protocol-acp))))
+                                    (lambda (k . a) #f)))))
+    (and surface
          (lambda ()
            ;; The sink is bound around the serve, not passed to it: the loop writes what the
            ;; model produces to the sink the connection owns, and the transport writes it.
-           (let ((sink ((service-ref acp 'notifier))))
+           (let ((sink (if (eq? key 'direct)
+                           ((service-ref surface 'notifier) 'session)
+                           ((service-ref surface 'notifier)))))
              (parameterize ((current-event-sink sink))
-               ((service-ref acp 'serve))))))))
+               ((service-ref surface 'serve))))))))

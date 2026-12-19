@@ -386,6 +386,11 @@ channel 把它与官方集合一起分发。
 部署数据以实例名字存在平台数据目录下（`(eutopia home)`；`EUTOPIA_HOME` / `EUTOPIA_AGENTS_HOME`
 覆盖），会话记录跨进程存放并可恢复，协议宿主的映射是同一 home 下的一个文件。
 
+**会话归属是一份契约，而且已实现。** 一个会话同一时刻只有一个写者，写者为一轮所持有，不是
+为一个连接：附着不是写，任意数量的观察者都可以附着，第二个写者被拒绝并被告知持有者——经由
+ACP 是可机器读取的 `session-not-owned`。主张是运行期状态，从不进入记录；读不到主张表就拒绝，
+而不是准入。protocol-host 0.3.0、protocol-acp 0.4.0。
+
 
 
 **证明什么。** 组件集合覆盖参照实现的全部能力，不含界面。
@@ -426,13 +431,25 @@ channel 把它与官方集合一起分发。
 
 **证明什么。** 一个浏览器客户端可以使用全部能力。
 
-**组件。** `eutopia-web`。
+**组件。** `eutopia-ui-server`、`eutopia-webui`。
 
 **验收。** 浏览器中完成 0.1.0 至 0.5.0 的全部典型任务，且界面进程与 harness 进程
 不是同一个进程。
 
 **刹车。** 如果界面需要直接读取 harness 的内部状态才能实现某功能，说明协议层缺一项
 能力；补协议，不补后门。
+
+**设计（实现之前已定）。**
+
+- 一个 bundle 装下全部核心组件；profile 是 `standard`、`acp`、`web`（核心 + 界面服务器）、
+  `headless`。
+- 传输是一份库：harness 自己在 stdio 或 socket 上监听。
+- 一个浏览器标签是一条协议连接；一个会话同一时刻只有一个写者。
+- 协议新增：`session/attach`、带 `seq` 的结构化 `session/update`、带三种结果的
+  `session/request` 形状、`session/history`、`session/list`、`session/models`、
+  `session/select-model`、`session/fork`、`session/rewind`。
+- 界面服务器是 Guile 的 `(web server)` 加 SSE 推送与 POST 方法，说 JSON；WebUI 是
+  TypeScript + React + Vite；外壳（0.7.0）是 Electron 或 Tauri。
 
 ## 0.7.0 — 桌面界面
 

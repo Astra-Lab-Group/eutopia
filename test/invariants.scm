@@ -1569,5 +1569,104 @@
       (if before (setenv "EUTOPIA_AGENTS_HOME" before) #t)
       (and (string-suffix? "/.agents" a) #t))))
 
+
+;;; ---------------------------------------------------------------------------
+;;; Input modes (input-modes.md)
+;;; ---------------------------------------------------------------------------
+;;;
+;;; Ownership answers "who may write"; a mode answers "what happens when they do":
+;;; queue makes a message a turn of its own after the current one, steer joins the running
+;;; turn at its next step boundary, interrupt ends the turn and keeps what was queued,
+;;; inject adds context without starting a turn.
+
+(define (input-loop-mod)
+  (resolve-module '(eutopia agent-loop)))
+
+(define (input-provider mod)
+  "A provider that answers with one text block, through the llm module."
+  (let ((llm (resolve-module '(eutopia llm))))
+    (lambda (request)
+      ((module-ref llm 'llm-message)
+       (list 'role 'assistant)
+       (list 'content (list ((module-ref llm 'text-block) "fine")))))))
+
+(define (submit! mod agent mode text)
+  ((module-ref mod 'agent-loop-submit!) agent mode text))
+
+(check-that "a queued message becomes a turn of its own after the current one"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-take!))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (run (module-ref mod 'agent-loop-run))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (input-provider mod)))
+        (start agent (list 'task "first"))
+        (submit! mod agent 'queue "second")
+        (let ((before (inbox agent)))
+          (and (= 1 (length before))
+               (eq? (car (car before)) 'queue)
+               (equal? (run agent (list 'task "first")) '(concluded "fine"))
+               (eq? (inbox agent) '())
+               #t)))
+      #f))
+
+(check-that "a steer message is taken by the turn that is running"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-drain!))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (step (module-ref mod 'agent-loop-step))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (record (loop-record))
+             (agent (loop-agent record))
+             (session (resolve-module '(eutopia session))))
+        (configure! (list 'provider (input-provider mod)))
+        (start agent (list 'task "grow"))
+        (submit! mod agent 'steer "change of plan")
+        (submit! mod agent 'inject "note for the step")
+        (step agent)
+        (let ((kinds (map (module-ref session 'entry-kind-of)
+                          ((module-ref session 'session-entries) record))))
+          (and (eq? (inbox agent) '())
+               (memq 'input kinds)
+               #t)))
+      #f))
+
+(check-that "interrupt ends the turn and keeps what was queued"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-stop))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (input-provider mod)))
+        (start agent (list 'task "grow"))
+        (submit! mod agent 'queue "waiting")
+        (let ((outcome (submit! mod agent 'interrupt "")))
+          (and (equal? outcome '(interrupted))
+               ;; the run is stopped: the next step answers done cancelled
+               (equal? ((module-ref mod 'agent-loop-step) agent) '(done cancelled))
+               (= 1 (length (inbox agent)))
+               #t)))
+      #f))
+
+(check-that "a mode that is not one of the four is refused"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit!))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (input-provider mod)))
+        (start agent (list 'task "x"))
+        (catch #t
+          (lambda () (submit! mod agent 'urgent "x") #f)
+          (lambda (key . args) #t)))
+      #f))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

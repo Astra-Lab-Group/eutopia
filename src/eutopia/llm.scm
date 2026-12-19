@@ -14,7 +14,7 @@
   #:export (
             component-provides component-version
             llm-effect-body llm-service
-            llm-call llm-configure! llm-window llm-register-format! llm-build-provider
+            llm-call llm-configure! llm-window llm-models llm-register-format! llm-build-provider
             llm-resolved-formats
             text-block tool-call-block tool-result-block
             llm-message
@@ -109,6 +109,25 @@
          (config (llm-config-of m))
          (p (and (list? config) (assq 'window (filter pair? config)))))
     (and p (pair? (cdr p)) (cadr p))))
+
+(define (model-entry entry)
+  "One model of the `models` entry, with its fields flattened: the document writes each field
+as `(key value)`, so the value is `cadr` of the pair."
+  (if (not (list? entry))
+      entry
+      (map (lambda (p) (and (pair? p) (cons (car p) (and (pair? (cdr p)) (cadr p)))))
+           entry)))
+
+(define (llm-models)
+  "The models the deployment offers: the `models` entry of this load's configuration, or ().
+
+   protocol.md §Models: a model in that list carries its own description (provider, window,
+   reasoning efforts, label); the deployment's document names it. This layer holds the list
+   and does not invent one: a deployment that names no models offers none."
+  (let* ((m (current-load))
+         (config (llm-config-of m))
+         (named (and (list? config) (config-field config 'models))))
+    (if (list? named) (map model-entry named) '())))
 
 (define (llm-window)
   "The window this call travels with: the configured model's when the configuration
@@ -468,6 +487,8 @@
                            (llm-set-resolver! load procedure)))
         (cons 'window (lambda args (parameterize ((current-load-param load))
                                      (apply llm-window args))))
+        (cons 'models (lambda args (parameterize ((current-load-param load))
+                                     (apply llm-models args))))
         (cons 'configure! (lambda (provider . config)
                             (parameterize ((current-load-param load))
                               (apply llm-configure! provider config))))))

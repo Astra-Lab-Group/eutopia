@@ -23,7 +23,8 @@ What the desktop shell is built with is not fixed here; this document fixes only
 (ui-prompt (session id) (text "…"))
 (ui-answer (question id) (selection ...))
 
-;; an event is one of: message, tool-call, result, question, done
+;; an event is one of: message, tool-call, result, done
+;; a question is a session/request, not an event — it is answered and settles the turn
 ;; the interface renders what arrives; it infers nothing about what has not arrived
 ```
 
@@ -64,6 +65,7 @@ The interface server is a separate process that:
 | Turns protocol messages into interface state | Read the harness's internal state |
 | Holds one or more sessions with the harness | Decide anything on the harness's behalf |
 | Pushes streaming updates to the browser | Cache data — it becomes a second source of truth |
+| Keeps its own interface state: tabs, where the user last read, an unread count | Store harness state — that is the harness's |
 
 **The server decides nothing for the user.** An approval, a cancellation, a session
 switch — each originates from the user, passes through the server, and reaches the
@@ -95,6 +97,13 @@ sequenceDiagram
 
 **The interface infers no state beyond the stream.** It displays what the harness pushes;
 a "thinking" indicator the interface invents is not part of the protocol.
+
+**What the interface derives from the stream is a projection, not an invention.** A status dot —
+working, needs-input, unread — is computed from what arrived; a state nothing said is a guess.
+
+**Each browser tab is a connection of its own.** A second tab on the same session is a second
+client: the session's ownership rules apply between them, and the tab that holds the turn is the
+one the walker sees named in a refusal.
 
 ## Capability gaps
 

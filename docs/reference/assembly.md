@@ -160,6 +160,27 @@ There is no separate search path for composition data.
 names a profile, so the expansion is a tree with a known depth rather than a graph that can
 contain a cycle.
 
+### One core bundle, and the profiles built on it
+
+**Every core component — everything a release ships up to 0.7.0 — lives in one bundle,
+`(eutopia bundle eutopia)`.** A profile does not re-list components; it names that bundle
+and adds what makes a form.
+
+| Profile | What it is for |
+|:--|:--|
+| `standard` | The bare form: the core bundle and nothing else |
+| `acp` | A deployment an orchestrating agent drives |
+| `web` | A deployment an interface drives: the core bundle plus the interface server |
+| `headless` | One task over the command line; the same core bundle |
+
+**A profile that does not cut a component out of the core bundle carries the whole
+protocol surface.** ACP, A2A and access are core components, so `standard`, `acp`, `web`
+and `headless` all have them.
+
+**Removing a component from an inherited bundle is not an operation yet.** A profile lists
+bundles and a patch replaces a row by id; there is no "drop this row" step, and none is
+required until something needs it.
+
 ## Resolution
 
 **Resolution is by name, not by path.** An instance document names a component; where its

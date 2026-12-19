@@ -57,7 +57,7 @@
    "               (endpoint \"memory://\") (window 200000))))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\")\n"
    "      (inject session))\n"
-   "    (component (id loop) (name eutopia-agent-loop) (version \"0.1.0\")\n"
+   "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\")\n"
    "      (inject agent llm session))\n"
    "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
    "    (component (id subagent) (name eutopia-subagent) (version \"0.1.0\")\n"

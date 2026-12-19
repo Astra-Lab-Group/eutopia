@@ -26,14 +26,16 @@
 ;; surface entry names the record entry it came from. An entry written by the model is on the
 ;; surface; an entry written for the record alone — a bookkeeping marker — is not."
 (define (on-surface? e)
-  (memq (entry-kind-of e) '(task reply tool-call tool-result summary conclusion)))
+  ;; `input` is a message a writer put into the conversation (steer, inject): it is a user
+  ;; message the model reads, not a bookkeeping marker (input-modes.md).
+  (memq (entry-kind-of e) '(task reply tool-call tool-result summary conclusion input)))
 
 ;; session.md §Projection: what the model is sent. A tool call belongs to the assistant turn
 ;; that made it, and only its result is a message of its own; a provider that received a
 ;; tool call as a `tool` message would have no assistant turn to attach it to.
 (define (entry->message e)
   (list (cons 'role (case (entry-kind-of e)
-                      ((task) 'user)
+                      ((task input) 'user)
                       ((reply tool-call conclusion summary) 'assistant)
                       ((tool-result) 'tool)
                       (else 'system)))

@@ -527,7 +527,7 @@ which is the claim this gate rests on.
 
 **What it proves.** A browser client can use every capability.
 
-**Components.** `eutopia-web`.
+**Components.** `eutopia-ui-server`, `eutopia-webui`.
 
 **Acceptance.** Every typical task from 0.1.0 through 0.5.0 can be done in a
 browser, and the interface process is not the harness process.
@@ -535,6 +535,20 @@ browser, and the interface process is not the harness process.
 **Brake.** If an interface feature can only be implemented by reading the
 harness's internal state, the protocol layer is missing a capability. Add the
 protocol, not a back door.
+
+**Design (decided before implementation).**
+
+- One bundle holds every core component; the profiles are `standard`, `acp`,
+  `web` (core + the interface server) and `headless`.
+- The transport is a library: the harness listens on stdio or a socket itself.
+- A browser tab is one protocol connection; a session has one writer at a time.
+- The protocol gains: `session/attach`, structured `session/update` with `seq`,
+  `session/request` shapes with three outcomes, `session/history`,
+  `session/list`, `session/models`, `session/select-model`, `session/fork`,
+  `session/rewind`.
+- The interface server is Guile's `(web server)` with SSE push and POST methods,
+  speaking JSON; the WebUI is TypeScript + React + Vite; the shell (0.7.0) is
+  Electron or Tauri.
 
 ## 0.7.0 — desktop interface
 

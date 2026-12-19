@@ -21,6 +21,7 @@ Assembly, §What a component is.
 |:--|:--|
 | `call` | Sends a request and returns the reply, or a failure |
 | `window` | The window this call travels with |
+| `models` | The models the deployment offers (its configuration's `models` entry) |
 | `configure!` | States the provider and configuration for this load |
 
 **The provider and configuration belong to the load: a second deployment configuring its own provider does not reconfigure the first.**
@@ -312,6 +313,22 @@ format said.
 is not silently adopted.
 
 ### The window of a model
+
+### The models a deployment offers
+
+**A deployment names its models in `config`, and the layer hands the list through.** Each
+entry carries its own description — id, provider, window, and optional reasoning efforts and
+label — as the document wrote it:
+
+```scheme
+(config ((format chat-completion) (endpoint "…") (model "chat-1") (window 128000)
+         (models (((id "chat-1") (provider "main") (window 128000))
+                  ((id "chat-2") (provider "main") (window 128000))))))
+```
+
+**A deployment that names no models offers none.** This layer does not invent a list, and a
+provider is not asked for one: `llm-models` answers the configuration's `models` entry, or the
+empty list. A surface that wants to offer a choice reads that list.
 
 **The window arrives with the configuration, and this layer holds the only default.** It is
 a property of the model, so the deployment states it once for the model in use; when the

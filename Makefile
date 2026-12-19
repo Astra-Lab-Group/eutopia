@@ -108,6 +108,10 @@ acceptance:
 	touch test/acp-profile.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src -L ../eutopia-extensions/src test/acp-profile.scm
 	@echo ""
+	@echo "# The direct wire as a working surface: protocol.md's own method names over a connection."
+	touch test/direct-profile.scm
+	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src -L ../eutopia-extensions/src test/direct-profile.scm
+	@echo ""
 	@echo "# The harness the standard profile assembles: a model drives a tool and a delegation."
 	touch test/harness-acceptance.scm
 	guile -L src -L ../eutopia-cordis/src -L ../eutopia-cli/src -L ../eutopia-tools/src -L ../eutopia-delegation/src -L ../eutopia-agency/src -L ../eutopia-execution/src -L ../eutopia-storage/src -L ../eutopia-protocol/src -L ../eutopia-security/src -L ../astra-norma/src -L ../eutopia-rsi/src -L ../eutopia-context/src -L ../eutopia-extensions/src test/harness-acceptance.scm

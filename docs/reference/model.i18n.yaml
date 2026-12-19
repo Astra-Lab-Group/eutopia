@@ -7,8 +7,8 @@
   en: ce2da648c96a3080
   zh: 396c46eee557e6b9
 /2/2:  # Model › The service
-  en: aab90b8fa4455e41
-  zh: 52ea8e54e4b4f4e5
+  en: 7c55597b7c38d858
+  zh: 8a1432e781273c8f
 /3/3:  # Model › Scope
   en: 3e4b8e03bc4f9794
   zh: 7671b743232b8b37
@@ -37,9 +37,12 @@
   en: 0fcb23fb380c2b38
   zh: 9a36b3bb3ecf508c
 /8/12/12:  # Model › Providers › The window of a model
-  en: c44e0d82f2de0373
-  zh: d6e2c6d4973d315d
-/8/13/13:  # Model › Providers › An overflow is a kind
+  en: e3b0c44298fc1c14
+  zh: e3b0c44298fc1c14
+/8/13/13:  # Model › Providers › The models a deployment offers
+  en: 20029c2781478c1c
+  zh: d529ba2f6bfe5d65
+/8/14/14:  # Model › Providers › An overflow is a kind
   en: ac159cd5563883e1
   zh: 583a0dc66a01c7d1
 /9/9:  # Model › Retry
