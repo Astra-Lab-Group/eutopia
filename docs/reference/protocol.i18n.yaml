@@ -4,11 +4,11 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Protocol
-  en: 03c9ab0d0277bdcb
+  en: c6742843e8dae3b2
   zh: 7e0c971a151bf4b6
 /2/2:  # Protocol › Scope
-  en: 1a0fd382ee1a7b8c
-  zh: 2e62be82803a9dbd
+  en: 7ed1f04b90f04c30
+  zh: 5463d3e1cd216ac8
 /3/3:  # Protocol › The interface
   en: 9d1e4427f3c35417
   zh: 4c6b3fd09505fe5a
@@ -16,11 +16,11 @@
   en: e8b0896878c10021
   zh: 01295c70ee03165d
 /5/5:  # Protocol › Session
-  en: 7ad397de983bd154
-  zh: 1a3f704beb849222
+  en: 6219381db1ceebab
+  zh: 05d4333dc9a84bdd
 /6/6:  # Protocol › Message classes
-  en: 103477424560817c
-  zh: eb06364d97f0500b
+  en: 8ad3ca809924e0d9
+  zh: ca6944f748874fb0
 /7/7:  # Protocol › Updates
   en: fce3564c3b552b47
   zh: 18f8cda3b0d06707
@@ -42,9 +42,9 @@
 /13/13:  # Protocol › Fork and rewind
   en: bf7fc350e14bf571
   zh: 317df824c331dbbf
-/14/14:  # Protocol › Capability discovery
-  en: 115c9099838996da
-  zh: eab5936fb892293b
+/14/14:  # Protocol › Handshake
+  en: 71009402f0d16cad
+  zh: 18f20dfb970c4d3f
 /15/15:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
@@ -52,5 +52,5 @@
   en: 6f5b79905bb2ba12
   zh: 34b16c3d97149c40
 /17/17:  # Protocol › Versioning
-  en: 1df4b39fddc98889
-  zh: f541057b3f84e160
+  en: 2b383b5c43de1b65
+  zh: a458e16090d71c80
