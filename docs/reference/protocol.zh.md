@@ -131,6 +131,12 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 | 客户端 → 服务端 | `session-select-model` | 为一个会话选择模型 |
 | 客户端 → 服务端 | `session-fork` | 在一个已完成的轮处分叉 |
 | 客户端 → 服务端 | `session-rewind` | 在一个已完成的轮处分叉，并以该分支为当前会话 |
+| 客户端 → 服务端 | `attachment-open` | 开始一次上传：媒体类型与总大小；回答 upload-id 与片大小 |
+| 客户端 → 服务端 | `attachment-chunk` | 一个上传的一片（index、base64 数据）；可重发、乱序、并发 |
+| 客户端 → 服务端 | `attachment-commit` | 结束一次上传：准入在这里跑，并回答一个引用（[附件](#附件)） |
+| 客户端 → 服务端 | `attachment-status` | 一个上传的哪些分片已收到（续传） |
+| 客户端 → 服务端 | `attachment-abort` | 丢掉一次废弃的上传 |
+| 客户端 → 服务端 | `attachment-get` | 读一个引用的字节，可选一段偏移与长度（范围读） |
 | 客户端 → 服务端 | `config-describe` | 该部署的配置，作为界面可展示的设置 —— [配置](configuration.zh.md) |
 | 客户端 → 服务端 | `config-set` | 改一个组件的一个配置字段 —— [配置](configuration.zh.md) |
 | 服务端 → 客户端 | `session-update` | 流式推送：文本增量、工具调用、工具结果、结束 |
@@ -265,6 +271,94 @@ reasoning efforts、label）；部署的文档命名它。
 **配置方法——`config-describe` 与 `config-set`——是一份单独的契约，[配置](configuration.zh.md)。**
 它们走本协议的线路，而本文不复述它们的语义：一条消息的信封属于协议，一次配置改动的含义属于
 配置。
+
+## 附件
+
+**一条消息带引用；字节以分片走同一条流。** 一个文件被 open，字节以编号的分片送上，commit
+回答一个引用，随后消息就引用它。消息的内容里永远只有一个引用、没有字节。
+
+```xml
+<attachment-open id="…">
+  <media-type>image/png</media-type>
+  <bytes>51200</bytes>
+</attachment-open>
+```
+```xml
+<attachment-open id="…"><result>
+  <upload-id>up-1</upload-id>
+  <chunk-size>1048576</chunk-size>
+</result></attachment-open>
+```
+
+**分片有编号，可以乱序到达、可以并发、可以重发。** `index` 是它在序列中的位置；同一个 index
+发两次不算错；若干分片可以在一条连接上、或在多条连接上同时在途。一个分片的 `data` 是 base64。
+
+```xml
+<attachment-chunk id="…">
+  <upload-id>up-1</upload-id>
+  <index>0</index>
+  <data>iVBORw0KGgo…</data>
+</attachment-chunk>
+```
+
+**分片的回答只说它已存下，不说完整与否。** commit 才是字节变成一个引用的地方——也是准入发生的
+地方（媒体类型、大小、内容与声明类型一致）。
+
+```xml
+<attachment-commit id="…">
+  <upload-id>up-1</upload-id>
+  <digest>…</digest>
+</attachment-commit>
+```
+```xml
+<attachment-commit id="…"><result>
+  <id>att-…</id>
+  <media-type>image/png</media-type>
+  <bytes>51200</bytes>
+  <digest>…</digest>
+</result></attachment-commit>
+```
+
+**续传先问哪些分片已经存下。** `attachment-status` 回答目前收到的 index 集合；客户端补发缺的。
+
+```xml
+<attachment-status id="…"><upload-id>up-1</upload-id></attachment-status>
+```
+
+**读回是一次范围读。** `attachment-get` 给一个引用，以及可选的一段偏移与长度；它回答那段字节。
+Range 是读侧的续传自身，也是下载能多连接、能续传的来由。
+
+```xml
+<attachment-get id="…">
+  <id>att-…</id>
+  <offset>0</offset>
+  <length>65536</length>
+</attachment-get>
+```
+
+**一条消息在 `<attachments>` 里列引用。** 提示带一个引用列表；一个把文件交给客户端的结果内容
+也带同样的。
+
+```xml
+<session-prompt id="…">
+  <session>s1</session>
+  <text>read this</text>
+  <attachments>
+    <attachment>
+      <id>att-…</id>
+      <media-type>image/png</media-type>
+      <bytes>51200</bytes>
+      <digest>…</digest>
+    </attachment>
+  </attachments>
+</session-prompt>
+```
+
+**废弃的上传用 abort 丢掉，不留在那里。** `attachment-abort` 丢掉已暂存的分片。
+
+**附件本身——它的准入、身份、生命周期——是
+[eutopia-attachment](https://github.com/Astra-Lab-Group/eutopia-storage/blob/master/docs/attachment.zh.md) 的契约。**
+本文只固定字节如何过这条线。
 
 ## 分叉与回退
 

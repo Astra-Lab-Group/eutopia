@@ -150,6 +150,12 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-select-model` | Choose the model for one session |
 | Client → server | `session-fork` | Branch a session at a completed turn |
 | Client → server | `session-rewind` | Fork at a completed turn and keep the branch as the current session |
+| Client → server | `attachment-open` | Begin an upload: media type and total size; answers an upload-id and chunk size |
+| Client → server | `attachment-chunk` | One numbered chunk of an upload (index, base64 data); may be repeated, out of order, concurrent |
+| Client → server | `attachment-commit` | Finish an upload: admission runs here, and a reference is answered ([Attachments](#attachments)) |
+| Client → server | `attachment-status` | Which chunk indices of an upload were received (resume) |
+| Client → server | `attachment-abort` | Drop an abandoned upload |
+| Client → server | `attachment-get` | Read a reference's bytes, optionally an offset and a length (range read) |
 | Client → server | `config-describe` | The deployment's configuration, as the settings a surface may show — [Configuration](configuration.md) |
 | Client → server | `config-set` | Change one configuration field of one component — [Configuration](configuration.md) |
 | Server → client | `session-update` | Stream: text delta, tool call, tool result, done |
@@ -296,6 +302,100 @@ authoritative, and discovery is an aid, never a requirement.
 [Configuration](configuration.md).** They travel on this protocol's wire, and this document
 does not restate their semantics: a message's envelope is Protocol's, a configuration
 change's meaning is Configuration's.
+
+## Attachments
+
+**A message carries a reference; the bytes travel in chunks on the same stream.** A file is
+opened, its bytes go up as numbered chunks, and a commit answers the reference the message
+then names. Nothing but a reference is ever inside a message's content.
+
+```xml
+<attachment-open id="…">
+  <media-type>image/png</media-type>
+  <bytes>51200</bytes>
+</attachment-open>
+```
+```xml
+<attachment-open id="…"><result>
+  <upload-id>up-1</upload-id>
+  <chunk-size>1048576</chunk-size>
+</result></attachment-open>
+```
+
+**Chunks are numbered, may arrive in any order, may be concurrent, and may be repeated.**
+`index` is the position in the sequence; sending an index twice is not an error; several
+chunks may be in flight at once over one connection or over several. A chunk's `data` is
+base64.
+
+```xml
+<attachment-chunk id="…">
+  <upload-id>up-1</upload-id>
+  <index>0</index>
+  <data>iVBORw0KGgo…</data>
+</attachment-chunk>
+```
+
+**A chunk's answer says it was stored, and nothing about completeness.** The commit is where
+the bytes become a reference — and where admission runs (media type, size, content matches
+the declared type).
+
+```xml
+<attachment-commit id="…">
+  <upload-id>up-1</upload-id>
+  <digest>…</digest>
+</attachment-commit>
+```
+```xml
+<attachment-commit id="…"><result>
+  <id>att-…</id>
+  <media-type>image/png</media-type>
+  <bytes>51200</bytes>
+  <digest>…</digest>
+</result></attachment-commit>
+```
+
+**Resuming asks which chunks are already stored.** `attachment-status` answers the indices
+received so far; a client sends the missing ones.
+
+```xml
+<attachment-status id="…"><upload-id>up-1</upload-id></attachment-status>
+```
+
+**Reading back is a range read.** `attachment-get` names a reference and, optionally, an
+offset and a length; it answers that slice of the bytes. Range is the read side's own
+resumption, and it is what makes a download multi-connection or resumable.
+
+```xml
+<attachment-get id="…">
+  <id>att-…</id>
+  <offset>0</offset>
+  <length>65536</length>
+</attachment-get>
+```
+
+**A message names references in `<attachments>`.** The prompt carries a list of references;
+so does a result's content that hands the client a file.
+
+```xml
+<session-prompt id="…">
+  <session>s1</session>
+  <text>read this</text>
+  <attachments>
+    <attachment>
+      <id>att-…</id>
+      <media-type>image/png</media-type>
+      <bytes>51200</bytes>
+      <digest>…</digest>
+    </attachment>
+  </attachments>
+</session-prompt>
+```
+
+**An abandoned upload is aborted, not left.** `attachment-abort` drops the staged chunks.
+
+**The attachment itself — its admission, identity, lifetime — is
+[eutopia-attachment](https://github.com/Astra-Lab-Group/eutopia-storage/blob/master/docs/attachment.md)'s
+contract.** This document fixes only how the bytes cross this wire.
 
 ## Fork and rewind
 
