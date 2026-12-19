@@ -15,7 +15,7 @@ fields are; that is the component's own contract. It does not define interface s
 (theme, view state): those belong to the interface server's surface contract, not to this
 one.
 
-The methods travel on the protocol's wire: one connection, one JSON-RPC transport. This
+The methods travel on the protocol's wire: one connection, the transport [Protocol](protocol.md) fixes. This
 document fixes their semantics; [Protocol](protocol.md) fixes how a message reaches the
 harness at all.
 

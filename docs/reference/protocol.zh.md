@@ -10,7 +10,7 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 内部如何实现这些消息；也不涉及客户端如何呈现。
 
 认证与授权是部署关切，不是协议。
-传输是一份库，不是一个进程：harness 在 stdio 或 socket 上监听，两种方式上是同样的行。
+传输是一份库，不是一个进程：harness 在 stdio 或 socket 上监听，两种方式上是同样的文档。
 
 ## 接口
 
@@ -25,8 +25,8 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 (protocol-list (protocol 'acp))
 (protocol-delete (session id))
 
-;; 线上的一条消息：方法、id，以及一个带类型的载荷
-(protocol-message (method "session/prompt") (id "7") (params ...))
+;; 线上的一条消息：用方法命名的元素，id 是它的属性
+(protocol-message (session-prompt (id "7") (session "s1") (text "…")))
 ```
 
 **宿主对线格式没有意见。** 它把 `(协议, 外部 id)` 映射到一个内部会话，并在这个映射上提供
@@ -40,23 +40,50 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 
 ## 传输
 
-**JSON-RPC 2.0，一条消息一行。** UTF-8，以换行结束，走 stdio 或 socket。
+**一条消息是一份 XML 文档。** 它的元素就是本协议的方法名：`session-prompt`、`config-set`、
+`session-update`。文档有唯一一个根元素，而一份完整的文档就是一条消息。
+
+**词汇表只有一个命名空间**：`https://eutopia.harness/ui-protocol/v1.0.0`（在根元素上声明；
+它是一个名字，不是一个要去取的地址）。
 
 | 项 | 值 |
 |:--|:--|
-| 传输 | 标准输入与标准输出，或一个流式 socket |
-| 编码 | JSON-RPC 2.0，一行一条 |
+| 传输 | 标准输入与标准输出，或一个 WebSocket |
+| 编码 | XML，一条消息一份完整文档（Scheme 里是 SXML） |
 | 方向 | 双向；服务端也可发起请求 |
 | 标准错误 | 诊断信息，不属于协议 |
 
+**属性是信封，元素是内容。** 一条消息携带的唯一属性是 `id`——哪条回复回答哪条请求——
+以及根上的命名空间声明。每个参数、每个结果字段都是子元素。本文写作 `message-id` 的字段，
+元素就是 `message-id`：名字一律用 kebab-case。
+
+**嵌套的值也是元素。** 对象是按它的键命名的子元素；列表是同一个名字重复出现的元素；
+标量是它的文本。
+
+```xml
+<session-prompt id="7" xmlns="https://eutopia.harness/ui-protocol/v1.0.0">
+  <session>s1</session>
+  <text>read this</text>
+</session-prompt>
+```
+
+**`id` 是唯一的属性**，也是把一条回复配到它的请求上的东西。一条回复带着请求的 `id` 和一个
+`<result>`（或 `<error>`）子元素；它不重复方法名。
+
+**一条消息是一份完整文档**，无论它是走标准输入还是走 WebSocket。走 WebSocket 时，一个 text
+帧承载一份文档；帧边界是投递保证，而文档唯一的根在流上是同一个边界。不需要换行结束符，也不会发它。
+
 **传输是一份库，不是网关进程。** 客户端经网络 socket 抵达 harness 时，是 harness 自己
-在那个 socket 上监听；线上的字节与 stdio 承载的是同样的行。两者之间没有单独的网关进程。
+在那个 socket 上监听；两者之间没有单独的网关进程。
+
+**在标准输入上，harness 是管道的那一端。** 启动 harness 的部署通过它的标准流过本协议：
+不用挑端口，也不出示凭据，因为只有启动这条管道的那个进程才能写它。
 
 **进入宿主的四条路。** 一个 ACP 客户端、一个 A2A 客户端、一个平台适配器，各自被自己的
 适配器翻译成宿主的操作；界面客户端（ui-server、TUI）直接说本协议，不需要适配器。
 
-**每条连接只有一个写者。** 回复与通知写在同一路流上，按产生的顺序写出，于是逐行读取的客户端在
-同一个地方、按顺序看到任务运行期间到达的更新，以及结束任务的结论。从两个线程写出的传输会把行拆开
+**每条连接只有一个写者。** 回复与通知写在同一路流上，按产生的顺序写出，于是逐份读取的文档在
+同一个地方、按顺序看到任务运行期间到达的更新，以及结束任务的结论。从两个线程写出的传输会把文档拆开
 交错，客户端读到的是哪一方都没发过的消息。
 
 **连接在推送的同时照常服务。** 服务端不会为了推送而停止读取。更新在产生时就写出；方法在其工作
@@ -69,10 +96,10 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 
 | 阶段 | 客户端做什么 | 服务端做什么 |
 |:--|:--|:--|
-| 建立 | 发 `session/new` | 分配会话标识，返回可用能力，并附着该连接 |
-| 推进 | 发 `session/prompt` | 流式返回消息与工具调用 |
-| 取消 | 发 `session/cancel` | 停止当前轮，保留已有记录 |
-| 关闭 | 发 `session/close` | 释放会话，记录保留在磁盘 |
+| 建立 | 发 `session-new` | 分配会话标识，返回可用能力，并附着该连接 |
+| 推进 | 发 `session-prompt` | 流式返回消息与工具调用 |
+| 取消 | 发 `session-cancel` | 停止当前轮，保留已有记录 |
+| 关闭 | 发 `session-close` | 释放会话，记录保留在磁盘 |
 
 **一个连接可以承载多个会话。** 会话之间不共享状态；一个会话的取消不影响另一个。
 
@@ -85,53 +112,53 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 
 | 方向 | 方法 | 用途 |
 |:--|:--|:--|
-| 客户端 → 服务端 | `session/new` | 建立会话（并附着到它） |
-| 客户端 → 服务端 | `session/attach` | 订阅一个已存在会话的流 |
-| 客户端 → 服务端 | `session/prompt` | 提交一个任务或追加一条消息（带输入模式） |
-| 客户端 → 服务端 | `session/cancel` | 取消当前轮 |
-| 客户端 → 服务端 | `session/close` | 关闭会话 |
-| 客户端 → 服务端 | `session/history` | 一个会话投影历史的一页 |
-| 客户端 → 服务端 | `session/list` | 会话摘要 |
-| 客户端 → 服务端 | `session/models` | 该部署提供的模型 |
-| 客户端 → 服务端 | `session/select-model` | 为一个会话选择模型 |
-| 客户端 → 服务端 | `session/fork` | 在一个已完成的轮处分叉 |
-| 客户端 → 服务端 | `session/rewind` | 在一个已完成的轮处分叉，并以该分支为当前会话 |
-| 客户端 → 服务端 | `config/describe` | 该部署的配置，作为界面可展示的设置 —— [配置](configuration.zh.md) |
-| 客户端 → 服务端 | `config/set` | 改一个组件的一个配置字段 —— [配置](configuration.zh.md) |
-| 服务端 → 客户端 | `session/update` | 流式推送：文本增量、工具调用、工具结果、结束 |
-| 服务端 → 客户端 | `session/request` | 请求客户端决定一件事（批准、回答问题） |
+| 客户端 → 服务端 | `session-new` | 建立会话（并附着到它） |
+| 客户端 → 服务端 | `session-attach` | 订阅一个已存在会话的流 |
+| 客户端 → 服务端 | `session-prompt` | 提交一个任务或追加一条消息（带输入模式） |
+| 客户端 → 服务端 | `session-cancel` | 取消当前轮 |
+| 客户端 → 服务端 | `session-close` | 关闭会话 |
+| 客户端 → 服务端 | `session-history` | 一个会话投影历史的一页 |
+| 客户端 → 服务端 | `session-list` | 会话摘要 |
+| 客户端 → 服务端 | `session-models` | 该部署提供的模型 |
+| 客户端 → 服务端 | `session-select-model` | 为一个会话选择模型 |
+| 客户端 → 服务端 | `session-fork` | 在一个已完成的轮处分叉 |
+| 客户端 → 服务端 | `session-rewind` | 在一个已完成的轮处分叉，并以该分支为当前会话 |
+| 客户端 → 服务端 | `config-describe` | 该部署的配置，作为界面可展示的设置 —— [配置](configuration.zh.md) |
+| 客户端 → 服务端 | `config-set` | 改一个组件的一个配置字段 —— [配置](configuration.zh.md) |
+| 服务端 → 客户端 | `session-update` | 流式推送：文本增量、工具调用、工具结果、结束 |
+| 服务端 → 客户端 | `session-request` | 请求客户端决定一件事（批准、回答问题） |
 
-**两个 `config/*` 方法走本线路，它们的语义属于[配置](configuration.zh.md)。** 它们出现在
+**两个 `config-*` 元素走本线路，它们的语义属于[配置](configuration.zh.md)。** 它们出现在
 这里，是因为一份消息类别表列出了一条连接能承载的每个方法；配置改动意味着什么的规则，在
 那份文档里。
 
-**`session/update` 是单向的。** 服务端推送，客户端不回应。一条任务期间会收到多条，
+**`session-update` 是单向的。** 服务端推送，客户端不回应。一条任务期间会收到多条，
 以最后一条携带的结束标记为终止。
 
-**`session/request` 是双向阻塞的。** 服务端发出后等待客户端答复；期间该会话不推进。
+**`session-request` 是双向阻塞的。** 服务端发出后等待客户端答复；期间该会话不推进。
 一个不答复的客户端会阻塞它自己的会话，不影响其他会话。
 
 ## 更新
 
-**每条 `session/update` 是一个具名对象，不是位置数组**，并携带 `seq`——一个在会话内递增的
+**每条 `session-update` 是一个具名对象，不是位置数组**，并携带 `seq`——一个在会话内递增的
 数字。客户端用 `seq` 排序、去重，以及确定 `attach` 的边界。
 
 | 种类 | 字段 |
 |:--|:--|
-| `message` | `role`、`text`、`messageId`、`delta`、`seq` |
+| `message` | `role`、`text`、`message-id`、`delta`、`seq` |
 | `tool-call` | `id`、`name`、`arguments`、`seq` |
 | `result` | `id`、`status`（ok、error、refused）、`content`、`seq` |
 | `done` | `state`（concluded、failed、cancelled）、`seq` |
 
-**消息是增量。** `delta: true` 标记一条消息的一段；同一条消息的各段共享 `messageId`，
+**消息是增量。** `delta: true` 标记一条消息的一段；同一条消息的各段共享 `message-id`，
 这一轮最后一条更新携带终止的 `done`。
 
-**没有 `question` 这种更新种类。** 服务端需要的决定是一条 `session/request`——它是往返，
+**没有 `question` 这种更新种类。** 服务端需要的决定是一条 `session-request`——它是往返，
 从不是单向更新。
 
 ## 请求
 
-**`session/request` 携带一个 `kind`（`approval` 或 `question`）和一个载荷对象。** 载荷是嵌套的
+**`session-request` 携带一个 `kind`（`approval` 或 `question`）和一个载荷对象。** 载荷是嵌套的
 对象，不是被转义的字符串。
 
 **批准点出操作、后果和选项。**
@@ -157,11 +184,11 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 
 ## 附着与历史
 
-**`session/attach { session, cursor?, limit? }` 把一个连接订阅到一个会话的流**，并回答一页
+**`session-attach { session, cursor?, limit? }` 把一个连接订阅到一个会话的流**，并回答一页
 它投影后的历史。
 
 ```
-session/attach { session, cursor?, limit? }
+session-attach { session, cursor?, limit? }
   → { items, cursor, has_more, seq }
 ```
 
@@ -170,15 +197,15 @@ session/attach { session, cursor?, limit? }
 | `items` | 投影后的消息，每条带 `seq` 与 `kind` |
 | `cursor` | 这一页最旧条目的起点；没有更早时为 `null` |
 | `has_more` | 更早是否还有条目 |
-| `seq` | 边界：这个连接之后收到的每条 `session/update` 的 `seq` 都更大 |
+| `seq` | 边界：这个连接之后收到的每条 `session-update` 的 `seq` 都更大 |
 
-**`session/new` 也会附着。** 建立会话的同时订阅了打开它的那个连接。
+**`session-new` 也会附着。** 建立会话的同时订阅了打开它的那个连接。
 
 **`cursor` 不透明，且绑定会话与顺序。** `limit` 默认 100、上限 500；`order` 是 `latest`
 （先往旧，默认）或 `oldest`。
 
-**`session/attach` 与 `session/history` 是分开的。** attach 的效应包含订阅；history 只读一页。
-`session/history { session, cursor, limit?, order? }` 接受同样的形状、回答同样的页字段。
+**`session-attach` 与 `session-history` 是分开的。** attach 的效应包含订阅；history 只读一页。
+`session-history { session, cursor, limit?, order? }` 接受同样的形状、回答同样的页字段。
 
 **陈旧的 cursor 回答 `reset`。** 当压缩或 rewind 改变了 cursor 所依据的历史时，回复携带
 `reset: true`，客户端从头重载。
@@ -187,15 +214,15 @@ session/attach { session, cursor?, limit? }
 传给 `attach`，于是可见的页止于那里，用户向下滚入未读的部分。`last_seen` 是界面的状态，
 从不是协议字段。
 
-**只取最近的一页。** 长会话是分页的：更早的条目由用户滚动时用 `session/history` 请求。
+**只取最近的一页。** 长会话是分页的：更早的条目由用户滚动时用 `session-history` 请求。
 大载荷以既有的引用（spill、attachment）传递，从不内联。
 
 ## 会话列表
 
-**`session/list` 返回摘要，每个会话一条。**
+**`session-list` 返回摘要，每个会话一条。**
 
 ```
-session/list { limit?, cursor? }  →  { items, cursor, has_more }
+session-list { limit?, cursor? }  →  { items, cursor, has_more }
 ```
 
 | 字段 | 来源 | 含义 |
@@ -213,10 +240,10 @@ session/list { limit?, cursor? }  →  { items, cursor, has_more }
 
 ## 模型
 
-**`session/models` 返回该部署提供的模型。** 列表中的模型携带自己的说明（provider、window、
+**`session-models` 返回该部署提供的模型。** 列表中的模型携带自己的说明（provider、window、
 reasoning efforts、label）；部署的文档命名它。
 
-**`session/select-model { session, provider, model, reasoning? }` 设置一个会话的模型。**
+**`session-select-model { session, provider, model, reasoning? }` 设置一个会话的模型。**
 `reasoning` 可选；省略时用部署的默认。
 
 **默认模型是部署的**（它的 ipsitas 文档），界面经配置去更新它，而不是经一个协议调用。
@@ -227,7 +254,7 @@ reasoning efforts、label）；部署的文档命名它。
 
 ## 配置
 
-**配置方法——`config/describe` 与 `config/set`——是一份单独的契约，[配置](configuration.zh.md)。**
+**配置方法——`config-describe` 与 `config-set`——是一份单独的契约，[配置](configuration.zh.md)。**
 它们走本协议的线路，而本文不复述它们的语义：一条消息的信封属于协议，一次配置改动的含义属于
 配置。
 
@@ -237,8 +264,8 @@ reasoning efforts、label）；部署的文档命名它。
 源记录原样保留供审计。
 
 ```
-session/fork   { session, at }          → { session: <new id> }
-session/rewind { session, at, text }    → { session: <new id> }
+session-fork   { session, at }          → { session: <new id> }
+session-rewind { session, at, text }    → { session: <new id> }
 ```
 
 **`at` 是被操作的那条用户输入的条目 id**（一条 `task` 条目）。新记录保留它之前的每一条；
@@ -255,7 +282,7 @@ rewind 随后追加新的用户输入（`text`），fork 不追加。
 
 ## 能力协商
 
-`session/new` 的响应携带服务端支持的能力集合：
+`session-new` 的响应携带服务端支持的能力集合：
 
 | 能力 | 含义 |
 |:--|:--|
@@ -277,20 +304,20 @@ sequenceDiagram
     participant C as 客户端
     participant S as 服务端
 
-    C->>S: session/new
+    C->>S: session-new
     S-->>C: sessionId + 能力集合
-    C->>S: session/prompt (task)
+    C->>S: session-prompt (task)
     loop 直到任务结束
-        S-->>C: session/update (文本增量)
-        S-->>C: session/update (工具调用)
+        S-->>C: session-update (文本增量)
+        S-->>C: session-update (工具调用)
         opt 需要用户决定
-            S->>C: session/request (approval)
+            S->>C: session-request (approval)
             C-->>S: 答复
         end
-        S-->>C: session/update (工具结果)
+        S-->>C: session-update (工具结果)
     end
-    S-->>C: session/update (结束)
-    C->>S: session/close
+    S-->>C: session-update (结束)
+    C->>S: session-close
 ```
 
 **每一步都在服务端进入会话记录之后才推送。** 客户端看到的顺序与记录的顺序一致；
@@ -298,18 +325,40 @@ sequenceDiagram
 
 ## 错误
 
-| 类别 | 何时 |
-|:--|:--|
-| 协议错误 | 消息不是合法 JSON-RPC，或方法不存在 |
-| 会话错误 | 会话标识不存在，或已关闭 |
-| 任务错误 | 一次任务因模型、工具或取消而失败 |
-| 归属错误 | `session-not-owned`：另一个连接持有这一轮 |
+**一次失败的调用用回复里的一个 `<error>` 子元素作答。** 它的 `<code>` 是共享名字集里的一个
+名字（gRPC 的状态名，用 kebab-case 书写），它的 `<data>` 带着属于这个名字的具体信息。
+不发数字码。
+
+| 类别 | 何时 | 码 |
+|:--|:--|:--|
+| 协议错误 | 不是合法 XML，或未知的元素 | `invalid-argument`、`unimplemented` |
+| 会话错误 | 会话标识不存在，或已关闭 | `not-found` |
+| 任务错误 | 一次任务因模型、工具或取消而失败 | `cancelled`、`internal`、`unavailable` |
+| 归属错误 | `session-not-owned`：另一个连接持有这一轮 | `aborted` |
 
 **任务错误不是协议错误。** 一个失败的任务仍然是一次成功的协议交互：会话保持可用，
 客户端可以继续追加消息。
 
-**归属错误点出谁持有这一轮、从何时起。** 客户端对它分支，而不是解析一句话，并告诉它的用户
-另一个窗口正持有这个会话。
+**一次拒绝在 `data` 里给出它的原因。** `session-not-owned` 是一个 `aborted` 错误的
+`data` 的 `reason`，旁边是持有者与起始时间：客户端对它分支，而不是解析一句话，并告诉
+它的用户另一个窗口正持有这个会话。
+
+```xml
+<error>
+  <code>aborted</code>
+  <message>another connection holds the turn</message>
+  <data>
+    <reason>session-not-owned</reason>
+    <holder>conn-2</holder>
+    <since>2026-12-19T12:00:00Z</since>
+  </data>
+</error>
+```
+
+**这套码是借来的，不是发明的**：gRPC 的状态名，`invalid-argument`、`not-found`、
+`permission-denied`、`unauthenticated`、`aborted`、`failed-precondition`、`cancelled`、
+`unavailable`、`internal`、`unimplemented`、`already-exists`、`out-of-range`、
+`resource-exhausted`、`deadline-exceeded`、`data-loss`、`unknown`。
 
 ## 版本
 
