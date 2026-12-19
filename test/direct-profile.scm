@@ -4,6 +4,10 @@
 ;;; (whose bundle carries protocol-direct), `boot-serve` with `#:surface 'direct` to make
 ;;; the driver of the direct wire, then protocol.md's own method names over the connection.
 ;;; A scripted model keeps the run offline and free.
+;;;
+;;; protocol.md §Transport: a message is one XML document; the method name is its element,
+;;; `id` the only attribute, every parameter and every result field a child element. The
+;;; first message on a connection is `hello`.
 
 (use-modules (srfi srfi-1)
              (ice-9 format)
@@ -60,16 +64,24 @@
                                                   (label "Scripted")))))))))
            port)))
 
-(define (call id method params)
-  (string-append
-   "{\"jsonrpc\":\"2.0\",\"id\":" (number->string id)
-   ",\"method\":\"" method "\",\"params\":" params "}\n"))
+;;; The wire, as protocol.md §Transport writes it: one complete XML document per message.
+
+(define *namespace* "https://eutopia.harness/ui-protocol/v0.0.1")
+
+(define (call id method children)
+  "One XML document: METHOD's element, ID its only attribute, CHILDREN its content."
+  (string-append "<" method " id=\"" id "\" xmlns=\"" *namespace* "\">"
+                 children
+                 "</" method ">"))
+
+(define (hello)
+  "The first message on a connection: the client's version, kind and capabilities."
+  (call "20261219_a3f19c2b7c4d8e9f" "hello"
+        (string-append "<protocol>0.0.1</protocol><kind>ui-server</kind>"
+                       "<capabilities><item>streaming</item></capabilities>")))
 
 (define (assq-ref alist key)
   (let ((p (assq key alist))) (and p (cadr p))))
-
-(define (lines-of text)
-  (string-split (string-trim-right text (integer->char 10)) (integer->char 10)))
 
 (define (serve-script script)
   (let* ((in (open-input-string script))
@@ -84,69 +96,88 @@
 (check-that "a direct client opens a session, prompts, streams a reply and closes"
   (let* ((text (serve-script
                 (string-append
-                 (call 1 "session/new" "{\"session\":\"client-key\"}")
-                 (call 2 "session/prompt" "{\"session\":\"client-key\",\"text\":\"a task\"}")
-                 (call 3 "session/close" "{\"session\":\"client-key\"}"))))
-         (lines (lines-of text))
-         (notifications (filter (lambda (l) (string-contains l "session/update")) lines))
-         (replies (filter (lambda (l) (string-contains l "\"id\"")) lines)))
-    (and (= 3 (length replies))
-         (string-contains text "\"id\":1")
-         (string-contains text "\"id\":2")
-         (string-contains text "\"id\":3")
-         (not (string-contains text "\"error\""))
-         (pair? notifications)
-         (every (lambda (l) (not (string-contains l "\"id\""))) notifications)
-         ;; a text delta is a message update with seq and delta
-         (string-contains (string-join notifications "") "\"kind\":\"message\"")
-         (string-contains (string-join notifications "") "\"seq\":1")
-         (string-contains (string-join notifications "") "Hel")
-         (string-contains (string-join notifications "") "lo")
-         ;; the stream arrived before the reply to the prompt
-         (< (string-contains text "session/update")
-            (string-contains text "\"id\":2"))
+                 (hello)
+                 (call "20261219_0000000000000001" "session-new" "<session>client-key</session>")
+                 (call "20261219_0000000000000002" "session-prompt"
+                       "<session>client-key</session><text>a task</text>")
+                 (call "20261219_0000000000000003" "session-close"
+                       "<session>client-key</session>")))))
+    (and
+     ;; three replies, each carrying the id it answers
+     (string-contains text "<session-new id=\"20261219_0000000000000001\"")
+     (string-contains text "<session-prompt id=\"20261219_0000000000000002\"")
+     (string-contains text "<session-close id=\"20261219_0000000000000003\"")
+     (not (string-contains text "<error>"))
+     ;; the stream: session-update elements, none carrying an id
+     (string-contains text "<session-update ")
+     (not (string-contains text "<session-update id="))
+     ;; a text delta is a message update with seq and delta
+     (string-contains text "<kind>message</kind>")
+     (string-contains text "<seq>1</seq>")
+     (string-contains text "Hel")
+     (string-contains text "lo")
+     ;; the stream arrived before the reply to the prompt
+     (< (string-contains text "<session-update ")
+        (string-contains text "<session-prompt id="))
+     #t)))
+
+(check-that "an off-shape id is refused, and the connection is not greeted by it"
+  (let* ((text (serve-script
+                (string-append (hello)
+                               (call "not-an-id" "session-list" "")))))
+    (and (string-contains text "<error>")
+         (string-contains text "id is not")
+         #t)))
+
+(check-that "before hello, nothing else is accepted"
+  (let* ((text (serve-script (call "20261219_0000000000000001" "session-list" ""))))
+    (and (string-contains text "<error>")
+         (string-contains text "hello first")
          #t)))
 
 (check-that "the direct wire lists the sessions it has"
   (let* ((text (serve-script
                 (string-append
-                 (call 1 "session/new" "{\"session\":\"client-key\"}")
-                 (call 2 "session/list" "{}")))))
-    (and (string-contains text "\"id\":2")
-         (string-contains text "\"internal\"")
-         (not (string-contains text "\"error\""))
+                 (hello)
+                 (call "20261219_0000000000000001" "session-new" "<session>client-key</session>")
+                 (call "20261219_0000000000000002" "session-list" "")))))
+    (and (string-contains text "<session-list id=\"20261219_0000000000000002\"")
+         (string-contains text "<internal>session-1</internal>")
+         (not (string-contains text "<error>"))
          #t)))
 
-
 (check-that "session/models answers the deployment's model list"
-  (let* ((text (serve-script (call 1 "session/models" "{}"))))
-    (and (string-contains text "\"id\":1")
-         (string-contains text "scripted")
-         (string-contains text "\"provider\":\"local\"")
-         (not (string-contains text "\"error\""))
+  (let* ((text (serve-script
+                (string-append (hello) (call "20261219_0000000000000001" "session-models" "")))))
+    (and (string-contains text "<id>scripted</id>")
+         (string-contains text "<provider>local</provider>")
+         (not (string-contains text "<error>"))
          #t)))
 
 (check-that "config/describe answers each component's configuration"
-  (let* ((text (serve-script (call 1 "config/describe" "{}"))))
-    (and (string-contains text "\"id\":1")
-         (string-contains text "llm")
+  (let* ((text (serve-script
+                (string-append (hello)
+                               (call "20261219_0000000000000001" "config-describe" "")))))
+    (and (string-contains text "<id>llm</id>")
          (string-contains text "direct-scripted")
          (string-contains text "scripted")
-         (not (string-contains text "\"error\""))
+         (not (string-contains text "<error>"))
          #t)))
 
 (check-that "config/set changes one field and the document keeps the rest"
-  (let* ((before (serve-script (call 1 "config/describe" "{}")))
+  (let* ((before (serve-script
+                  (string-append (hello)
+                                 (call "20261219_0000000000000001" "config-describe" ""))))
          (text (serve-script
                 (string-append
-                 (call 1 "config/set"
-                       "{\"component\":\"llm\",\"field\":\"model\",\"value\":\"changed\"}")
-                 (call 2 "config/describe" "{}"))))
+                 (hello)
+                 (call "20261219_0000000000000001" "config-set"
+                       "<component>llm</component><field>model</field><value>changed</value>")
+                 (call "20261219_0000000000000002" "config-describe" ""))))
          (doc (call-with-input-file document-path read)))
-    (and (string-contains before "\"model\":\"scripted\"")
-         (string-contains text "\"id\":1")
-         (string-contains text "\"result\":\"changed\"")
-         (string-contains text "\"model\":\"changed\"")
+    (and (string-contains before "<model>scripted</model>")
+         (string-contains text "<result>changed</result>")
+         (string-contains text "<model>changed</model>")
          (string-contains text "direct-scripted")
          (string-contains text "https://example.invalid/v1")
          ;; the document on disk changed one field and kept its other fields
@@ -158,17 +189,21 @@
          #t)))
 
 (check-that "config/describe describes a credential without disclosing it"
-  (let* ((text (serve-script (call 1 "config/describe" "{}"))))
-    (and (string-contains text "\"credential\":\"set\"")
+  (let* ((text (serve-script
+                (string-append (hello)
+                               (call "20261219_0000000000000001" "config-describe" "")))))
+    (and (string-contains text "<credential>set</credential>")
          (not (string-contains text "super-secret"))
          #t)))
 
 (check-that "config/set refuses a component the document does not configure"
   (let* ((before (call-with-input-file document-path read))
          (text (serve-script
-                (call 1 "config/set"
-                      "{\"component\":\"nonesuch\",\"field\":\"model\",\"value\":\"x\"}"))))
-    (and (string-contains text "\"error\"")
+                (string-append
+                 (hello)
+                 (call "20261219_0000000000000001" "config-set"
+                       "<component>nonesuch</component><field>model</field><value>x</value>")))))
+    (and (string-contains text "<error>")
          (equal? before (call-with-input-file document-path read))
          #t)))
 

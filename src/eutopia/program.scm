@@ -423,11 +423,11 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                           (lambda (k . a) #f))))))
   (define (document-read)
     (if manager
-        ((service-ref manager 'read) '())
+        ((service-ref manager 'read))
         (config-manager-read (list 'path doc-path))))
   (define (document-write doc)
     (if manager
-        ((service-ref manager 'write) doc '())
+        ((service-ref manager 'write) doc)
         (config-manager-write doc (list 'path doc-path))))
 
   (define (store! session)
