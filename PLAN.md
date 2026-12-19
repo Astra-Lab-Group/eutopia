@@ -597,10 +597,6 @@ unsettled:
   little; an upload that resumes a partial body (`PUT` with `Content-Range`, or a
   segmented upload) carries mid-state, expiry and concurrency with it. Deferred past
   0.1.0–0.7.0: an upload is one `PUT`, bounded by the attachment limit.
-- **Whether `id` must be a string.** It is an attribute of the element now, so it is text:
-  a client that sent `7` gets `7` back, not `7`-as-a-number. Whether the protocol should
-  also require a particular shape (a number written in decimal, a short opaque token) is
-  unsettled.
 - **A handshake.** A connection may want to state who it is and which versions and
   capabilities it speaks, so a client and a harness of different versions can still work
   together. Not in this pass; the protocol today takes compatibility from the method set

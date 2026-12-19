@@ -77,6 +77,13 @@ repeated elements of one name; a scalar is its text.
 carries the request's `id` and a `<result>` (or an `<error>`) child; it does not repeat the
 method name.
 
+**An `id` is `<YYYYMMDD>_<16 hex>`** — the UTC date the request was made, an underscore, and
+sixteen hexadecimal digits: `20261219_a3f19c2b7c4d8e9f`. It is a protocol-defined format:
+the date makes it readable in a log, the random part makes it unique, and a peer that reads
+an `id` off-shape refuses it rather than guessing. An `id` is unique within its connection —
+two requests in flight at once do not share one. The date is UTC because the machine's clock
+is UTC; a reader who wants local time converts when showing it.
+
 **One message is one complete document**, whether it travels on standard input or over a
 WebSocket. Over a WebSocket one text frame carries one document; the frame boundary is the
 delivery guarantee and the document's single root is the same boundary on a stream. No
