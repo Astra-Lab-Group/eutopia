@@ -344,12 +344,12 @@ Range 是读侧的续传自身，也是下载能多连接、能续传的来由�
   <session>s1</session>
   <text>read this</text>
   <attachments>
-    <attachment>
+    <item>
       <id>att-…</id>
       <media-type>image/png</media-type>
       <bytes>51200</bytes>
       <digest>…</digest>
-    </attachment>
+    </item>
   </attachments>
 </session-prompt>
 ```
@@ -392,11 +392,11 @@ rewind 随后追加新的用户输入（`text`），fork 不追加。
   <protocol>0.0.1</protocol>
   <kind>ui-server</kind>
   <capabilities>
-    <capability>streaming</capability>
-    <capability>tool-calls</capability>
-    <capability>approval</capability>
-    <capability>questions</capability>
-    <capability>cancel</capability>
+    <item>streaming</item>
+    <item>tool-calls</item>
+    <item>approval</item>
+    <item>questions</item>
+    <item>cancel</item>
   </capabilities>
 </hello>
 ```
@@ -416,7 +416,7 @@ rewind 随后追加新的用户输入（`text`），fork 不追加。
 | `questions` | 会向用户提问 |
 | `cancel` | 支持取消 |
 
-**`kind` 说出对端是什么**：`ui-server`、`tui`。客户端发自己的；服务端在回答里发自己的。
+**`kind` 说出对端是什么**：`ui-server`、`tui`、`harness`。客户端发自己的；服务端在回答里发自己的。
 
 **握手可以重复。** 客户端可以在任何时候再次发送 `hello`，新的回答取代上一次的约定。服务端在
 它能做的事变了的时候发出 `capability-refresh`——一个组件被加入或移除、一个插件被安装——客户端
