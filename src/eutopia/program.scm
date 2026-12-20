@@ -653,8 +653,12 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          (lambda ()
            ;; The sink is bound around the serve, not passed to it: the loop writes what the
            ;; model produces to the sink the connection owns, and the transport writes it.
-           (let ((sink (if (eq? key 'direct)
-                           ((service-ref surface 'notifier) 'session)
-                           ((service-ref surface 'notifier)))))
-             (parameterize ((current-event-sink sink))
-               ((service-ref surface 'serve))))))))
+           ;; A web deployment's server pushes through its own wire (the ui-server holds its
+           ;; own protocol connection), so it has no notifier to bind here.
+           (if (eq? key 'web)
+               ((service-ref surface 'serve))
+               (let ((sink (if (eq? key 'direct)
+                               ((service-ref surface 'notifier) 'session)
+                               ((service-ref surface 'notifier)))))
+                 (parameterize ((current-event-sink sink))
+                   ((service-ref surface 'serve)))))))))

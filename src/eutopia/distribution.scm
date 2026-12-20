@@ -16,4 +16,7 @@
 
 (define component-modules
   '((eutopia-sandbox . (eutopia confinement))
-    (eutopia-tool-fs . (eutopia tool-files))))
+    (eutopia-tool-fs . (eutopia tool-files))
+    ;; The interface server's module is named for what it does rather than for the component:
+    ;; `eutopia-ui-server` is provided by `(eutopia web)`.
+    (eutopia-ui-server . (eutopia web))))
