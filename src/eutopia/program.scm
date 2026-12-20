@@ -508,7 +508,11 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                              (cond ((null? xs) #f)
                                    ((string=? (entry-id-of (car xs)) cursor) i)
                                    (else (loop (cdr xs) (+ i 1)))))))
-                  (page (and idx (take (drop ordered idx) limit)))
+                  (page (and idx
+                             (let ((rest (drop ordered idx)))
+                               ;; (take '() n) throws in this srfi-1: an empty page is its
+                               ;; own answer, not an error.
+                               (if (null? rest) '() (take rest limit)))))
                   (more? (and idx page (< (+ idx (length page)) n)))
                   (next (and more?
                              (let ((rest (drop ordered (+ idx (length page)))))

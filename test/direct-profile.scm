@@ -142,7 +142,11 @@
                  (call "20261219_0000000000000001" "session-new" "<session>client-key</session>")
                  (call "20261219_0000000000000002" "session-list" "")))))
     (and (string-contains text "<session-list id=\"20261219_0000000000000002\"")
-         (string-contains text "<internal>session-1</internal>")
+         (string-contains text "<item>")
+         (string-contains text "<id>session-1</id>")
+         (string-contains text "<state>")
+         (string-contains text "<has_more>")
+         (string-contains text "<last-activity>")
          (not (string-contains text "<error>"))
          #t)))
 

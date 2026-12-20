@@ -11,5 +11,6 @@
   '((bundle eutopia)
     (component (id ui-server)
                (name eutopia-ui-server)
-               (version "0.3.0"))
+               (version "0.3.0")
+               (inject protocol-host))
     (serve web)))
