@@ -267,8 +267,18 @@ declaration that cannot be read is not the same as one that was never made."
       (let* ((host-svc (catch #t (lambda () (ctx-ref root 'eutopia-protocol-host))
                              (lambda (k . a) #f)))
              (host (and host-svc (let ((p (assq 'host (cdr host-svc)))) (and p (cdr p)))))
-             (surface (find (lambda (key) (catch #t (lambda () (ctx-ref root key)) (lambda (k . a) #f)))
-                            '(eutopia-protocol-direct eutopia-protocol-acp))))
+             ;; the document's serve clause names the surface: a `(serve web)` deployment
+             ;; is served by the interface server, which owns the wire the answerer must
+             ;; write on. The core bundle also carries protocol-direct, so a plain `find`
+             ;; over all three would pick the wrong connection.
+             (declared (catch #t (lambda () (composition-servers-of (loader-read (list 'path path))))
+                              (lambda (k . a) '())))
+             (surface (case (and (pair? declared) (car declared))
+                        ((web) 'eutopia-ui-server)
+                        ((acp) 'eutopia-protocol-acp)
+                        ((direct) 'eutopia-protocol-direct)
+                        (else (find (lambda (key) (ctx-ref/unchecked root key #f))
+                                    '(eutopia-ui-server eutopia-protocol-acp eutopia-protocol-direct))))))
         (when (and host surface)
           (let* ((svc (ctx-ref root surface))
                  (write! (let ((p (assq 'write-request (cdr svc)))) (and p (cdr p)))))
