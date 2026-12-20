@@ -15,6 +15,7 @@
   #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (eutopia assembly)
+  #:use-module (eutopia composition)
   #:use-module (eutopia agent)
   #:use-module (eutopia agent-loop)
   #:use-module (eutopia session)
@@ -628,26 +629,25 @@ rewind); #f appends nothing (a fork). The source record is untouched."
 (define* (boot-serve path #:optional surface)
   "PATH becomes a driver of the surface its document declares.
 
-   Answers #f when the document assembles no protocol surface — the deployment is one-shot,
-   and its entry is `boot`. Otherwise answers the procedure that serves the surface: it binds
-   events to the surface's own notifier on the current output port and serves until the input
-   ends."
+   The document's serve clauses decide which resident server it starts — `acp` (the ACP
+   adapter), `direct` (the harness's own wire) or `web` (the interface server) — and its
+   profile carries the default. Answers #f when the document declares no server: it is
+   one-shot, and its entry is `boot`. Otherwise answers the procedure that serves the
+   surface: it binds events to the surface's own notifier on the current output port and
+   serves until the input ends."
   (let* ((program (booted path))
          (root (program-field program 'root))
-         ;; Which surface is served: the document may declare more than one (the protocol
-         ;; host, protocol-acp and protocol-direct are all core components), and one
-         ;; connection can speak one wire. A deployment names its surface with `#:surface`;
-         ;; with none named, the ACP surface is served when the document has it, the direct
-         ;; wire otherwise.
-         (key (or surface
-                  (if (catch #t (lambda () (ctx-ref root 'eutopia-protocol-acp)) (lambda (k . a) #f))
-                      'acp
-                      (if (catch #t (lambda () (ctx-ref root 'eutopia-protocol-direct)) (lambda (k . a) #f))
-                          'direct
-                          #f))))
+         (doc (loader-read (list 'path path)))
+         ;; Which surface is served: what the document's serve clauses say. A caller may
+         ;; still name one with `#:surface` (a deployment that declares more than one, or a
+         ;; launcher that wants the direct wire); with none named the document's first
+         ;; serve is the one started.
+         (declared (composition-servers-of doc))
+         (key (or surface (and (pair? declared) (car declared))))
          (surface (and key (catch #t (lambda () (ctx-ref root (case key
                                                                  ((direct) 'eutopia-protocol-direct)
-                                                                 (else 'eutopia-protocol-acp))))
+                                                                 ((acp) 'eutopia-protocol-acp)
+                                                                 (else 'eutopia-ui-server))))
                                     (lambda (k . a) #f)))))
     (and surface
          (lambda ()

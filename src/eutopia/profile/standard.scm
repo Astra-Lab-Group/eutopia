@@ -1,9 +1,11 @@
-;;; (eutopia profile standard) — the assembly a release ships.
+;;; (eutopia profile standard) - the bare form: the core bundle and nothing else.
 ;;;
-;;; A profile is an ordered list of bundle names. Later bundles replace earlier rows by id,
-;;; so the order is what a deployment that patches the profile inherits.
+;;; assembly.md §One core bundle, and the profiles built on it: the core bundle carries every
+;;; core component (including the protocol surface), so `standard` needs no `serve` clause;
+;;; a deployment that wants no surface patches it out.
 
 (define-module (eutopia profile standard)
-  #:export (profile-bundles))
+  #:export (profile))
 
-(define profile-bundles '(base core improvement tools long-task))
+(define profile
+  '((bundle eutopia)))

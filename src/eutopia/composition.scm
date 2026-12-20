@@ -25,7 +25,9 @@
             composition-compose
             composition-row-id composition-row-name composition-row-version
             composition-row-module composition-row-inject composition-row-config
-            composition-rows-of))
+            composition-rows-of
+            profile-form-of profile-servers-of profile-bundles-of profile-added-rows
+            composition-servers-of))
 
 ;; ---------------------------------------------------------------------------
 ;; A row
@@ -61,11 +63,12 @@
 ;; Step 1 — expand
 ;; ---------------------------------------------------------------------------
 
-;; assembly.md §Bundles and profiles are modules: a profile is a module that exports an
-;; ordered list of bundle names, and a bundle is a module that exports its rows. Both are
-;; resolved by the same rule as a component, so there is one search path, not two.
-(define (profile-bundles-of name)
-  "The bundle names PROFILE lists, or a construction failure."
+;; assembly.md §Bundles and profiles are modules: a profile is a module that exports one
+;; value, `profile` — a form of clauses. A bundle is a module that exports its rows.
+;; Both are resolved by the same rule as a component, so there is one search path, not two.
+
+(define (profile-form-of name)
+  "The form PROFILE is: a list of clauses, or a construction failure."
   (let* ((module-name (list 'eutopia 'profile name))
          (iface (catch #t
                   (lambda () (resolve-interface module-name))
@@ -73,11 +76,36 @@
     (unless iface
       (throw 'composition-no-profile
              (format #f "no profile named ~a (looked for ~a)" name module-name)))
-    (let ((v (module-variable iface 'profile-bundles)))
+    (let ((v (module-variable iface 'profile)))
       (unless v
         (throw 'composition-no-profile
-               (format #f "the profile ~a exports no profile-bundles" name)))
+               (format #f "the profile ~a exports no profile" name)))
       (variable-ref v))))
+
+;; A profile's form is a list of clauses, each a list whose head is the clause:
+;;
+;;   (bundle NAME)                  a bundle whose rows this profile stacks, in order
+;;   (component (id ...) ...)       a row this profile adds, or replaces by id, with config
+;;   (serve NAME)                   a resident server this profile starts (acp, direct, web)
+;;
+;; A profile is layered: `standard` is the bare form, `acp` adds what makes it reachable
+;; over ACP, `web` what makes it reachable by an interface. Later clauses win where ids or
+;; server names collide.
+(define (profile-clauses-of form clause)
+  "The clauses of a profile form whose head is CLAUSE."
+  (filter (lambda (c) (and (pair? c) (eq? (car c) clause))) form))
+
+(define (profile-bundles-of name)
+  "The bundle names the profile form names, in the order it names them."
+  (map cadr (profile-clauses-of (profile-form-of name) 'bundle)))
+
+(define (profile-added-rows name)
+  "The rows a profile adds: its `(component ...)` clauses, each already a row."
+  (profile-clauses-of (profile-form-of name) 'component))
+
+(define (profile-servers-of name)
+  "The resident servers a profile starts, its `(serve NAME)` clauses."
+  (map cadr (profile-clauses-of (profile-form-of name) 'serve)))
 
 (define (bundle-rows-of name)
   "The rows BUNDLE exports, or a construction failure."
@@ -135,15 +163,22 @@
     (cond
      (profile
       ;; A later bundle's row with an id already present replaces the earlier one: the last
-      ;; writer wins, and the order is the document's.
-      (fold (lambda (bundle-name acc)
-              (fold (lambda (row acc)
-                      (let ((id (row-field row 'id)))
-                        (cons row (remove (lambda (r) (eq? (row-field r 'id) id)) acc))))
-                    acc
-                    (bundle-rows-of bundle-name)))
-            '()
-            (reverse (profile-bundles-of profile))))
+      ;; writer wins, and the order is the document's. A profile's own `(component ...)`
+      ;; clauses come after its bundles, so they add or replace rows on top of them.
+      (let ((stacked
+             (fold (lambda (bundle-name acc)
+                     (fold (lambda (row acc)
+                             (let ((id (row-field row 'id)))
+                               (cons row (remove (lambda (r) (eq? (row-field r 'id) id)) acc))))
+                           acc
+                           (bundle-rows-of bundle-name)))
+                   '()
+                   (reverse (profile-bundles-of profile)))))
+        (fold (lambda (entry acc)
+                (let ((id (row-field entry 'id)))
+                  (cons entry (remove (lambda (r) (eq? (row-field r 'id) id)) acc))))
+              stacked
+              (reverse (profile-added-rows profile)))))
      ((pair? direct) direct)
      (else (throw 'composition-empty "a document names neither a profile nor components")))))
 
@@ -413,6 +448,21 @@
 ;; ---------------------------------------------------------------------------
 ;; The composition
 ;; ---------------------------------------------------------------------------
+
+(define (composition-servers-of doc)
+  "The resident servers a document declares: the serve clauses its profile form names,
+   replaced or extended by the document's own `(serve NAME)` clauses. An ipsitas that names
+   no serve has only its profile's.
+
+   At the top level `(serve acp)` is one value (`document-field` returns its tail), so the
+   walk accepts a bare name as well as a list of them."
+  (let ((profile (document-value doc 'profile))
+        (own (document-field doc 'serve)))
+    (append (if profile (profile-servers-of profile) '())
+            (cond ((not own) '())
+                  ((pair? own) (map (lambda (s) (if (pair? s) (cadr s) s))
+                                    own))
+                  (else '())))))
 
 (define (composition-compose doc)
   "A document becomes rows. No module is opened by this call beyond reading a profile or a

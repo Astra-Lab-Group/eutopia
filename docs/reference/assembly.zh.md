@@ -114,19 +114,28 @@ bundle 逐个施加 patch，它的效果就会取决于它恰好落在哪个 bun
 
 ### bundle 与 profile 是模块
 
-**一个 bundle 是一个导出它的行的模块；一个 profile 是一个导出有序 bundle 名列表的模块。**
+**一个 bundle 是一个导出它的行的模块；一个 profile 是一个导出一个值 `profile` 的模块：
+一张由子句组成的表单。**
 
 ```scheme
-;; (eutopia bundle base) —— 共享核心
-(define-module (eutopia bundle base) #:export (bundle-rows))
+;; (eutopia bundle eutopia) —— 唯一的那个核心 bundle
+(define-module (eutopia bundle eutopia) #:export (bundle-rows))
 (define bundle-rows
   '((component (id llm) (name eutopia-llm) (version "0.1.0") ...)
     (component (id terminal) (name eutopia-tool-terminal) ...)))
 
 ;; (eutopia profile acp) —— 一份可复用装配
-(define-module (eutopia profile acp) #:export (profile-bundles))
-(define profile-bundles '(base acp-app))
+(define-module (eutopia profile acp) #:export (profile))
+(define profile
+  '((bundle eutopia)       ;; 这张表单叠加的 bundle，按顺序
+    (component ...)         ;; 这张表单追加、或按 id 替换的一行，可带 config
+    (serve acp)))           ;; 这张表单拉起的常驻服务端
 ```
+
+**profile 的表单是分层的。** 一条子句是一个列表，它的头说明它在做什么：`(bundle NAME)`
+叠加一个 bundle 的行，`(component ...)` 追加一行或按 id 替换一行（和部署的 patch 用同一
+条合并规则），`(serve NAME)` 拉起一个常驻服务端。后写的子句在 id 或服务端名冲突处胜出，
+于是 profile 立在它命名的 bundle 之上，正如部署立在它的 profile 之上。
 
 **为什么用模块而不是另一种文件格式。** `instance.md` 为整份文档规定了一条求值规则；用另一种
 语法写的 bundle 会是同一类值的第二条规则。模块还携带它自己的身份：Guile 把一个模块名解析到
@@ -140,13 +149,17 @@ bundle 逐个施加 patch，它的效果就会取决于它恰好落在哪个 bun
 
 | profile | 它是为什么 |
 |:--|:--|
-| `standard` | 裸形态：核心 bundle，别无他物 |
-| `acp` | 一个由编排智能体驱动的部署 |
-| `web` | 一个由界面驱动的部署：核心 bundle 加界面服务器 |
-| `headless` | 命令行上的一次性任务；同样是那个核心 bundle |
+| `standard` | 裸形态：核心 bundle，没有常驻服务端 |
+| `acp` | 一个由编排智能体驱动的部署：核心 bundle，加 `(serve acp)` |
+| `web` | 一个由界面驱动的部署：核心 bundle，加 `(serve web)` |
+| `headless` | 命令行上的一次性任务：核心 bundle，没有服务端 |
 
 **不从核心 bundle 里裁掉组件的 profile 带着完整的协议表面。** ACP、A2A 与 access 是核心
 组件，所以 `standard`、`acp`、`web`、`headless` 都有它们。
+
+**`serve` 命名部署拉起的常驻服务端。** profile 的 `(serve NAME)` 子句说它拉起哪一个
+——`acp`、`direct` 或 `web`——部署自己的 `(serve NAME)` 子句追加到或替换掉它 profile 的那条。
+`boot-serve` 读这份声明：没有 serve 子句的文档是一次性的，入口是 `boot`。
 
 **从继承来的 bundle 里移除一个组件，目前不是一个操作。** profile 列 bundle，patch 按 id
 替换一行；没有「删掉这一行」这一步，在有人需要之前也不需要。

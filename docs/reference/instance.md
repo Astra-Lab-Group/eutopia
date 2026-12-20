@@ -59,17 +59,20 @@ assembled, who this deployment is, and how this deployment differs from the stan
 |:--|:--|:--|
 | Component | One row in `components` | Yes |
 | Bundle | A reusable group of rows | Yes |
-| Profile | An ordered list of bundles | Yes |
+| Profile | A reusable form of clauses | Yes |
 | **Ipsitas** | `(instance ...)` in this document | **No** |
 | Patch | `(patch ...)` in this document | **No** |
 
 **A bundle is a set of rows that belong together**: a shared core, an entry surface, a
-distribution's own additions. A bundle is a file, and a profile names the bundles it stacks.
+distribution's own additions. A bundle is a file, and a profile is a file that names bundles
+and adds what makes a form — more components, or a server it starts. (A profile is a module
+too; the form is spelled out in assembly.md §Bundles and profiles are modules.)
 
 ```scheme
-;; acp.profile.scm — reusable
-(profile acp
-  (bundles base acp-app astra-harness))
+;; eutopia/profile/acp.scm — reusable
+(define profile
+  '((bundle eutopia)     ;; the bundles this form stacks
+    (serve acp)))        ;; the resident server it starts
 ```
 
 ```scheme

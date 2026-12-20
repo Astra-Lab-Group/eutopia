@@ -131,20 +131,29 @@ is a construction failure, and there is no empty profile to fall back to.
 
 ### Bundles and profiles are modules
 
-**A bundle is a module that exports its rows; a profile is a module that exports an ordered
-list of bundle names.**
+**A bundle is a module that exports its rows; a profile is a module that exports one value,
+`profile`: a form of clauses.**
 
 ```scheme
-;; (eutopia bundle base) — the shared core
-(define-module (eutopia bundle base) #:export (bundle-rows))
+;; (eutopia bundle eutopia) — the one core bundle
+(define-module (eutopia bundle eutopia) #:export (bundle-rows))
 (define bundle-rows
   '((component (id llm) (name eutopia-llm) (version "0.1.0") ...)
     (component (id terminal) (name eutopia-tool-terminal) ...)))
 
 ;; (eutopia profile acp) — a reusable assembly
-(define-module (eutopia profile acp) #:export (profile-bundles))
-(define profile-bundles '(base acp-app))
+(define-module (eutopia profile acp) #:export (profile))
+(define profile
+  '((bundle eutopia)       ;; the bundles the form stacks, in order
+    (component ...)         ;; a row this form adds or replaces by id, with config
+    (serve acp)))           ;; a resident server this form starts
 ```
+
+**A profile's form is layered.** A clause is a list whose head names what it does: `(bundle
+NAME)` stacks a bundle's rows, `(component ...)` adds a row or replaces one by id (the same
+merge rule a deployment's patch uses), `(serve NAME)` starts a resident server. Later clauses
+win where ids or server names collide, so a profile stands on the bundles it names the way a
+deployment stands on its profile.
 
 **Why a module rather than a separate file format.** `instance.md` states one evaluation rule
 for the whole document; a bundle in another syntax would be a second rule for the same kind
@@ -168,14 +177,19 @@ and adds what makes a form.
 
 | Profile | What it is for |
 |:--|:--|
-| `standard` | The bare form: the core bundle and nothing else |
-| `acp` | A deployment an orchestrating agent drives |
-| `web` | A deployment an interface drives: the core bundle plus the interface server |
-| `headless` | One task over the command line; the same core bundle |
+| `standard` | The bare form: the core bundle and no resident server |
+| `acp` | A deployment an orchestrating agent drives: the core bundle, and `(serve acp)` |
+| `web` | A deployment an interface drives: the core bundle, and `(serve web)` |
+| `headless` | One task over the command line: the core bundle and no server |
 
 **A profile that does not cut a component out of the core bundle carries the whole
 protocol surface.** ACP, A2A and access are core components, so `standard`, `acp`, `web`
 and `headless` all have them.
+
+**`serve` names a resident server the deployment starts.** A profile's `(serve NAME)`
+clause says which — `acp`, `direct` or `web` — and a deployment's own `(serve NAME)` clause
+adds to or replaces its profile's. `boot-serve` reads the declaration: a document with no
+serve clause is one-shot, and its entry is `boot`.
 
 **Removing a component from an inherited bundle is not an operation yet.** A profile lists
 bundles and a patch replaces a row by id; there is no "drop this row" step, and none is
