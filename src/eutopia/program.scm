@@ -362,6 +362,17 @@ declaration that cannot be read is not the same as one that was never made."
 
 (define *session-clone-counter* 0)
 
+(define (fresh-session-id)
+  "A fresh session identifier: the UTC date, an underscore, sixteen hex digits - the shape
+   protocol.md §Transport gives an id (the wire's id-valid? refuses anything else)."
+  (let* ((day (strftime "%Y%m%d" (gmtime (current-time))))
+         (hex "0123456789abcdef"))
+    (string->symbol
+     (let loop ((n 16) (acc '()))
+       (if (zero? n)
+           (string-append day "_" (list->string acc))
+           (loop (- n 1) (cons (string-ref hex (random 16)) acc)))))))
+
 (define (clone-session-into records registry store! session at text)
   "protocol.md §Fork and rewind: a new session whose record keeps every entry before AT (the
 entry id of the user input being acted on). TEXT non-#f appends it as the new user input (a
@@ -377,8 +388,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
     (when text
       ((service-ref records 'append) fresh
        (session-entry (kind 'task) (content text) (producer 'user))))
-    (set! *session-clone-counter* (+ *session-clone-counter* 1))
-    (let* ((id (+ 100000 (* 10 (current-time)) *session-clone-counter*))
+    (let* ((id (fresh-session-id))
            (created (apply (service-ref registry 'create)
                            (list (list 'session fresh)
                                  (list 'config (list (list 'id 'agent)))))))
@@ -579,15 +589,20 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                              ;; The page is answered in that order too (webui folds items
                              ;; chronologically): `latest` selected the newest page, not a
                              ;; newest-first list.
-                             (map (lambda (e)
-                                    (entry->update
-                                     (let loop ((xs surface) (i 1))
-                                       (cond ((null? xs) 0)
-                                             ((eq? (car xs) e) i)
-                                             (else (loop (cdr xs) (+ i 1)))))
-                                     e))
-                                  (if (eq? order 'latest) (reverse page) page))
-                             '()))
+                             (list->vector
+                              (map (lambda (e)
+                                     (entry->update
+                                      (let loop ((xs surface) (i 1))
+                                        (cond ((null? xs) 0)
+                                              ((eq? (car xs) e) i)
+                                              (else (loop (cdr xs) (+ i 1)))))
+                                      e))
+                                   (if (eq? order 'latest) (reverse page) page)))
+                             (vector)))
+                   ;; protocol-host.scm: a list of objects is written as an array only when it
+                   ;; is a vector - a one-element list would be read as one alist object. The
+                   ;; items page is a vector so the wire writes repeated <item> elements with
+                   ;; one element too.
                    (cons 'cursor next)
                    (cons 'has_more more?)
                    (cons 'reset (not idx))))))
