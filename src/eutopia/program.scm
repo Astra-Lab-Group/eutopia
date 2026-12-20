@@ -19,6 +19,7 @@
   #:use-module (eutopia agent)
   #:use-module (eutopia agent-loop)
   #:use-module (eutopia session)
+  #:use-module (eutopia history-projection)
   #:use-module (eutopia session-persistence)
   #:use-module (eutopia loader)
   #:use-module (eutopia config-manager)
@@ -340,6 +341,10 @@ declaration that cannot be read is not the same as one that was never made."
 ;;   (session (record . r) (agent . entry) (handle . h))
 ;; and the entry to this module returns (open prompt live? close).
 
+(define (session-id-text id)
+  "The session id as the text a file name is made of: a string as it is, a number its digits, a symbol its name."
+  (cond ((string? id) id) ((number? id) (number->string id)) ((symbol? id) (symbol->string id)) (else (format #f "~a" id))))
+
 (define (session-field s key)
   "KEY's value in session S."
   (let ((p (and (pair? s) (eq? (car s) 'session) (assq key (cdr s)))))
@@ -398,6 +403,20 @@ rewind); #f appends nothing (a fork). The source record is untouched."
     (cons (list field value) (cdr config)))
    (else (cons (car config) (set-config-field (cdr config) field value)))))
 
+(define *deployment-event-sink* #f)
+
+(define (deployment-event-sink-set! sink)
+  "Remember the deployment's event sink. The loop's `current-event-sink` is a thread-local
+   parameter, and a prompt may run on a thread the deployment did not create (a protocol
+   connection's thread), so the sink is kept here and bound where the loop actually runs."
+  (set! *deployment-event-sink* sink))
+
+(define (with-deployment-event-sink thunk)
+  "Run THUNK (a prompt's loop work) with the deployment's event sink bound."
+  (if *deployment-event-sink*
+      (parameterize ((current-event-sink *deployment-event-sink*)) (thunk))
+      (thunk)))
+
 (define (make-session-source loop registry records state-dir . rest)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
@@ -437,7 +456,9 @@ rewind); #f appends nothing (a fork). The source record is untouched."
       (catch #t
         (lambda ()
           (ensure-dir! state-dir)
-          (session-store record (list 'path (string-append state-dir "/" (number->string id) ".scm"))))
+          ;; the session id is the protocol's id shape (<YYYYMMDD>_<16 hex>) or a number,
+          ;; whichever the backend minted: its text is the file's name.
+          (session-store record (list 'path (string-append state-dir "/" (session-id-text id) ".scm"))))
         (lambda (k . a) #f))
       session))
   (let ((n 0))
@@ -469,8 +490,10 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                         ((service-ref loop 'submit!) entry mode text)
                         (store! session)
                         (if (eq? mode 'interrupt) 'done 'accepted))
-                      (let ((outcome (apply (service-ref loop 'run) entry
-                                            (list (list 'task text)))))
+                      (let ((outcome (with-deployment-event-sink
+                                       (lambda ()
+                                         (apply (service-ref loop 'run) entry
+                                                (list (list 'task text)))))))
                         (store! session)
                         (unpack outcome)))))))
    (cons 'resume
@@ -478,7 +501,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
            ;; Load the record written at <state-dir>/<id>.scm and open an agent over it: a
            ;; session that outlives the process is one a later process picks up, and its next
            ;; prompt continues the conversation the record holds.
-           (let* ((p (string-append state-dir "/" (number->string id) ".scm"))
+           (let* ((p (string-append state-dir "/" (session-id-text id) ".scm"))
                   (record (session-load (list 'path p)))
                   (created (apply (service-ref registry 'create)
                                   (list (list 'session record)
@@ -512,18 +535,32 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                              (let ((rest (drop ordered idx)))
                                ;; (take '() n) throws in this srfi-1: an empty page is its
                                ;; own answer, not an error.
-                               (if (null? rest) '() (take rest limit)))))
+                               ;; this srfi-1's take throws when the list is shorter than
+                               ;; the count too: take at most what is there.
+                               (take rest (min limit (length rest))))))
                   (more? (and idx page (< (+ idx (length page)) n)))
                   (next (and more?
                              (let ((rest (drop ordered (+ idx (length page)))))
                                (and (pair? rest) (entry-id-of (car rest)))))))
+             ;; protocol.md 6Attach and history: items are projected messages, each with
+             ;; seq and kind (6Updates names message / tool-call / result / done). The seq of
+             ;; an item is its position in the whole session's surface, oldest first, so
+             ;; the same entry keeps the same seq whichever page it is read on.
              (list (cons 'items
                          (if page
+                             ;; protocol.md §Updates: seq increases within the session; an
+                             ;; item's seq is its surface position, oldest first (1-based).
+                             ;; The page is answered in that order too (webui folds items
+                             ;; chronologically): `latest` selected the newest page, not a
+                             ;; newest-first list.
                              (map (lambda (e)
-                                    (list (cons 'kind (symbol->string (entry-kind-of e)))
-                                          (cons 'id (entry-id-of e))
-                                          (cons 'entry e)))
-                                  page)
+                                    (entry->update
+                                     (let loop ((xs surface) (i 1))
+                                       (cond ((null? xs) 0)
+                                             ((eq? (car xs) e) i)
+                                             (else (loop (cdr xs) (+ i 1)))))
+                                     e))
+                                  (if (eq? order 'latest) (reverse page) page))
                              '()))
                    (cons 'cursor next)
                    (cons 'has_more more?)
@@ -657,12 +694,13 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          (lambda ()
            ;; The sink is bound around the serve, not passed to it: the loop writes what the
            ;; model produces to the sink the connection owns, and the transport writes it.
-           ;; A web deployment's server pushes through its own wire (the ui-server holds its
-           ;; own protocol connection), so it has no notifier to bind here.
-           (if (eq? key 'web)
-               ((service-ref surface 'serve))
-               (let ((sink (if (eq? key 'direct)
-                               ((service-ref surface 'notifier) 'session)
-                               ((service-ref surface 'notifier)))))
-                 (parameterize ((current-event-sink sink))
-                   ((service-ref surface 'serve)))))))))
+           ;; A web deployment's interface server writes a session-update on its own protocol
+           ;; wire, the way the direct wire's notifier does: the loop's event sink is bound
+           ;; around the serve for every surface, so what the model produces reaches the
+           ;; browser as it arrives.
+           (let ((sink (if (eq? key 'direct)
+                           ((service-ref surface 'notifier) 'session)
+                           ((service-ref surface 'notifier)))))
+             (deployment-event-sink-set! sink)
+             (parameterize ((current-event-sink sink))
+               ((service-ref surface 'serve))))))))
