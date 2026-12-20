@@ -167,5 +167,37 @@
       (assembly-stop instance)
       (if (and session projection) #t #f))))
 
+;;; ---------------------------------------------------------------------------
+;;; A profile is a form of clauses: bundles, components it adds, servers it starts.
+;;; ---------------------------------------------------------------------------
+
+;;; assembly.md (Bundles and profiles are modules): a profile's form is a list of clauses.
+;;; The acp profile carries (serve acp), the web profile (serve web); a deployment's own
+;;; (serve NAME) adds to or replaces its profile's.
+(check-that "a profile's serve clause is the server the document starts"
+  (let ((servers (composition-servers-of
+                  (a-document (list 'profile 'acp)))))
+    (and (memq 'acp servers) #t)))
+
+(check-that "the web profile starts the interface server"
+  (let ((servers (composition-servers-of (a-document (list 'profile 'web)))))
+    (and (memq 'web servers) #t)))
+
+(check-that "the standard profile starts no server"
+  (let ((servers (composition-servers-of (a-document (list 'profile 'standard)))))
+    (null? servers)))
+
+(check-that "a deployment's serve clause adds to its profile's"
+  (let ((servers (composition-servers-of
+                  (a-document (list 'profile 'acp) (list 'serve 'direct)))))
+    (and (memq 'acp servers) (memq 'direct servers) #t)))
+
+(check-that "a profile whose form names a component clause carries that row"
+  ;; `base` is the four-row minimal form: its rows are the component clauses it writes,
+  ;; so the row is present and named the module the clause named.
+  (let* ((rows (composition-compose (a-document (list 'profile 'base))))
+         (ids (map composition-row-id rows)))
+    (and (memq 'session ids) (memq 'llm ids) (memq 'agent ids) #t)))
+
 (format #t "~%~a passed, ~a failed~%" passed failed)
 (exit (if (zero? failed) 0 1))
