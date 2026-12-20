@@ -402,13 +402,18 @@ rewind); #f appends nothing (a fork). The source record is untouched."
   (and (memq key '(credential secret token password api-key api_key auth-key)) #t))
 
 (define (describe-config fields)
-  "FIELDS as the surface may show them: a credential's presence, not its value."
+  "FIELDS as the surface may show them: a credential's presence, not its value.
+
+   A field whose value is a list (the `models` entry: a list of model objects) is a vector
+   here, so the wire writes repeated <item> elements: a one-element list of objects is
+   read as one alist object by wire's alist test (protocol-direct.scm), and the surface
+   then gets an object instead of an array."
   (map (lambda (f)
          (if (and (pair? f) (pair? (cdr f)))
              (cons (car f)
-                   (if (credential-field? (car f))
-                       (if (cadr f) 'set 'unset)
-                       (cadr f)))
+                   (cond ((credential-field? (car f)) (if (cadr f) 'set 'unset))
+                         ((list? (cadr f)) (list->vector (cadr f)))
+                         (else (cadr f))))
              f))
        (or fields '())))
 
