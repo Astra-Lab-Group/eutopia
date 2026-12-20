@@ -506,6 +506,22 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                                 (list (list 'task text)))))))
                         (store! session)
                         (unpack outcome)))))))
+   (cons 'cancel
+         ;; protocol.md §Session: a cancel stops the current turn, keeps the existing record.
+         ;; The loop's stop is the agent-loop's: the run reports done with the reason it was
+         ;; cancelled, which is not a failure.
+         (lambda (session)
+           ;; the loop's stop answers (done REASON) - the conclusion a run returns; the
+           ;; protocol's answer to a cancel is the state it left the session in, so the
+           ;; tagged value is unpacked the same way a prompt's conclusion is.
+           (let ((entry (session-field session 'entry)))
+             (and entry
+                  (let* ((r ((service-ref loop 'stop) entry))
+                         (state (if (and (pair? r) (eq? (car r) 'done))
+                                    (car r)
+                                    'done)))
+                    (store! session)
+                    (if (eq? state 'done) 'done state))))))
    (cons 'resume
          (lambda (id)
            ;; Load the record written at <state-dir>/<id>.scm and open an agent over it: a
