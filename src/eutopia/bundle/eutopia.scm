@@ -62,7 +62,7 @@
                (version "0.2.0"))
     (component (id permission)
                (name eutopia-permission)
-               (version "0.1.0"))
+               (version "0.2.0"))
     (component (id approval)
                (name eutopia-approval)
                (version "0.1.0"))
