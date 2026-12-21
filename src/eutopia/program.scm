@@ -754,7 +754,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
            ;; wire, the way the direct wire's notifier does: the loop's event sink is bound
            ;; around the serve for every surface, so what the model produces reaches the
            ;; browser as it arrives.
-           (let ((sink (if (eq? key 'direct)
+           (let ((sink (if (memq key '(direct web))
                            ((service-ref surface 'notifier) 'session)
                            ((service-ref surface 'notifier)))))
              (deployment-event-sink-set! sink)
