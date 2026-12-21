@@ -419,7 +419,6 @@ it adds no row.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-cli` | One task, one run, one output |
-| `eutopia-acp-app` | The process an ACP client starts; it hosts `eutopia-protocol-acp` |
 | `eutopia-ui-server` | Turns protocol messages into interface state, and pushes streaming updates |
 | `eutopia-webui` | The interface itself: what the user sees and what the user does |
 | `eutopia-desktop` | A window carrying the client |
@@ -434,7 +433,7 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 58 |
+| Components | 57 |
 | Repositories | 16 |
 
 **Every repository, and the components it holds.** A repository exports one package per
@@ -450,7 +449,7 @@ repository is only where its source lives.
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
-| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, protocol-direct, acp-app |
+| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, protocol-direct |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
 | `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |

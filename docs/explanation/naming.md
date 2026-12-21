@@ -93,7 +93,7 @@ components:
 
 | Repository | Holds |
 |:--|:--|
-| `eutopia-protocol` | `eutopia-protocol-host`, `eutopia-protocol-acp`, `eutopia-protocol-a2a`, `eutopia-acp-app` |
+| `eutopia-protocol` | `eutopia-protocol-host`, `eutopia-protocol-acp`, `eutopia-protocol-a2a` |
 | `eutopia-extensions` | `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry` |
 | `eutopia-execution` | `eutopia-subprocess`, `eutopia-sandbox`, `eutopia-permission`, `eutopia-approval` |
 

@@ -370,7 +370,6 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 组件 | 职责 |
 |:--|:--|
 | `eutopia-cli` | 一个任务、一次运行、一份输出 |
-| `eutopia-acp-app` | 一个 ACP 客户端启动的进程；它承载 `eutopia-protocol-acp` |
 | `eutopia-ui-server` | 把协议消息转成界面状态，并推送流式更新 |
 | `eutopia-webui` | 界面本身：用户看到什么、用户做什么 |
 | `eutopia-desktop` | 承载客户端的窗口 |
@@ -384,7 +383,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 58 |
+| 组件 | 57 |
 | 仓库 | 16 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -399,7 +398,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
-| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、protocol-direct、acp-app |
+| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、protocol-direct |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
 | `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |

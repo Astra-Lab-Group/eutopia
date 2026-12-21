@@ -191,6 +191,12 @@ clause says which — `acp`, `direct` or `web` — and a deployment's own `(serv
 adds to or replaces its profile's. `boot-serve` reads the declaration: a document with no
 serve clause is one-shot, and its entry is `boot`.
 
+**`(serve web)` names the interface's wire, not the interface server.** A `web` deployment
+is one a GUI drives: the harness serves **protocol-direct** on its standard input and
+output, and the interface server — a separate process, the GUI's adapter — spawns the
+harness and speaks that wire (interface.md §The process model). The document names the
+surface; which process holds the interface server is not the document's to say.
+
 **Removing a component from an inherited bundle is not an operation yet.** A profile lists
 bundles and a patch replaces a row by id; there is no "drop this row" step, and none is
 required until something needs it.

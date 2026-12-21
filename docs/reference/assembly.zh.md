@@ -161,6 +161,11 @@ bundle 逐个施加 patch，它的效果就会取决于它恰好落在哪个 bun
 ——`acp`、`direct` 或 `web`——部署自己的 `(serve NAME)` 子句追加到或替换掉它 profile 的那条。
 `boot-serve` 读这份声明：没有 serve 子句的文档是一次性的，入口是 `boot`。
 
+**`(serve web)` 命名的是界面的线路，不是界面服务端本身。** `web` 部署是一个由 GUI 驱动的
+部署：harness 在它的标准输入输出上服务 **protocol-direct**，界面服务端——一个独立进程、
+GUI 的 adapter——拉起 harness 并说那条线路（interface.md §进程模型）。文档命名的是协议面；
+界面服务端由哪个进程持有，不是文档说了算。
+
 **从继承来的 bundle 里移除一个组件，目前不是一个操作。** profile 列 bundle，patch 按 id
 替换一行；没有「删掉这一行」这一步，在有人需要之前也不需要。
 

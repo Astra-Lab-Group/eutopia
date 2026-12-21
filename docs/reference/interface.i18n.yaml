@@ -15,18 +15,21 @@
 /4/4:  # Interface › An interface is a client
   en: 512825ea189bafa9
   zh: 7d40e8d28bcd1444
-/5/5:  # Interface › Two form factors
+/5/5:  # Interface › The process model
+  en: be8f421fd746299e
+  zh: a6d20d74c8eadfa2
+/6/6:  # Interface › Two form factors
   en: 770b6e86485de1c6
   zh: ed3dae95b2e34197
-/6/6:  # Interface › The server
+/7/7:  # Interface › The server
   en: 4eb413ee18b121c7
   zh: d8ca4150c27dbd3b
-/7/7:  # Interface › One task in the interface
+/8/8:  # Interface › One task in the interface
   en: 461f8c14f597ac40
   zh: c09e427f440faada
-/8/8:  # Interface › Capability gaps
+/9/9:  # Interface › Capability gaps
   en: ee7832439f1cd284
   zh: 5d3bae3edc6884ae
-/9/9:  # Interface › The desktop shell
+/10/10:  # Interface › The desktop shell
   en: cf8dbb4c9158d299
   zh: 31de14215890ffcc

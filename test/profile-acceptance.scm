@@ -36,7 +36,6 @@
          ((module-ref (resolve-module '(eutopia composition)) 'composition-row-name) row))
        rows))
 
-;; acp-app.md §What the bundle is: the host, the adapter, the access row and the surface.
 (check-that "the acp profile expands to the harness, the protocol pair, admission and tools"
   (let ((names (row-names (compose-profile 'acp))))
     (and (every (lambda (n) (memq n names))
