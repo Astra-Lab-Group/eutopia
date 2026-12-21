@@ -71,29 +71,36 @@ history, model choice and workspace confinement. A session is closed and the har
 keeps the record; a later process resumes it by its identifier.
 
 **The interface server is a separate process, and it is a client of the harness.** It
-speaks the protocol to the harness the same way a command-line client or a third-party
-ACP client does, and it speaks a browser's own protocol (HTTP, SSE) to the tab that is
-looking at it. It is therefore the analogue of the ACP *server*: what the ACP adapter is
-to an ACP client, the interface server is to the GUI — one protocol in, a different
-audience out. A GUI (the browser, a native shell, a desktop wrapper) is a client of the
+speaks protocol-direct to the harness the same way an ACP client speaks protocol-acp or
+another agent speaks protocol-a2a, and it speaks a browser's own protocol (HTTP, SSE) to
+the tab that is looking at it.
+
+**Each way into the host has its adapter inside the harness; the caller is outside.**
+Protocol-acp, protocol-a2a and protocol-direct are components of the harness — the
+protocol surfaces a `(serve …)` clause names — and each has its client outside the
+process: an ACP client for protocol-acp, another agent for protocol-a2a, the interface
+server for protocol-direct. The interface server is the protocol-direct *client* (the
+command-line client and a TUI are others), not an adapter and not a second protocol
+surface. A GUI (the browser, a native shell, a desktop wrapper) is a client of the
 interface server and never speaks to the harness directly.
 
 **Which one the interface is not.** The interface server is not a component loaded into
 the harness process. `(profile web)` names two different things: the harness's protocol
-surface (the `(serve …)` clause) and the interface server as the GUI's adapter. The
-harness does not import the interface server's code and the interface server does not
-reach into the harness's state; the one thing between them is the protocol.
+surface (the `(serve web)` clause — the harness serves protocol-direct) and the interface
+server as the GUI's adapter. The harness does not import the interface server's code and
+the interface server does not reach into the harness's state; the one thing between them
+is the protocol.
 
 ```
   launcher  ──►  harness process (deployment: one logical agent)   [resident]
-                     ▲
-                     │  protocol (the surface the document declares)
-                     ▼
-               interface server process (the GUI's adapter)        [resident]
-                     ▲
-                     │  HTTP + SSE
-                     ▼
-               browser tab  /  native shell  /  desktop wrapper    [a client]
+                     ▲  protocol-acp      ▲ protocol-a2a    ▲ protocol-direct
+                     │                   │                 │
+               ACP client            A2A client      interface server process  [resident]
+              (an IDE)             (another agent)    (the GUI's adapter)
+                                                             ▲
+                                                             │  HTTP + SSE
+                                                             ▼
+                                                browser tab / native shell / desktop
 ```
 
 ## Two form factors

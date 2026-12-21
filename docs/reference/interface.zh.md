@@ -62,25 +62,31 @@ harness 的状态。
 部署可以同时持有多个会话——「一个实例可以有不止一个 agent」——每个都是一次对话，有自己的
 历史、模型选择和工区约束。会话关闭后 harness 留着那条记录，后来的进程按它的标识符恢复。
 
-**界面服务端是独立的进程，而且是 harness 的客户端。** 它像命令行客户端或第三方 ACP
-客户端一样对 harness 说协议，对看着它的浏览器说浏览器自己的协议（HTTP、SSE）。所以它是
-ACP **服务端**的对应物：ACP adapter 之于 ACP 客户端，正是界面服务端之于 GUI——进一种协议，
-出另一种听众。GUI（浏览器、原生外壳、桌面封装）是界面服务端的客户端，从不直接对 harness 说话。
+**界面服务端是独立的进程，而且它是 harness 的客户端。** 它对 harness 说 protocol-direct，
+就像 ACP 客户端说 protocol-acp、另一个智能体说 protocol-a2a 一样；它对看着它的浏览器说
+浏览器自己的协议（HTTP、SSE）。
+
+**进宿主的每一条路，adapter 都在 harness 里，调用方在外面。** protocol-acp、protocol-a2a
+和 protocol-direct 是 harness 的组件——`(serve …)` 子句命名的协议面——每一个的客户端都在进程外：
+protocol-acp 是 ACP 客户端，protocol-a2a 是另一个智能体，protocol-direct 是界面服务端。
+界面服务端是 protocol-direct 的*客户端*（命令行客户端和 TUI 是别的客户端），不是 adapter，也不是
+第二个协议面。GUI（浏览器、原生外壳、桌面封装）是界面服务端的客户端，从不直接对 harness 说话。
 
 **界面不是什么。** 界面服务端不是装进 harness 进程的一个组件。`(profile web)` 说的是两件
-不同的事：harness 的协议面（`(serve …)` 子句）和作为 GUI adapter 的界面服务端。harness
-不 import 界面服务端的代码，界面服务端也不伸手进 harness 的状态；两者之间只有协议。
+不同的事：harness 的协议面（`(serve web)` 子句——harness 服务 protocol-direct）和作为 GUI
+adapter 的界面服务端。harness 不 import 界面服务端的代码，界面服务端也不伸手进 harness 的
+状态；两者之间只有协议。
 
 ```
   启动器  ──►  harness 进程（部署：一个逻辑智能体）              [常驻]
-                     ▲
-                     │  协议（文档声明的那个协议面）
-                     ▼
-               界面服务端进程（GUI 的 adapter）                 [常驻]
-                     ▲
-                     │  HTTP + SSE
-                     ▼
-               浏览器标签页 / 原生外壳 / 桌面封装                [客户端]
+                     ▲  protocol-acp      ▲ protocol-a2a    ▲ protocol-direct
+                     │                   │                 │
+               ACP 客户端              A2A 客户端       界面服务端进程   [常驻]
+              （一个 IDE）           （另一个智能体）   （GUI 的 adapter）
+                                                             ▲
+                                                             │  HTTP + SSE
+                                                             ▼
+                                                浏览器标签页 / 原生外壳 / 桌面封装
 ```
 
 ## 两种形态
