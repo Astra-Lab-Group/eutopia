@@ -268,17 +268,17 @@ declaration that cannot be read is not the same as one that was never made."
                              (lambda (k . a) #f)))
              (host (and host-svc (let ((p (assq 'host (cdr host-svc)))) (and p (cdr p)))))
              ;; the document's serve clause names the surface: a `(serve web)` deployment
-             ;; is served by the interface server, which owns the wire the answerer must
-             ;; write on. The core bundle also carries protocol-direct, so a plain `find`
-             ;; over all three would pick the wrong connection.
+             ;; serves protocol-direct (interface.md §The process model: the interface
+             ;; server is its client, a separate process). The core bundle also carries
+             ;; protocol-acp, so a plain `find` over all three would pick the wrong one.
              (declared (catch #t (lambda () (composition-servers-of (loader-read (list 'path path))))
                               (lambda (k . a) '())))
              (surface (case (and (pair? declared) (car declared))
-                        ((web) 'eutopia-ui-server)
+                        ((web) 'eutopia-protocol-direct)
                         ((acp) 'eutopia-protocol-acp)
                         ((direct) 'eutopia-protocol-direct)
                         (else (find (lambda (key) (ctx-ref/unchecked root key #f))
-                                    '(eutopia-ui-server eutopia-protocol-acp eutopia-protocol-direct))))))
+                                    '(eutopia-protocol-acp eutopia-protocol-direct))))))
         (when (and host surface)
           (let* ((svc (ctx-ref root surface))
                  (write! (let ((p (assq 'write-request (cdr svc)))) (and p (cdr p)))))
@@ -738,10 +738,13 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          ;; serve is the one started.
          (declared (composition-servers-of doc))
          (key (or surface (and (pair? declared) (car declared))))
+         ;; `web` serves protocol-direct too: the interface server is that wire's client
+         ;; (a separate process, interface.md §The process model) and the harness side is
+         ;; the direct wire.
          (surface (and key (catch #t (lambda () (ctx-ref root (case key
-                                                                 ((direct) 'eutopia-protocol-direct)
+                                                                 ((direct web) 'eutopia-protocol-direct)
                                                                  ((acp) 'eutopia-protocol-acp)
-                                                                 (else 'eutopia-ui-server))))
+                                                                 (else 'eutopia-protocol-direct))))
                                     (lambda (k . a) #f)))))
     (and surface
          (lambda ()
