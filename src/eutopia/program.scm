@@ -489,15 +489,22 @@ rewind); #f appends nothing (a fork). The source record is untouched."
   (let ((n 0))
     (list
    (cons 'open
-         (lambda ()
+         ;; OPEN may be handed the identifier the caller will address the session by: the
+         ;; protocol host allocates one (a fresh id) and passes it, so the record on disk
+         ;; is named by the id a later process will look up (resume: <id>.scm). A caller
+         ;; that passes nothing gets the source's own counter, which only survives while
+         ;; the process does.
+         (lambda args
            (set! n (+ n 1))
-           (let* ((record (apply (service-ref records 'open) (list (list 'id "session"))))
+           (let* ((given (and (pair? args) (car args)))
+                  (id (or given n))
+                  (record (apply (service-ref records 'open) (list (list 'id "session"))))
                   (created (apply (service-ref registry 'create)
                                   (list (list 'session record)
                                         (list 'config (list (list 'id 'agent)))))))
              (unless (eq? (car created) 'created)
                (throw 'program-no-agent (cadr created)))
-             (store! (list 'session (cons 'id n) (cons 'record record)
+             (store! (list 'session (cons 'id id) (cons 'record record)
                            (cons 'entry (agent-handle-agent (cadr created)))
                            (cons 'live #t))))))
    (cons 'prompt
