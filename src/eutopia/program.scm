@@ -522,10 +522,22 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                         ((service-ref loop 'submit!) entry mode text)
                         (store! session)
                         (if (eq? mode 'interrupt) 'done 'accepted))
-                      (let ((outcome (with-deployment-event-sink
-                                       (lambda ()
-                                         (apply (service-ref loop 'run) entry
-                                                (list (list 'task text)))))))
+                      (let ((outcome
+                             (with-deployment-event-sink
+                               (lambda ()
+                                 ;; protocol.md §Session: "Streams messages and tool calls".
+                                 ;; The user's own message is a message of the turn, so it is
+                                 ;; pushed before the loop runs: a surface that showed only the
+                                 ;; reply would be showing a conversation with one side
+                                 ;; missing, and webui.md forbids an interface inventing state
+                                 ;; the stream did not carry.
+                                 (when (current-event-sink)
+                                   ((current-event-sink)
+                                    (list 'message (cons 'role "user")
+                                          (cons 'text text)
+                                          (cons 'delta #f))))
+                                 (apply (service-ref loop 'run) entry
+                                        (list (list 'task text)))))))
                         (store! session)
                         (unpack outcome)))))))
    (cons 'cancel
