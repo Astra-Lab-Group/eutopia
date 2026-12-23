@@ -117,7 +117,7 @@
 ;;; document alone produces a running harness" one action rather than three.
 ;;; ---------------------------------------------------------------------------
 
-;; The document this suite reads is the one boot-acceptance writes, and it names `scripted`.
+;; This suite owns its instance document, including the `scripted` provider.
 ;; Reading it without the format registered fails at the model layer, before assembly is
 ;; asked anything — a failure aimed at nothing.
 (define (scripted-format request)
@@ -129,14 +129,27 @@
 (llm-register-format! 'scripted scripted-format)
 
 (check-that "a document path alone produces a running instance"
-  ;; The same path boot-acceptance writes: TMPDIR-aware, so a session with TMPDIR set does
-  ;; not read a /tmp file that nobody wrote.
-  (let ((instance (assembly-load
-                   (path (string-append (or (getenv "TMPDIR") "/tmp")
-                                        "/eutopia-boot-acceptance.scm")))))
-    (and (assembly-instance? instance)
-         (pair? (assembly-instance-components instance))
-         (begin (assembly-stop instance) #t))))
+  (let ((file (string-append (or (getenv "TMPDIR") "/tmp")
+                             "/eutopia-assembly-" (number->string (getpid)) ".scm")))
+    (call-with-output-file file
+      (lambda (port)
+        (write '(eutopia
+                 (instance (name "assembly") (role executor))
+                 (components
+                  (component (id session) (name eutopia-session) (version "0.1.0"))
+                  (component (id agent) (name eutopia-agent) (version "0.1.0"))
+                  (component (id loop) (name eutopia-agent-loop) (version "0.2.0"))
+                  (component (id llm) (name eutopia-llm) (version "0.2.0")
+                             (config ((format scripted) (model "scripted-model")
+                                      (endpoint "memory://") (window 200000)))))) port)))
+    (dynamic-wind
+      (lambda () #t)
+      (lambda ()
+        (let ((instance (assembly-load (path file))))
+          (and (assembly-instance? instance)
+               (pair? (assembly-instance-components instance))
+               (begin (assembly-stop instance) #t))))
+      (lambda () (delete-file file)))))
 
 (check-that "a path with no document fails, and nothing starts"
   (eq? #t (catch #t

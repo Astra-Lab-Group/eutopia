@@ -529,6 +529,16 @@ which is the claim this gate rests on.
 
 **Components.** `eutopia-ui-server`, `eutopia-webui`.
 
+**Delivered.** A browser drives the harness through the interface server, which is a process
+of its own: it spawns the harness as its child and speaks the protocol over a pipe, so the page
+and the harness never share memory. Twelve scenarios run through a real Chromium — a task, a
+cancel, a refused write, two approvals over identical history, two tabs answering one request,
+two tabs cancelling one turn, an attach while a turn runs, a disconnect on either end, an answer
+after the request settled, a network loss and recovery, a fork and a rewind, and an attachment
+uploaded in chunks then cancelled. The protocol carries every operation the interface performs;
+no feature reads the harness's state. Evidence is in
+[acceptance](docs/acceptance-0.6.0.md).
+
 **Acceptance.** Every typical task from 0.1.0 through 0.5.0 can be done in a
 browser, and the interface process is not the harness process.
 

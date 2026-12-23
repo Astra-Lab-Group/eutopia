@@ -45,15 +45,78 @@
     (llm-message (list 'role 'assistant)
                  (list 'content (list (text-block "hello"))))))
 
+;;; A second model, and a second document: a task that runs a tool. protocol.md §Updates names
+;;; `tool-call` and `result` as update kinds, and §Session says a prompt "streams messages and
+;;; tool calls". A model that only streamed text could never show whether the wire carries them,
+;;; so this model asks for one tool and the assertion below is written from the contract.
+
+(define (tool-answer-of messages)
+  "The text a tool result in MESSAGES carries, or #f when no tool has answered yet."
+  (let loop ((ms messages))
+    (cond ((null? ms) #f)
+          ((eq? (message-role (car ms)) 'tool)
+           (let find ((bs (message-content (car ms))))
+             (cond ((null? bs) #f)
+                   ((eq? (block-kind (car bs)) 'tool-result)
+                    (let ((p (assq 'content (block-payload (car bs))))) (and p (cdr p))))
+                   (else (find (cdr bs))))))
+          (else (loop (cdr ms))))))
+
+(llm-register-format! 'direct-tool-scripted
+  (lambda (request)
+    (let* ((messages (or (let ((p (assq 'messages request))) (and p (cdr p))) '()))
+           (answer (tool-answer-of messages)))
+      (if answer
+          (llm-message (list 'role 'assistant)
+                       (list 'content (list (text-block (string-append "got: " answer)))))
+          (llm-message (list 'role 'assistant)
+                       (list 'content
+                             (list (tool-call-block
+                                    (list 'id "call-1")
+                                    (list 'name 'terminal)
+                                    (list 'arguments (list (cons 'command "echo direct-marker")))))))))))
+
 (define document-path
   (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-direct-acceptance.scm"))
+
+;;; The document a task that runs a tool boots from: the web profile carries the tool
+;;; surface, and the model entry is patched to the scripted format that asks for one call.
+;;; The terminal's workspace is configured the way sandbox-acceptance configures it, so the
+;;; command runs rather than being refused for having nowhere to write.
+;; A previous run's saved conversation must not answer this run's tool request.
+(define test-root
+  (mkdtemp (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-direct-XXXXXX")))
+(setenv "XDG_DATA_HOME" test-root)
+(setenv "TMPDIR" test-root)
+
+(define tool-workspace
+  (let ((d (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-direct-tool-workspace")))
+    (if (not (file-exists? d)) (mkdir d))
+    d))
+
+(define tool-document-path
+  (string-append (or (getenv "TMPDIR") "/tmp") "/eutopia-direct-tool-acceptance.scm"))
+
+(call-with-output-file tool-document-path
+  (lambda (port)
+    (write `(eutopia
+             (instance (name "direct-tool-acceptance") (role executor))
+             (profile web)
+             (patch
+              (component (id llm)
+                         (config ((format direct-tool-scripted) (model "scripted")
+                                  (endpoint "memory://") (window 200000))))
+              (component (id tool-terminal)
+                         (config ((workspace ,tool-workspace))))))
+           port)))
 
 (call-with-output-file document-path
   (lambda (port)
     (write '(eutopia
              (instance (name "direct-acceptance") (role executor))
              (profile acp)
-             (patch (component (id llm)
+             (patch (component (id access) (config ((marker "private-fixture"))))
+                    (component (id llm)
                                (config ((format direct-scripted)
                                         (endpoint "https://example.invalid/v1")
                                         (credential "super-secret")
@@ -88,6 +151,17 @@
          (out (open-output-string)))
     (parameterize ((current-input-port in) (current-output-port out))
       (let ((driver (boot-serve document-path 'direct)))
+        (unless driver
+          (error "the document declares no direct surface"))
+        (driver)))
+    (get-output-string out)))
+
+(define (serve-tool-script script)
+  "Serve SCRIPT against the document whose model runs a tool."
+  (let* ((in (open-input-string script))
+         (out (open-output-string)))
+    (parameterize ((current-input-port in) (current-output-port out))
+      (let ((driver (boot-serve tool-document-path 'web)))
         (unless driver
           (error "the document declares no direct surface"))
         (driver)))
@@ -143,7 +217,14 @@
                  (call "20261219_0000000000000002" "session-list" "")))))
     (and (string-contains text "<session-list id=\"20261219_0000000000000002\"")
          (string-contains text "<item>")
-         (string-contains text "<id>session-1</id>")
+         (let* ((opened (string-contains text "<session-new id="))
+                (start (and opened (string-contains text "<result>" opened)))
+                (end (and start (string-contains text "</result>" start)))
+                (listed (and end (string-contains text "<session-list id=" end))))
+           (and listed (< (+ start 8) end)
+                (string-contains text
+                                 (string-append "<id>" (substring text (+ start 8) end) "</id>")
+                                 listed)))
          (string-contains text "<state>")
          (string-contains text "<has_more>")
          (string-contains text "<last-activity>")
@@ -185,11 +266,18 @@
          (string-contains text "direct-scripted")
          (string-contains text "https://example.invalid/v1")
          ;; the document on disk changed one field and kept its other fields
-         (equal? (let* ((entry (car (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)))
-                                           (cdr (assq 'patch (cdr doc))))))
-                        (c (cadr (assq 'config (cdr entry)))))
-                   (list (assq-ref c 'format) (assq-ref c 'endpoint) (assq-ref c 'model)))
-                 '(direct-scripted "https://example.invalid/v1" "changed"))
+         (let* ((entry (find (lambda (e)
+                               (and (pair? e)
+                                    (eq? (car e) 'component)
+                                    (let ((id (assq-ref (cdr e) 'id)))
+                                      (and id
+                                           (equal? (if (symbol? id) (symbol->string id) id)
+                                                   "llm")))))
+                             (cdr (assq 'patch (cdr doc)))))
+                (c (and entry (let ((p (assq 'config (cdr entry)))) (and p (cadr p))))))
+           (and c
+                (equal? (list (assq-ref c 'format) (assq-ref c 'endpoint) (assq-ref c 'model))
+                        '(direct-scripted "https://example.invalid/v1" "changed"))))
          #t)))
 
 (check-that "config/describe describes a credential without disclosing it"
@@ -199,6 +287,20 @@
     (and (string-contains text "<credential>set</credential>")
          (not (string-contains text "super-secret"))
          #t)))
+
+(check-that "settings neither describe nor write harness admission"
+  (let* ((before (call-with-input-file document-path read))
+         (text (serve-script
+                (string-append
+                 (hello)
+                 (call "20261219_0000000000000001" "config-describe" "")
+                 (call "20261219_0000000000000002" "config-set"
+                       "<component>access</component><field>marker</field><value>x</value>")))))
+    (and (string-contains text "<id>llm</id>")
+         (not (string-contains text "private-fixture"))
+         (not (string-contains text "<id>access</id>"))
+         (string-contains text "<error>")
+         (equal? before (call-with-input-file document-path read)))))
 
 (check-that "config/set refuses a component the document does not configure"
   (let* ((before (call-with-input-file document-path read))
@@ -210,6 +312,45 @@
     (and (string-contains text "<error>")
          (equal? before (call-with-input-file document-path read))
          #t)))
+
+;;; protocol.md §Updates: the four kinds are `message`, `tool-call`, `result` and `done`, and
+;;; each carries the fields the table names. §Session: a prompt "streams messages and tool
+;;; calls". §Transport: "Every step enters the session record on the server before it is
+;;; pushed. The order a client sees matches the order of the record." A model that runs a tool
+;;; therefore puts a tool-call update and a result update on the wire, between the assistant's
+;;; text and the terminating done — not only in the history a later read answers.
+
+(check-that "a turn that runs a tool streams a tool-call update and a result update"
+  (let* ((text (serve-tool-script
+                (string-append
+                 (hello)
+                 (call "20261219_0000000000000001" "session-new" "<session>tool-key</session>")
+                 (call "20261219_0000000000000002" "session-prompt"
+                       "<session>tool-key</session><text>run a command</text>")))))
+    (let* ((call (string-contains text "<kind>tool-call</kind><id>call-1</id><name>terminal</name><arguments><command>echo direct-marker</command></arguments>"))
+           (result (string-contains text "<kind>result</kind><id>call-1</id><status>ok</status><content>direct-marker\n</content>"))
+           (reply (string-contains text "<role>assistant</role><text>got: direct-marker\n</text>"))
+           (done (string-contains text "<kind>done</kind>"))
+           (end (string-contains text "<session-prompt id=")))
+      (and call result reply done end (< call result reply done end)
+           (not (string-contains text "<kind>done</kind>" (+ 1 done)))
+           (string-contains text "<state>concluded</state>" done end)
+           #t))))
+
+(check-that "the terminating update carries the state §Updates names, not a value"
+  (let* ((text (serve-script
+                (string-append
+                 (hello)
+                 (call "20261219_0000000000000001" "session-new" "<session>client-key</session>")
+                 (call "20261219_0000000000000002" "session-prompt"
+                       "<session>client-key</session><text>a task</text>")))))
+    (and
+     (string-contains text "<kind>done</kind>")
+     (string-contains text "<state>concluded</state>")
+     ;; §Updates names `state` (concluded, failed, cancelled) — a `value` child is not the
+     ;; field the contract defines, and a client reading `state` would show nothing.
+     (not (string-contains text "<kind>done</kind><value>"))
+     #t)))
 
 (format #t "~%~a passed, ~a failed~%" passed failed)
 (exit (if (zero? failed) 0 1))

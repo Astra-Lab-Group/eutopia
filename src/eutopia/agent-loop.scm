@@ -28,7 +28,7 @@
             component-provides component-version
             agent-loop-effect-body agent-loop-service
             agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
-            agent-loop-configure! tools-of compaction-of current-event-sink
+            agent-loop-configure! tools-of compaction-of current-event-sink current-entry-sink
             agent-loop-submit! agent-loop-inbox agent-loop-drain! agent-loop-take!
             ;; The field reader a consumer of an agent needs: an agent is a list of fields,
             ;; and reading one by key is what a deployment does with what it was given.
@@ -382,6 +382,13 @@
 ;; output. With no binding the loop supplies nothing, and the model layer's default swallows it.
 (define current-event-sink (make-parameter #f))
 
+;; Record observers receive the allocated id only after the append succeeds.
+(define current-entry-sink (make-parameter #f))
+(define (append-observed! record entry)
+  (session-append record entry)
+  (when (current-entry-sink) ((current-entry-sink) entry))
+  entry)
+
 (define (run-one-turn agent-entry identity)
   (let* ((surface (config-value 'tools))
          (compaction (config-value 'compaction))
@@ -389,7 +396,9 @@
          (prompt-fn (config-value 'prompt))
          (turn-fn (config-value 'turn))
          (record (record-of (agent-value agent-entry 'session)))
-         (task-value (field (run-of identity) 'task)))
+         (task-value (field (run-of identity) 'task))
+         (task-text (let ((p (and (list? task-value) (assq 'text task-value))))
+                      (if p (cdr p) task-value))))
     ;; input-modes.md: `steer` joins the turn that is running, `inject` is context for the
     ;; model at the next step. Both become an `input` entry of the record, so the projection
     ;; hands them to the model — the record is the only transcript, so a steered message that
@@ -404,11 +413,11 @@
     (compact-if-due! record compaction policy 'pressure)
     (let call ((recovered? #f))
       (let* ((history (transcript-of agent-entry identity))
-             (system-text (and prompt-fn (prompt-fn agent-entry task-value)))
+             (system-text (and prompt-fn (prompt-fn agent-entry task-text)))
              ;; Text that follows the session goes after everything it could invalidate: a
              ;; prompt cache matches a prefix that runs through every earlier message, so a
              ;; part that changes mid-session belongs at the end, never in the prompt.
-             (turn-text (and turn-fn (turn-fn agent-entry task-value)))
+             (turn-text (and turn-fn (turn-fn agent-entry task-text)))
              (conversation (append
                             (if system-text
                                 (list (llm-message (role 'system)
@@ -522,13 +531,15 @@
   "CONTENT as a list of blocks. Already blocks stay as they are; anything else is text."
   (cond ((not content) (list (text-block "")))
         ((and (list? content) (every block? content) (pair? content)) content)
+        ((and (list? content) (assq 'text content))
+         (list (text-block (cdr (assq 'text content)))))
         ((string? content) (list (text-block content)))
         (else (list (text-block (format #f "~a" content))))))
 
 (define (record-conclusion! record text)
   "The task's answer, appended when the model asks for no further tool."
   (when record
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'conclusion)
                                    (content text)
                                    (producer 'model)))))
@@ -537,7 +548,7 @@
   "A message a writer put into the conversation under a mode: steer or inject. It is a
    `input` entry so the projection shows it to the model (input-modes.md)."
   (when (and record text)
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'input)
                                    (content text)
                                    (producer 'user)))))
@@ -546,7 +557,7 @@
   "The task, once, at the start of the record. A resumed run reads it back rather than
    remembering it, so the first message of a conversation survives a restart."
   (when (and record task-value)
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'task)
                                    (content task-value)
                                    (producer 'user)))))
@@ -573,7 +584,7 @@
   "What the model said, before its calls run: the text and the calls are one turn, and a
    record that kept only the text would lose what the turn asked for."
   (when record
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'reply)
                                    (content (list (cons 'text text)
                                                   (cons 'calls (map call-fields calls))))
@@ -583,30 +594,32 @@
   "Run every call the turn requested, then record each result. Results are recorded even when
    a call was refused: a refusal is an answer the model must see, or it will ask again."
   (when (and surface record)
-    (let* ((fields-list (map call-fields calls))
-           (settled ((surface-value surface 'run) fields-list record)))
-      ;; The answers come back in the order the calls were given, so a call is paired with its
-      ;; own answer: the identifier belongs to the call the model made, not to whatever the
-      ;; surface happened to echo back.
+    (let ((fields-list (map call-fields calls)))
+      ;; Approval can block dispatch. Record the calls first.
       (for-each
-       (lambda (fields answered)
-         ;; The call and its result are two entries, because a result that arrives is a fact
-         ;; about the world and the call is a request: keeping them apart is what lets a
-         ;; resumed run replay a call it never answered.
-         (session-append record
-                         (session-entry (kind 'tool-call)
-                                        (content (list (cons 'id (call-field fields 'id))
-                                                       (cons 'name (call-field fields 'name))))
-                                        (producer 'model)))
-         ;; session.md §Record entries: "A `tool-result` entry names the call it answers."
-         ;; The identifier is what lets a provider attach the result to its request.
-         (session-append record
-                         (session-entry (kind 'tool-result)
-                                        (content (list (cons 'id (call-field fields 'id))
-                                                       (cons 'name (call-field fields 'name))
-                                                       (cons 'text (call-report answered))))
-                                        (producer 'tool))))
-       fields-list settled))))
+       (lambda (fields)
+         (append-observed!
+          record (session-entry (kind 'tool-call)
+                                (content (map (lambda (key) (cons key (call-field fields key)))
+                                              '(id name arguments)))
+                                (producer 'model))))
+       fields-list)
+      (let ((settled ((surface-value surface 'run) fields-list record)))
+        (for-each
+         (lambda (fields answered)
+           (let* ((result (call-field answered 'result))
+                  (status (cond ((memq (call-field result 'error-id)
+                                       '(permission-refused approval-refused confinement-refused))
+                                 'refused)
+                                (else (or (call-field result 'status) 'error)))))
+             (append-observed!
+              record (session-entry (kind 'tool-result)
+                                    (content (list (cons 'id (call-field fields 'id))
+                                                   (cons 'name (call-field fields 'name))
+                                                   (cons 'status status)
+                                                   (cons 'text (call-report answered))))
+                                    (producer 'tool)))))
+         fields-list settled)))))
 
 (define (call-fields c)
   "A tool call block as the call form a tool surface accepts. The block is an opaque value;

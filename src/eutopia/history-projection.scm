@@ -8,7 +8,14 @@
 (define-module (eutopia history-projection)
   #:use-module (srfi srfi-1)
   #:use-module (eutopia session)
-  #:export (entry->update))
+  #:export (entry->update visible-entry?))
+
+;; A call-only reply is part of the model transcript, not another bubble.
+(define (visible-entry? e)
+  (case (entry-kind-of e)
+    ((reply) (not (equal? (text-of (entry-content-of e)) "")))
+    ((task input tool-call tool-result summary conclusion) #t)
+    (else #f)))
 
 (define (field content key)
   (let ((p (and (list? content) (assq key (filter pair? content)))))
@@ -20,6 +27,16 @@
         ((and (list? content) (pair? (assq 'text content))) (field content 'text))
         (else (format #f "~a" content))))
 
+(define (attachments-of content)
+  (let ((p (and (list? content) (assq 'attachments content))))
+    (and p (cdr p))))
+
+(define (with-attachments update content)
+  (let ((attachments (attachments-of content)))
+    (if attachments
+        (append update (list (cons 'attachments (list->vector attachments))))
+        update)))
+
 (define (entry->update seq e)
   "The protocol-shaped item for record entry E at SEQ."
   (let ((kind (entry-kind-of e))
@@ -27,12 +44,14 @@
     (cond
      ;; a task or an input is a user message
      ((memq kind '(task input))
-      (list (cons 'seq seq)
-            (cons 'kind "message")
-            (cons 'role "user")
-            (cons 'text (text-of content))
-            (cons 'message-id (entry-id-of e))
-            (cons 'delta #f)))
+      (with-attachments
+       (list (cons 'seq seq)
+             (cons 'kind "message")
+             (cons 'role "user")
+             (cons 'text (text-of content))
+             (cons 'message-id (entry-id-of e))
+             (cons 'delta #f))
+       content))
      ;; a reply is the assistant's message (text, maybe with calls)
      ((eq? kind 'reply)
       (list (cons 'seq seq)
@@ -63,13 +82,13 @@
               (cons 'kind "tool-call")
               (cons 'id (if id (format #f "~a" id) ""))
               (cons 'name (if name (format #f "~a" name) ""))
-              (cons 'arguments args))))
+              (list 'arguments args))))
      ;; a result answers one call
      ((eq? kind 'tool-result)
       (list (cons 'seq seq)
             (cons 'kind "result")
             (cons 'id (let ((v (field content 'id))) (if v (format #f "~a" v) "")))
-            (cons 'status "ok")
+            (cons 'status (format #f "~a" (or (field content 'status) 'ok)))
             (cons 'content (text-of content))))
      ;; anything else the surface carries is shown as its text
      (else

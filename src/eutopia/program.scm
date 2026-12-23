@@ -391,7 +391,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
     (let* ((id (fresh-session-id))
            (created (apply (service-ref registry 'create)
                            (list (list 'session fresh)
-                                 (list 'config (list (list 'id 'agent)))))))
+                                 (list 'config (list (list 'id id)))))))
       (store! (list 'session (cons 'id id) (cons 'record fresh)
                     (cons 'entry (agent-handle-agent (cadr created)))
                     (cons 'live #t)))
@@ -400,6 +400,12 @@ rewind); #f appends nothing (a fork). The source record is untouched."
 (define (credential-field? key)
   "Whether KEY names a credential: a value under it is described, never disclosed."
   (and (memq key '(credential secret token password api-key api_key auth-key)) #t))
+
+;; Harness admission is never a deployment setting, even for wheel.
+(define (settings-component? entry)
+  (and (pair? entry) (eq? (car entry) 'component)
+       (let ((id (assq 'id (cdr entry))))
+         (and id (not (member (cadr id) '(access "access")))))))
 
 (define (describe-config fields)
   "FIELDS as the surface may show them: a credential's presence, not its value.
@@ -428,19 +434,37 @@ rewind); #f appends nothing (a fork). The source record is untouched."
     (cons (list field value) (cdr config)))
    (else (cons (car config) (set-config-field (cdr config) field value)))))
 
-(define *deployment-event-sink* #f)
+;; The serving thread passes this binding to its prompt workers. No global
+;; writer shared by deployments. The model stream ends once per model call;
+;; the direct turn ends once, after all tool rounds.
+(define current-direct-notifier (make-parameter #f))
 
-(define (deployment-event-sink-set! sink)
-  "Remember the deployment's event sink. The loop's `current-event-sink` is a thread-local
-   parameter, and a prompt may run on a thread the deployment did not create (a protocol
-   connection's thread), so the sink is kept here and bound where the loop actually runs."
-  (set! *deployment-event-sink* sink))
-
-(define (with-deployment-event-sink thunk)
-  "Run THUNK (a prompt's loop work) with the deployment's event sink bound."
-  (if *deployment-event-sink*
-      (parameterize ((current-event-sink *deployment-event-sink*)) (thunk))
-      (thunk)))
+(define (with-turn-stream session thunk)
+  (let ((factory (current-direct-notifier)))
+    (if (not factory)
+        (thunk)
+        (let ((send (factory (session-id-text (session-field session 'id))))
+              (streamed? #f))
+          (define (model-event event)
+            (let ((kind (if (and (list? event) (every pair? event))
+                            (assq-ref event 'event) (car event))))
+              (when (eq? kind 'text)
+                (set! streamed? #t)
+                (send event))))
+          (define (observe entry)
+            (let* ((update (entry->update 0 entry))
+                   (kind (assq-ref update 'kind))
+                   (reply? (eq? (entry-kind-of entry) 'reply)))
+              (unless (or (equal? kind "done")
+                          (and reply? (or streamed? (equal? (assq-ref update 'text) ""))))
+                (send (cons (string->symbol kind)
+                            (remove (lambda (f) (memq (car f) '(seq kind))) update))))
+              (when reply? (set! streamed? #f))))
+          (let* ((outcome (parameterize ((current-event-sink model-event)
+                                         (current-entry-sink observe)) (thunk)))
+                 (state (if (pair? outcome) (car outcome) outcome)))
+            (send (list 'done (cons 'state (if (memq state '(concluded cancelled)) state 'failed))))
+            outcome)))))
 
 (define (make-session-source loop registry records state-dir . rest)
   "The session source: (open), (prompt session text), (live? session), (close session).
@@ -501,7 +525,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                   (record (apply (service-ref records 'open) (list (list 'id "session"))))
                   (created (apply (service-ref registry 'create)
                                   (list (list 'session record)
-                                        (list 'config (list (list 'id 'agent)))))))
+                                        (list 'config (list (list 'id id)))))))
              (unless (eq? (car created) 'created)
                (throw 'program-no-agent (cadr created)))
              (store! (list 'session (cons 'id id) (cons 'record record)
@@ -515,6 +539,13 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          (lambda (session text . rest)
            (let* ((given (and (pair? rest) (pair? (car rest)) (car rest)))
                   (mode (let ((m (and given (assq 'mode given)))) (and m (cdr m))))
+                  (attachments (let ((a (and given (assq 'attachments given))))
+                                 (and a (cdr a))))
+                  ;; Keep the user text as the task's visible text, while carrying
+                  ;; immutable attachment references in the same record entry.
+                  (task (if attachments
+                            (list (cons 'text text) (cons 'attachments attachments))
+                            text))
                   (entry (session-field session 'entry)))
              (and entry
                   (if (and mode (not (eq? mode 'queue)))
@@ -523,21 +554,10 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                         (store! session)
                         (if (eq? mode 'interrupt) 'done 'accepted))
                       (let ((outcome
-                             (with-deployment-event-sink
+                             (with-turn-stream session
                                (lambda ()
-                                 ;; protocol.md §Session: "Streams messages and tool calls".
-                                 ;; The user's own message is a message of the turn, so it is
-                                 ;; pushed before the loop runs: a surface that showed only the
-                                 ;; reply would be showing a conversation with one side
-                                 ;; missing, and webui.md forbids an interface inventing state
-                                 ;; the stream did not carry.
-                                 (when (current-event-sink)
-                                   ((current-event-sink)
-                                    (list 'message (cons 'role "user")
-                                          (cons 'text text)
-                                          (cons 'delta #f))))
                                  (apply (service-ref loop 'run) entry
-                                        (list (list 'task text)))))))
+                                      (list (list 'task task)))))))
                         (store! session)
                         (unpack outcome)))))))
    (cons 'cancel
@@ -565,7 +585,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                   (record (session-load (list 'path p)))
                   (created (apply (service-ref registry 'create)
                                   (list (list 'session record)
-                                        (list 'config (list (list 'id 'agent)))))))
+                                        (list 'config (list (list 'id id)))))))
              (unless (eq? (car created) 'created)
                (throw 'program-no-agent (cadr created)))
              (list 'session (cons 'id id) (cons 'record record)
@@ -579,10 +599,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          (lambda (session cursor limit order)
            (let* ((record (session-field session 'record))
                   (entries ((service-ref records 'entries) record))
-                  (surface (filter (lambda (e)
-                                     (memq (entry-kind-of e)
-                                           '(task reply tool-call tool-result summary conclusion input)))
-                                   entries))
+                  (surface (filter visible-entry? entries))
                   (ordered (if (eq? order 'latest) (reverse surface) surface))
                   (n (length ordered))
                   (idx (if (not cursor)
@@ -627,6 +644,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                    ;; is a vector - a one-element list would be read as one alist object. The
                    ;; items page is a vector so the wire writes repeated <item> elements with
                    ;; one element too.
+                   (cons 'seq n)
                    (cons 'cursor next)
                    (cons 'has_more more?)
                    (cons 'reset (not idx))))))
@@ -666,8 +684,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                 ;; A field is the document's `(key value)`; as data it is
                                 ;; one pair, so a decoder reads it as an object entry.
                                 (cons 'config (describe-config config)))))
-                      (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)))
-                              (or patch '())))))
+                      (filter settings-component? (or patch '())))))
              (lambda (k . a) '()))))
    (cons 'config-set
          ;; protocol.md §Configuration: change one field of one component's configuration,
@@ -685,8 +702,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                           (if (symbol? component)
                                               (symbol->string component)
                                               component))))))
-                  (target (filter (lambda (e) (and (pair? e) (eq? (car e) 'component)
-                                                   (named e)))
+                  (target (filter (lambda (e) (and (settings-component? e) (named e)))
                                   (or patch '()))))
              (when (null? target)
                (error "config/set: no component configured by that id" component))
@@ -760,15 +776,16 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                     (lambda (k . a) #f)))))
     (and surface
          (lambda ()
-           ;; The sink is bound around the serve, not passed to it: the loop writes what the
-           ;; model produces to the sink the connection owns, and the transport writes it.
-           ;; A web deployment's interface server writes a session-update on its own protocol
-           ;; wire, the way the direct wire's notifier does: the loop's event sink is bound
-           ;; around the serve for every surface, so what the model produces reaches the
-           ;; browser as it arrives.
-           (let ((sink (if (memq key '(direct web))
-                           ((service-ref surface 'notifier) 'session)
-                           ((service-ref surface 'notifier)))))
-             (deployment-event-sink-set! sink)
-             (parameterize ((current-event-sink sink))
-               ((service-ref surface 'serve))))))))
+           (let ((notifier (service-ref surface 'notifier)))
+             (if (and (eq? key 'web)
+                      (equal? (getenv "EUTOPIA_WEB_TRANSPORT") "unix"))
+                 ((service-ref surface 'serve-local)
+                  (ctx-ref root 'eutopia-access) (ctx-ref root 'eutopia-home)
+                  (lambda (client-notifier serve-client)
+                    (parameterize ((current-direct-notifier client-notifier))
+                      (serve-client))))
+                 (if (memq key '(direct web))
+                     (parameterize ((current-direct-notifier notifier))
+                       ((service-ref surface 'serve)))
+                     (parameterize ((current-event-sink (notifier)))
+                       ((service-ref surface 'serve))))))))))

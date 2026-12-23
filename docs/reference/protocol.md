@@ -53,7 +53,7 @@ complete document is one message.
 
 | Item | Value |
 |:--|:--|
-| Transport | Standard input and output, or a WebSocket |
+| Transport | Standard streams, a Unix stream socket or a WebSocket |
 | Encoding | XML, one complete document per message (SXML in Scheme) |
 | Direction | Bidirectional; the server may also issue requests |
 | Standard error | Diagnostics, not part of the protocol |
@@ -100,6 +100,21 @@ presented, because only the process that spawned the pipe can write to it.
 **Four ways into the host.** An ACP client, an A2A client and a platform adapter are translated
 into the host's operations by their adapter; an interface client (ui-server, TUI) speaks this
 protocol directly and needs no adapter.
+
+**A local GUI deployment uses one Unix stream socket connection per tab.** The
+harness listens inside a private runtime directory. Each connection starts with `hello`,
+uses the same XML framing as standard streams and has its own writer identity. Standard
+streams remain available to a single direct client. The host owns claims across connections.
+
+On the GUI socket, `hello` negotiates the wire, not an account. Before session or settings
+operations, `access-login` takes `username` and `password` and returns `admitted` or an
+`unauthenticated` error. The harness binds the decision to that connection only. A new
+connection requires a new login. `config-set` requires the account's permission for the
+specific component and field; `permission-denied` leaves the document unchanged.
+
+**A settled request is withdrawn from every original recipient.** `session-request-settled`
+carries `session` and `request-id` (the recipient's original wire id). It is a notification,
+not a decision or a history entry. Only a recipient can answer, and only the first answer counts.
 
 **One writer per connection.** Replies and notifications are written on the same stream, in the
 order they were produced, so a client reading a document at a time sees the updates that arrived
