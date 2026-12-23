@@ -20,6 +20,18 @@
   (syntax-rules () ((_ value) (list 'path value))))
 (define-syntax task
   (syntax-rules () ((_ value) (list 'task value))))
+;; The entry keyword forms its document uses; `id` and `time` travel with a stored entry so
+;; it reads back as itself.
+(define-syntax id
+  (syntax-rules () ((_ value) (list 'id value))))
+(define-syntax time
+  (syntax-rules () ((_ value) (list 'time value))))
+(define-syntax kind
+  (syntax-rules () ((_ value) (list 'kind value))))
+(define-syntax content
+  (syntax-rules () ((_ value) (list 'content value))))
+(define-syntax producer
+  (syntax-rules () ((_ value) (list 'producer value))))
 
 (define (field fields key)
   (let ((p (assq key fields)))
@@ -44,10 +56,19 @@
         (list 'content (entry-content-of e))))
 
 (define (sexp->entry s)
+  "One stored entry, read back as the same entry: its own identifier and time travel with it,
+   which is what lets a later `since` cursor or a fork's `at` name it."
   (let ((get (lambda (k) (let ((p (assq k (cdr s)))) (and p (cadr p))))))
-    (session-entry (kind (get 'kind))
-                   (content (get 'content))
-                   (producer (get 'producer)))))
+    (cond ((assq 'id (cdr s))
+           (session-entry (id (get 'id))
+                          (time (get 'time))
+                          (kind (get 'kind))
+                          (content (get 'content))
+                          (producer (get 'producer))))
+          (else
+           (session-entry (kind (get 'kind))
+                          (content (get 'content))
+                          (producer (get 'producer)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Writing

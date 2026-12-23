@@ -64,15 +64,18 @@
 (define (entry-producer-of e) (entry-producer e))
 
 (define (session-entry . fields)
-  "Build an entry. The identifier and the time are assigned here, once."
+  "Build an entry. A caller that supplies an identifier or a time keeps it — that is how a
+   stored entry is read back as itself, the same id a `since` cursor and a fork's `at`
+   name. Without them the entry gets a fresh id and the present time."
   (let ((k (field fields 'kind)))
     (when (not k)
       (error "session: an entry must carry a kind"))
-    (make-entry (string-append "e"
-                               (number->string (current-time))
-                               "-"
-                               (number->string (random 1000000)))
-                (current-time)
+    (make-entry (or (field fields 'id)
+                    (string-append "e"
+                                   (number->string (current-time))
+                                   "-"
+                                   (number->string (random 1000000))))
+                (or (field fields 'time) (current-time))
                 k
                 (field fields 'content)
                 (or (field fields 'producer) 'system))))

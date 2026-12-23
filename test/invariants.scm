@@ -295,6 +295,8 @@
              (append* (module-ref sm 'session-append))
              (build (module-ref sm 'session-entry))
              (entries (module-ref sm 'session-entries))
+             (e-id (module-ref sm 'entry-id-of))
+             (e-time (module-ref sm 'entry-time-of))
              (p "/tmp/eutopia-invariants-session.scm"))
         (when (file-exists? p) (delete-file p))
         (let ((r (open* (id "t-rt") (producer 'user))))
@@ -309,6 +311,11 @@
                                        (display "(entry (id \"e2\") (kind repl" out)))
             (let ((torn (catch #t (lambda () (load* (path p))) (lambda (k . a) 'failed))))
               (and (= 2 (length (entries back)))
+                   ;; A stored entry reads back as itself: the identifier that a later
+                   ;; `since` cursor or a fork's `at` names survives the round trip, and
+                   ;; so does its time.
+                   (equal? (map e-id (entries back)) (map e-id (entries r)))
+                   (equal? (map e-time (entries back)) (map e-time (entries r)))
                    ;; An unreadable document is an error, never an empty session.
                    (eq? torn 'failed))))))
       #f))
