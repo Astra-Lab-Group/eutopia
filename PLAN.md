@@ -559,6 +559,64 @@ protocol, not a back door.
 - The interface server is Guile's `(web server)` with SSE push and POST methods,
   speaking JSON; the WebUI is TypeScript + React + Vite; the shell (0.7.0) is
   Electron or Tauri.
+- **The window has a top bar, two side rails and a centre.** The top bar carries,
+  left to right: the left-rail toggle, the tab strip of open sessions (the centre
+  takes the remaining width, so it spans the conversation's own width while either
+  rail is open), the auxiliary controls, and the right-rail toggle. The left rail
+  is: a fixed group of management entries at the top (components, MCP, skills,
+  scheduled jobs), the session list in the middle grouped by project and workspace
+  with a state dot per row, and settings at the foot. A collapsed rail keeps a
+  narrow icon strip rather than vanishing.
+- **A session has views, and the view is a registry entry.** The conversation is
+  one view; a trajectory ledger and an audit view are others, contributed rather
+  than hard-coded, and the view tab bar is hidden while fewer than two views are
+  available. A session page's tabs are a slot, not a fixed list.
+- **Around the composer is a stack of slots.** Above it: queued messages, running
+  background jobs, running subagents, the todo list, the goal. Below it: a status
+  bar with the session's live facts — subagent and executor counts and states,
+  context used and its window, cache hit rate, output token rate, approval mode.
+  The composer itself carries attachments on the left and reasoning effort, model
+  choice, the interrupt/steer/queue choice, and send/interrupt on the right.
+- **The right rail is a track for an edge-anchored panel** (files, terminal,
+  preview, a subagent's conversation), contributed through slots, and it yields
+  space before the centre does.
+- **Version and connection facts are visible on the main surface**, not buried in
+  settings: the harness version, the interface server version, the shell version
+  and the WebUI build. The WebUI build is shown only on hosts that have one (a
+  browser, a shell); the shell and harness versions are shown wherever a shell
+  exists. Compatibility is judged on harness against client, never on the server.
+- **Management pages are keyed pages of `main`**, declared through slots like
+  every other surface: components (the deployment's configuration, already
+  `config/describe`), MCP, skills, scheduled jobs. Pages may be declared before
+  the harness capability they manage exists; a page with nothing behind it says so
+  rather than inventing state.
+
+**Order of work (structure first, then fill it in).** 0.6.0 delivers every item
+above. Three batches:
+
+1. **Structure, plus whatever the data already supports**: the top bar (left-rail
+   toggle, tab strip, auxiliary controls, right-rail toggle), the left rail's three
+   parts (management entries, session list grouped by project with a state dot,
+   settings), the session's view tab bar, the composer's control group
+   (attachments, reasoning effort, model, interrupt/steer/queue, send/interrupt),
+   the right rail's skeleton, both slot columns above and below the composer with
+   their structure and placeholders, and the status bar's structure. Management
+   pages and the trajectory/audit views start as page skeletons, marked plainly
+   where nothing stands behind them.
+2. **Protocol, for the data structure needs**: `hello` carries the harness, client
+   and server versions; `session/list` gains project/workspace and `needs-input`;
+   `session/update` gains activity kinds (job, subagent, todo, goal); session
+   metrics (context used and window, cache hit rate, output rate, approval mode);
+   the visibility of queued messages. Each one takes the road: documents, then
+   assertions, then implementation, then a destructive check.
+3. **Management surfaces and views filled in**: the components page takes
+   `config/describe` and `config/set`; the trajectory ledger and audit view are
+   projected from the records; MCP, skills and scheduled jobs attach once the
+   harness has the capability behind them.
+
+**A brake for this section.** A page skeleton never shows a number or a state the
+protocol did not give, for the sake of looking complete; when nothing stands behind
+it, the page says so. Structure first is not state first.
 
 ## 0.7.0 — desktop interface
 
