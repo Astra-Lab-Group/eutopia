@@ -633,6 +633,10 @@ it, the page says so. Structure first is not state first.
   on a narrow viewport), and a field is saved explicitly: one `config/set`, then a re-read
   of `config/describe`. It never shows "applied" — a change is written, and when the
   deployment reloads is the deployment's.
+- Saving is staged and per section, the way DSH's settings form does it: edits are drafts
+  until one Save writes them, an invalid draft blocks the save rather than being dropped, a
+  failed save keeps the drafts, and leaving the page discards them. The per-field Save
+  button the current shell has is replaced by one Save per section.
 - Page switching has rules the current shell breaks: selecting a session must leave a
   management page; what is displayed must be bound to the session it was loaded for, so an
   in-flight attach shows no transcript rather than the previous one; a view belongs to a
