@@ -618,6 +618,33 @@ above. Three batches:
 protocol did not give, for the sake of looking complete; when nothing stands behind
 it, the page says so. Structure first is not state first.
 
+**Message actions, settings and page switching — what the investigation found.**
+
+- The protocol already names every message action the interface needs: a fork branches at
+  a completed turn (`session/fork`), and a rewind forks and appends the new input
+  (`session/rewind`). Editing a message and resending is a rewind with the edited text;
+  regenerating is a rewind with the same text; branching is a fork. Copy and quoting are
+  the interface's own and carry no protocol concept.
+- Two protocol gaps stand between that set and a complete surface: `at` names a `task`
+  entry, so a fork or a rewind from an assistant message has no way to say where it acts
+  from; and `session/rewind` requires `text`, so there is no rewind that lands in place
+  without sending anything. Both are protocol changes, not interface work.
+- A settings page is navigated (sections, sub-pages, addressable section, horizontal strip
+  on a narrow viewport), and a field is saved explicitly: one `config/set`, then a re-read
+  of `config/describe`. It never shows "applied" — a change is written, and when the
+  deployment reloads is the deployment's.
+- Page switching has rules the current shell breaks: selecting a session must leave a
+  management page; what is displayed must be bound to the session it was loaded for, so an
+  in-flight attach shows no transcript rather than the previous one; a view belongs to a
+  session and a tab is a session plus its view; closing a tab is `session/close` and leaves
+  the record on disk; archived sessions are reachable through a control that shows them.
+- An unanswered approval or question stays visible while it is pending — anchored to the
+  conversation's edge — rather than only where it arrived in the stream.
+
+**A second brake.** None of the above may be built by reading harness state; each item is
+either the interface's own state, a protocol method that already exists, or a protocol
+change listed in batch 2.
+
 ## 0.7.0 — desktop interface
 
 **What it proves.** A desktop application can use every capability and shares its
