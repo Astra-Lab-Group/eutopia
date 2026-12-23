@@ -28,8 +28,8 @@ And the brake, which is a condition of its own:
 
 | # | Condition | Evidence |
 |:--|:--|:--|
-| 1 | Every typical task can be done in a browser | `make browser-check` in `eutopia-webui`: twelve scenarios driven through a real Chromium over its private debugging pipe, with only the page talking to the adapter — a task answered, a cancel, a refused write, two approvals over identical history, two tabs answering one request, two tabs cancelling one turn, a tab attaching while a turn runs, a tab disconnecting, a recipient disconnecting, an answer arriving after the request settled, a network loss and recovery, a fork and a rewind, and an attachment uploaded in chunks and then cancelled |
-| 2 | The interface process is not the harness process | Same target: `(web-adapter-main ...)` is started as one process and spawns the harness as its child over a pipe; the harness announces its own listener and the adapter speaks the protocol to it. `eutopia-ui-server` invariants hold the same claim at contract granularity: the adapter's connection is a socket pair, and the state it serves is built from that pair, not from the harness's memory |
+| 1 | Every typical task can be done in a browser | `make browser-check` in `eutopia-webui`: thirteen scenarios driven through a real Chromium over its private debugging pipe, with only the page talking to the adapter — a task answered, a cancel, a refused write, two approvals over identical history, a caller whose group grants no field opening the settings surface and writing none of it, two tabs answering one request, two tabs cancelling one turn, a tab attaching while a turn runs, a tab disconnecting, a recipient disconnecting, an answer arriving after the request settled, a network loss and recovery, a fork and a rewind, and an attachment uploaded in chunks and then cancelled |
+| 2 | The interface process is not the harness process | Same target: `(web-adapter-main ...)` is started as one process and spawns the harness as its child, speaking the protocol to it over the child's standard streams; the harness is the process the deployment document runs. `eutopia-ui-server` invariants hold the same claim at contract granularity: the adapter's connection is a port pair, and the state it serves is built from that pair, not from the harness's memory |
 | 3 | No feature reads the harness's internal state | The web wire carries every operation the interface performs: `session-list`, `session-attach`, `session-new`, `session-prompt`, `session-cancel`, `session-history`, `session-fork`, `session-rewind`, `session-models`, `session-select-model`, `config-describe`, `config-set`, `access-login`, and the five `attachment-*` methods. `protocol.md` §Client → server lists them; the interface calls no other path |
 
 The component suites carry the same conditions at contract granularity: `eutopia-protocol`
@@ -52,7 +52,7 @@ they proved:
 |:--|:--|:--|
 | 1 | The gate's environment left out `guile-json-4` | Red: the adapter never started (`no code for module (json)`), and every scenario reported the harness as dead |
 | 1 | `document-value` read repeated `<item>` children as one object | Red: `config-describe` answered `models` as an object, and the settings surface showed one model where the deployment declared a list |
-| 2 | The adapter spoke to the harness through its own state instead of the pipe | Red: the ui-server invariant that builds its state from a socket pair fails |
+| 2 | The adapter spoke to the harness through its own state instead of the port pair it was given | Red: the ui-server invariant that builds its state from that port pair fails |
 | 3 | A config field that is a list was written as a proper list | Red: `wire` could not tell the list from a dotted pair, stripped the wrapper, and the page read a single `<item>` where the method answered an array |
 
 **A test written after the code only restates the code.** Two of the breakages above passed

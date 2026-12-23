@@ -27,8 +27,8 @@
 
 | # | 条件 | 证据 |
 |:--|:--|:--|
-| 1 | 每一项典型任务都能在浏览器里完成 | `eutopia-webui` 的 `make browser-check`：十二个场景经由**真实 Chromium** 走它的私有调试管道驱动，只有页面在和适配器说话——一次任务作答、一次取消、一次被拒的写入、两次批准与完全相同的历史、两个标签页回答同一个请求、两个标签页取消同一轮、一轮运行中才接入的标签页、标签页断开、接收方断开、请求已定后到达的答复、网络断开与恢复、一次分叉与一次回退，以及一次分块上传后被取消的附件 |
-| 2 | 界面进程不是 harness 进程 | 同一目标：`(web-adapter-main ...)` 作为一个进程启动，把 harness 作为它的孩子经管道拉起；harness 宣告自己的监听端点，适配器对它讲协议。`eutopia-ui-server` 的不变量在契约粒度上持有同一主张：适配器的连接是一对 socket，它服务的那份状态由这对 socket 构造，而不是从 harness 的内存里读 |
+| 1 | 每一项典型任务都能在浏览器里完成 | `eutopia-webui` 的 `make browser-check`：十三个场景经由**真实 Chromium** 走它的私有调试管道驱动，只有页面在和适配器说话——一次任务作答、一次取消、一次被拒的写入、两次批准与完全相同的历史、一个所属组不授予任何字段的调用者打开设置界面却写不了其中任何一项、两个标签页回答同一个请求、两个标签页取消同一轮、一轮运行中才接入的标签页、标签页断开、接收方断开、请求已定后到达的答复、网络断开与恢复、一次分叉与一次回退，以及一次分块上传后被取消的附件 |
+| 2 | 界面进程不是 harness 进程 | 同一目标：`(web-adapter-main ...)` 作为一个进程启动，把 harness 作为它的孩子拉起，经这个孩子的标准流对它讲协议；harness 就是部署文档所运行的那个进程。`eutopia-ui-server` 的不变量在契约粒度上持有同一主张：适配器的连接是一对端口，它服务的那份状态由这对端口构造，而不是从 harness 的内存里读 |
 | 3 | 没有功能读取 harness 的内部状态 | 界面做的每个操作都在线路上：`session-list`、`session-attach`、`session-new`、`session-prompt`、`session-cancel`、`session-history`、`session-fork`、`session-rewind`、`session-models`、`session-select-model`、`config-describe`、`config-set`、`access-login`，以及五个 `attachment-*` 方法。`protocol.md` §Client → server 列出它们；界面不走别的路径 |
 
 组件套件在契约粒度上携带同样的条件：`eutopia-protocol` 56 条断言、`eutopia-ui-server` 12 + 28 条、
@@ -48,7 +48,7 @@
 |:--|:--|:--|
 | 1 | 闸门的环境里少了 `guile-json-4` | 红：适配器根本没起来（`no code for module (json)`），每个场景都报 harness 已死 |
 | 1 | `document-value` 把重复的 `<item>` 子节点读成一个对象 | 红：`config-describe` 把 `models` 答成一个对象，设置界面在一个部署声明了列表的地方只显示一个模型 |
-| 2 | 适配器不经过管道，而从自己的状态里跟 harness 说话 | 红：那条从一对 socket 构造状态的不变量失败 |
+| 2 | 适配器不从它拿到的那对端口里构造状态，而用自己的状态跟 harness 说话 | 红：那条从这对端口构造状态的不变量失败 |
 | 3 | 一个列表值的配置字段被写成真列表 | 红：`wire` 分不清列表和点对，剥掉外层的包装，页面在一个方法答出数组的地方读到了一个 `<item>` |
 
 **写在代码之后的测试只是在复述代码。** 上面有两处破坏在孤立测试里是绿的，而产品是错的，因为测试
