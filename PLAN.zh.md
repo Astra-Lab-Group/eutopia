@@ -483,10 +483,17 @@ ACP 是可机器读取的 `session-not-owned`。主张是运行期状态，从�
    （管理入口组、按项目分组的会话列表与状态点、设置）、会话内视图标签栏、输入栏按钮组
    （附件、思考强度、模型、打断/插入/排队、发送/中断）、右侧栏骨架、输入栏上下两列槽的
    结构与占位、状态栏结构。管理页面与轨迹/审计视图先立页面骨架，背后没有能力的如实标注。
-2. **协议补齐（结构背后要的数据）**：`hello` 带 harness/client/server 三个版本；
-   `session/list` 加 project/workspace 与 `needs-input`；`session/update` 加活动类型
-   （job、subagent、todo、goal）；会话度量（上下文已用与窗口、缓存命中、输出速度、审批模式）；
-   排队消息的可见性。每项按「文档 → 断言 → 实现 → 破坏性验证」走。
+2. **协议补齐（结构背后要的数据）**：`hello` 带这次构建的程序版本（release、commit、dirty），
+   由构建注入；`session/list` 加 project/workspace 与 `needs-input`；`session/update` 加活动
+   类型（job、subagent、todo、goal）；会话度量（上下文已用与窗口、缓存命中、输出速度、审批
+   模式）；排队消息的可见性。每项按「文档 → 断言 → 实现 → 破坏性验证」走。
+   **动笔前先核对代码到底携带了什么**：构建版本由构建提供，没有构建就没有这个字段；
+   `needs-input` 明确**不是**协议状态（protocol.md 会话列表把它定为界面的推导），所以这一项
+   是本清单的更正，不是要加的字段；会话记录里没有 project 或 workspace，按它分组是一个设计
+   决定而不是补字段；`eutopia-jobs` 有服务但没有上线，`todo` 是投影必须命名的 entry，
+   `goal` 与 `subagent` 以组件形式存在；今天唯一真实的度量是 token-meter 的压力读数
+   （surface tokens、window、fraction、next-request estimate）——缓存命中、输出速度、
+   审批模式都没有来源，在来源出现之前不得显示；agent-loop 的 inbox 带着队列，没有暴露。
 3. **管理功能与视图填实**：组件页接上 `config/describe` 与 `config/set`；轨迹台账与审计视图
    从记录投影出来；MCP、技能、定时任务在 harness 有对应能力后接上。
 

@@ -431,6 +431,35 @@ rewind 随后追加新的用户输入（`text`），fork 不追加。
 
 **`kind` 说出对端是什么**：`ui-server`、`tui`、`harness`。客户端发自己的；服务端在回答里发自己的。
 
+**`hello` 还带上它背后那次构建的程序版本**，与线协议版本并列，这样界面不必再问别的就能告诉
+读者：它连到了什么、它自己跑在什么之上：
+
+```xml
+<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v0.0.1">
+  <protocol>0.0.1</protocol>
+  <kind>ui-server</kind>
+  <versions>
+    <release>0.6.0</release>
+    <commit>a01e030</commit>
+  </versions>
+  <capabilities>…</capabilities>
+</hello>
+```
+
+| 字段 | 含义 |
+|:--|:--|
+| `versions/release` | 这次构建来自的 harness 发布版与 tag |
+| `versions/commit` | 它背后的 commit；不是官方发布版的构建必须说，读者才能指名自己跑的是什么 |
+| `versions/dirty` | 构建来自被改动的树时为 `true`——这正是这种构建不被当作发布版打 tag 的理由 |
+
+**这些值由构建提供，没有随之构建的源码树就什么都不说。** 值在打包时注入，永不硬编码在源码里：
+发布版与给它命名的 tag 是同一个决定，一棵声称自己是某个发布版而其实不是的树，是没人做过的
+声明。没有构建提供的字段就是缺失——界面显示这个对端没说，这与「版本号为空」是两件不同的事。
+
+**管兼容性的是线协议版本，不是程序版本。** `protocol` 是两个对端约定的东西；`versions` 不同
+只会报告给读者，永不拒绝连接。`kind` 已经说出是哪一端在说话，所以这些字段描述的是构建本身，
+不再重复它属于谁。
+
 **握手可以重复。** 客户端可以在任何时候再次发送 `hello`，新的回答取代上一次的约定。服务端在
 它能做的事变了的时候发出 `capability-refresh`——一个组件被加入或移除、一个插件被安装——客户端
 以 `hello` 作答。

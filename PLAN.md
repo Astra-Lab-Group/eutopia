@@ -603,12 +603,23 @@ above. Three batches:
    their structure and placeholders, and the status bar's structure. Management
    pages and the trajectory/audit views start as page skeletons, marked plainly
    where nothing stands behind them.
-2. **Protocol, for the data structure needs**: `hello` carries the harness, client
-   and server versions; `session/list` gains project/workspace and `needs-input`;
-   `session/update` gains activity kinds (job, subagent, todo, goal); session
-   metrics (context used and window, cache hit rate, output rate, approval mode);
-   the visibility of queued messages. Each one takes the road: documents, then
-   assertions, then implementation, then a destructive check.
+2. **Protocol, for the data structure needs**: `hello` carries the build's program
+   version (release, commit, dirty) injected by the build; `session/list` gains
+   project/workspace and `needs-input`; `session/update` gains activity kinds (job,
+   subagent, todo, goal); session metrics (context used and window, cache hit rate,
+   output rate, approval mode); the visibility of queued messages. Each one takes the
+   road: documents, then assertions, then implementation, then a destructive check.
+   **What the code actually carries, checked before writing the documents**: the
+   build's version is build-supplied and absent when nothing supplied it; `needs-input`
+   is explicitly *not* a protocol state (protocol.md §Session list makes it the
+   interface's derivation), so that item is a correction to this list, not a field to
+   add; a session record has no project or workspace, so grouping by one is a design
+   decision rather than a field to carry; `eutopia-jobs` has the service and no wire,
+   `todo` is an entry the projection must name, and `goal` and `subagent` exist as
+   components; the only real metric today is the token meter's pressure reading
+   (surface tokens, window, fraction, next-request estimate) — cache hit rate, output
+   rate and approval mode have no source, and nothing may show them until one exists;
+   the agent loop's inbox carries the queue and is not exposed.
 3. **Management surfaces and views filled in**: the components page takes
    `config/describe` and `config/set`; the trajectory ledger and audit view are
    projected from the records; MCP, skills and scheduled jobs attach once the

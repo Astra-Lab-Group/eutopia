@@ -478,6 +478,39 @@ sides act on, not merely an informative note.
 **`kind` names the peer**: `ui-server`, `tui`, `harness`. A client sends its own; the server
 sends its own in its answer.
 
+**A `hello` also carries the program version of the build behind it**, alongside the wire
+version, so a surface can tell the reader what it reached and what it runs on without asking
+anything else:
+
+```xml
+<hello id="20261219_a3f19c2b7c4d8e9f" xmlns="https://eutopia.harness/ui-protocol/v0.0.1">
+  <protocol>0.0.1</protocol>
+  <kind>ui-server</kind>
+  <versions>
+    <release>0.6.0</release>
+    <commit>a01e030</commit>
+  </versions>
+  <capabilities>…</capabilities>
+</hello>
+```
+
+| Field | Meaning |
+|:--|:--|
+| `versions/release` | The harness release and tag the build came from |
+| `versions/commit` | The commit behind it, which a build that is not the official release states so a reader can name what they are running |
+| `versions/dirty` | `true` when the build came from a modified tree — the reason such a build is not tagged as a release |
+
+**The build supplies these, and a source tree that was not built with them says nothing.** The
+values are injected when a tree is packaged, never hard-coded in the source: a release and the
+tag that names it are one decision, and a tree claiming a release it is not would be a claim
+nobody made. A field no build supplied is absent — the surface shows that this peer did not
+say, which is a different fact from a version that is empty.
+
+**The wire version governs compatibility, not the program version.** `protocol` is what the two
+peers agree on; a `versions` difference is reported to the reader and never refuses the
+connection. `kind` already names which peer is speaking, so the fields describe the build
+rather than repeating whose it is.
+
 **The handshake may be repeated.** A client may send `hello` again at any time, and the new
 answer replaces the previous agreement. The server sends `capability-refresh` when what it
 can do has changed — a component was added or removed, a plugin was installed — and the
