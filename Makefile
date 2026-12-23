@@ -2,7 +2,7 @@
 #
 # Nothing here installs anything. The toolchain arrives from `guix shell -D -f guix.scm`.
 
-SHELL := /bin/bash
+SHELL := bash
 
 .PHONY: check docs impl pairing contract links privacy flow invariants acceptance
 
