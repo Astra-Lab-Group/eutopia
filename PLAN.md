@@ -665,7 +665,8 @@ above. Three batches:
    could not be trusted to show what it did. The interface reads it through `conversation.status`
    and draws no line for a session that owns no job.
 3. **Management surfaces and views filled in**: the components page takes
-   `config/describe` and `config/set`; the trajectory ledger and audit view are
+   `config/describe` (it shows the roster and does not edit — editing is the settings
+   page's, which takes `config/set`); the trajectory ledger and audit view are
    projected from the records; MCP, skills and scheduled jobs attach once the
    harness has the capability behind them.
 
