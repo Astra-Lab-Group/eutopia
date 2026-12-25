@@ -650,6 +650,45 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                    (cons 'cursor next)
                    (cons 'has_more more?)
                    (cons 'reset (not idx))))))
+   (cons 'trajectory
+         ;; protocol.md §Trajectory: one page of the record's own entries — the ledger, not the
+         ;; projection. Every entry is answered, including the ones the projection passes over
+         ;; (usage, todo, plugin:), and compaction does not drop them: the projection is a view
+         ;; of the record, and the record keeps what it wrote.
+         (lambda (session cursor limit order)
+           (let* ((record (session-field session 'record))
+                  (entries ((service-ref records 'entries) record))
+                  (ordered (if (eq? order 'latest) (reverse entries) entries))
+                  (n (length ordered))
+                  (idx (if (not cursor)
+                           0
+                           (let loop ((xs ordered) (i 0))
+                             (cond ((null? xs) #f)
+                                   ((string=? (entry-id-of (car xs)) cursor) i)
+                                   (else (loop (cdr xs) (+ i 1)))))))
+                  (page (and idx
+                             (let ((rest (drop ordered idx)))
+                               (take rest (min limit (length rest))))))
+                  (more? (and idx page (< (+ idx (length page)) n)))
+                  (next (and more?
+                             (let ((rest (drop ordered (+ idx (length page)))))
+                               (and (pair? rest) (entry-id-of (car rest)))))))
+             (list (cons 'items
+                         (if page
+                             (list->vector
+                              (map (lambda (e)
+                                     (list (cons 'id (entry-id-of e))
+                                           (cons 'time (entry-time-of e))
+                                           (cons 'kind (let ((k (entry-kind-of e)))
+                                                         (if (symbol? k) (symbol->string k) k)))
+                                           (cons 'producer (let ((p (entry-producer-of e)))
+                                                             (if (symbol? p) (symbol->string p) p)))
+                                           (cons 'content (entry-content-of e))))
+                                   (if (eq? order 'latest) (reverse page) page)))
+                             (vector)))
+                   (cons 'cursor next)
+                   (cons 'has_more more?)
+                   (cons 'reset (not idx))))))
    (cons 'fork
          ;; protocol.md §Fork and rewind: a new session whose record keeps every entry before AT
          ;; (the entry id of the user input being acted on). The source record is untouched.
@@ -667,6 +706,17 @@ rewind); #f appends nothing (a fork). The source record is untouched."
            (if llm
                (catch #t (lambda () ((service-ref llm 'models))) (lambda (k . a) '()))
                '())))
+   (cons 'skills
+         ;; protocol.md §Skills: the skills the deployment offers, as name and summary. The
+         ;; skill component holds the catalogue; it is the deployment's, not a session's, so
+         ;; this takes no session. A deployment that registers no provider answers nothing —
+         ;; an empty list, not an error.
+         (lambda ()
+           (let ((svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-skill))
+                                   (lambda (k . a) #f)))))
+             (if (not svc)
+                 '()
+                 (catch #t (lambda () ((service-ref svc 'catalogue))) (lambda (k . a) '()))))))
    (cons 'pressure
          ;; protocol.md §Context pressure: what the session's next request will carry, and the
          ;; window it is measured against. The token meter computes it from the record and the

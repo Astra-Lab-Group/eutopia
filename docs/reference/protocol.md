@@ -160,8 +160,10 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-cancel` | Cancel the current turn |
 | Client → server | `session-close` | Close the session |
 | Client → server | `session-history` | One page of a session's projected history |
+| Client → server | `session-trajectory` | One page of the record's own entries — the ledger, not the projection |
 | Client → server | `session-list` | Session summaries |
 | Client → server | `session-models` | The models the deployment offers |
+| Client → server | `skills-catalogue` | The skills the deployment offers |
 | Client → server | `session-select-model` | Choose the model for one session |
 | Client → server | `session-pressure` | What the session's next request will carry, and the window it is measured against |
 | Client → server | `session-usage` | What the session's calls cost, as the providers counted |
@@ -283,6 +285,44 @@ is never a protocol field.
 `session-history` as the user scrolls. Large payloads travel as existing references (spill,
 attachment), never inline.
 
+## Trajectory
+
+**`session-trajectory { session, cursor?, limit?, order? }` answers the record's own entries —
+the ledger, not the projection.** `session-history` answers what the conversation shows
+(projected messages: message / tool-call / result / done, with compaction applied). The
+trajectory answers what the record holds: every entry the session wrote, in the order it was
+written, with the fields the record carries.
+
+```
+session-trajectory { session, cursor?, limit?, order? }
+  → { items: [ { id, time, kind, producer, content? } ], cursor, has_more }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `id` | The entry's identifier, as the record keeps it |
+| `time` | When the entry was written (epoch seconds) |
+| `kind` | The entry's kind: `task`, `input`, `reply`, `tool-call`, `tool-result`, `usage`, `todo`, `compact`, `conclusion`, `plugin:…` |
+| `producer` | Who wrote it: `user`, `model`, `tool`, `provider`, `system` |
+| `content` | The entry's own content, as the record holds it |
+
+**The trajectory is the record, and the projection is a view of it.** Compaction replaces the
+surface, not the history: a `compact` entry stops earlier entries entering the projection, and
+they remain in the trajectory (session.md §Compaction). A surface that wants to show what was
+compacted — or to audit what the session did — reads the trajectory, because the projection
+has already dropped it.
+
+**The order is the record's, oldest first by default.** `order` is `latest` (the newest page,
+the default) or `oldest`; `cursor` is opaque and bound to the session and the order, and
+`limit` defaults to 100 and is capped at 500. A stale cursor answers `reset: true`.
+
+**Every entry is answered, including the ones the projection passes over.** A `usage` entry, a
+`todo` snapshot and a `plugin:` entry are the record's own facts; the trajectory is where they
+are read back. A surface that shows only some kinds filters what it was given.
+
+**A trajectory is not a stream.** It is read on demand, like `session-history`; a session that
+is still running answers what the record holds so far.
+
 ## Session list
 
 **`session-list` returns summaries, one per session.**
@@ -320,6 +360,34 @@ for that session.
 **A provider may be asked for its model list.** Listing models from a provider is an optional
 capability an adapter implements; a deployment that names its models in its document is
 authoritative, and discovery is an aid, never a requirement.
+
+## Skills
+
+**`skills-catalogue` returns the skills the deployment offers.** A skill in that list carries
+its name and its summary — what the model reads before deciding whether to load it
+([Skills](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/skills.md)).
+The body is not in the catalogue: a body is what a loaded skill spends context on, and the
+catalogue is what a surface lists.
+
+```
+skills-catalogue
+  → { items: [ { name, summary } ] }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `items` | The skills the deployment's providers offer, one entry per skill |
+| `name` | How the model asks for it |
+| `summary` | What the model reads before deciding |
+
+**The catalogue is the deployment's, not a session's.** Which skills exist is a fact about
+the deployment, so the method takes no session and the answer is the same for every session.
+A deployment that registers no provider answers an empty list rather than an error: a
+deployment with no skills is a fact, not a fault.
+
+**A name appears once.** Resolution merges providers and a duplicate name is an error rather
+than a last-wins (skills.md §A skill is a name and a body), so the catalogue a surface lists
+is the catalogue the model resolves against.
 
 ## Context pressure
 

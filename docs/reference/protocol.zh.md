@@ -139,8 +139,10 @@ GUI 套接字上的 `hello` 只协商协议，不认证账户。操作会话或�
 | 客户端 → 服务端 | `session-cancel` | 取消当前轮 |
 | 客户端 → 服务端 | `session-close` | 关闭会话 |
 | 客户端 → 服务端 | `session-history` | 一个会话投影历史的一页 |
+| 客户端 → 服务端 | `session-trajectory` | 记录自己条目的一页——台账，不是投影 |
 | 客户端 → 服务端 | `session-list` | 会话摘要 |
 | 客户端 → 服务端 | `session-models` | 该部署提供的模型 |
+| 客户端 → 服务端 | `skills-catalogue` | 该部署提供的技能 |
 | 客户端 → 服务端 | `session-select-model` | 为一个会话选择模型 |
 | 客户端 → 服务端 | `session-pressure` | 该会话的下一次请求会携带多少，以及它对照的窗口 |
 | 客户端 → 服务端 | `session-usage` | 该会话的调用花了多少，按提供者数出的算 |
@@ -253,6 +255,37 @@ session-attach { session, cursor?, limit? }
 **只取最近的一页。** 长会话是分页的：更早的条目由用户滚动时用 `session-history` 请求。
 大载荷以既有的引用（spill、attachment）传递，从不内联。
 
+## 轨迹
+
+**`session-trajectory { session, cursor?, limit?, order? }` 回答记录自己的条目——台账，不是投影。**
+`session-history` 回答对话显示什么（投影后的消息：message / tool-call / result / done，已应用压缩）。
+轨迹回答记录持有什么：该会话写下的每一个条目，按写入顺序，带着记录携带的字段。
+
+```
+session-trajectory { session, cursor?, limit?, order? }
+  → { items: [ { id, time, kind, producer, content? } ], cursor, has_more }
+```
+
+| 字段 | 含义 |
+|:--|:--|
+| `id` | 条目的标识，与记录保存的一致 |
+| `time` | 条目写入的时间（epoch 秒） |
+| `kind` | 条目的种类：`task`、`input`、`reply`、`tool-call`、`tool-result`、`usage`、`todo`、`compact`、`conclusion`、`plugin:…` |
+| `producer` | 谁写的：`user`、`model`、`tool`、`provider`、`system` |
+| `content` | 条目自己的内容，与记录保存的一致 |
+
+**轨迹是记录，投影是它的一种视图。** 压缩替换的是表面，不是历史：一个 `compact` 条目让更早的
+条目不再进入投影，而它们仍留在轨迹里（session.md §压缩）。想显示被压缩掉的东西、或审计会话做了
+什么的界面，读轨迹——因为投影已经把它丢掉了。
+
+**顺序是记录的顺序，默认最旧在前。** `order` 是 `latest`（最新的一页，默认）或 `oldest`；
+`cursor` 不透明、绑定会话与顺序，`limit` 默认 100、上限 500。过期的 cursor 回答 `reset: true`。
+
+**每个条目都回答，包括投影略过的那些。** `usage` 条目、`todo` 快照、`plugin:` 条目都是记录自己
+的事实；轨迹就是它们被读回的地方。只显示某些种类的界面，自己过滤它拿到的东西。
+
+**轨迹不是一条流。** 它像 `session-history` 一样按需读取；仍在运行的会话回答记录目前持有的东西。
+
 ## 会话列表
 
 **`session-list` 返回摘要，每个会话一条。**
@@ -287,6 +320,29 @@ reasoning efforts、label）；部署的文档命名它。
 
 **provider 可以被要求给出模型列表。** 向 provider 列模型是一个可选能力，由适配器实现；
 在文档里命名了模型的部署是权威，发现是一种帮助，从不是必需。
+
+## 技能
+
+**`skills-catalogue` 返回该部署提供的技能。** 列表中的技能携带它的名字与摘要——模型在决定
+是否加载它之前读到的东西（[技能](https://github.com/Astra-Lab-Group/eutopia-tools/blob/master/docs/reference/skills.zh.md)）。
+正文不在目录里：正文是加载后的技能要花上下文去读的，而目录是界面列出的东西。
+
+```
+skills-catalogue
+  → { items: [ { name, summary } ] }
+```
+
+| 字段 | 含义 |
+|:--|:--|
+| `items` | 该部署的提供者提供的技能，每个技能一条 |
+| `name` | 模型怎么向它要 |
+| `summary` | 模型在决定前读到的 |
+
+**目录是部署的，不是某个会话的。** 有哪些技能是部署的事实，所以这个方法不带会话，每个会话得到
+的回答相同。没有注册任何提供者的部署回答空列表而不是报错：没有技能是一个事实，不是故障。
+
+**一个名字只出现一次。** 解析会合并提供者，重复的名字是错误而不是后者胜（skills.md §技能是一个
+名字与一段正文），所以界面列出的目录，就是模型解析时面对的目录。
 
 ## 上下文压力
 

@@ -680,6 +680,28 @@ exporting it); no component in any repository ever emits a telemetry record; and
 `astra-guix` does not package the component both profiles list. These belong to 0.5.0's
 delivery, not to this release's work.
 
+**And the same defect is fixed rather than braked around, in 0.6.0.** A component that
+shipped with a contract and no working producer is not a reason to hide the feature in the
+interface; it is a defect in that component, and 0.6.0 finishes it. Each item is a fix to
+the component's own delivery, placed here because it is what makes the interface's
+management pages true rather than empty:
+
+| Component | What was missing | Where it is fixed |
+|:--|:--|:--|
+| `eutopia-telemetry` | `metric`/`event` exported but not defined, `metric-construct` defined but not exported, no emitter, no package in `astra-guix` | the component, then its package |
+| approval sources | `rules`, `llm`, `jev` are named by the presets but have no deciding source behind them | `eutopia-execution` |
+| skills | `skills-catalogue` answers a deployment's provider; the harness has no provider wired | `eutopia` (the provider that reads a skills directory) |
+| MCP, scheduled jobs | management pages exist; the harness has no capability behind them yet | the component that owns each, then its page |
+
+**A runner is the shape of that fix, not a new scope.** What the interface shows has to be
+answered by something that actually runs: a provider that answers a catalogue, a source that
+decides an approval, an emitter that writes a telemetry record. Building the runner is what
+"the component is delivered" means, so it is a defect fix on 0.5.0's delivery, scheduled
+where the surface that reads it is filled in (batch 3 and after), not an addition to
+0.1.0–0.6.0's scope. **The brake is on inventing state, never on finishing a component**: a
+page says nothing when nothing answered it, and the answer is to make the thing answer, not
+to leave the page empty.
+
 **Message actions, settings and page switching — what the investigation found.**
 
 - The protocol already names every message action the interface needs: a fork branches at
