@@ -475,12 +475,15 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                 (send event))))
           (define (observe entry)
             (let* ((update (entry->update 0 entry))
-                   (kind (assq-ref update 'kind))
+                   ;; an entry the surface does not carry has no update: no kind, and the
+                   ;; livestream passes it over exactly as the page does
+                   (kind (and update (assq-ref update 'kind)))
                    (reply? (eq? (entry-kind-of entry) 'reply)))
-              (unless (or (equal? kind "done")
-                          (and reply? (or streamed? (equal? (assq-ref update 'text) ""))))
-                (send (cons (string->symbol kind)
-                            (remove (lambda (f) (memq (car f) '(seq kind))) update))))
+              (when kind
+                (unless (or (equal? kind "done")
+                            (and reply? (or streamed? (equal? (assq-ref update 'text) ""))))
+                  (send (cons (string->symbol kind)
+                              (remove (lambda (f) (memq (car f) '(seq kind))) update)))))
               (when reply? (set! streamed? #f))))
           (let* ((outcome (parameterize ((current-event-sink model-event)
                                          (current-entry-sink observe)) (thunk)))

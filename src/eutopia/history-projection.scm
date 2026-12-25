@@ -102,11 +102,8 @@
         (list (cons 'seq seq)
               (cons 'kind "todo")
               (cons 'items (if (list? items) (list->vector items) (vector))))))
-     ;; anything else the surface carries is shown as its text
-     (else
-      (list (cons 'seq seq)
-            (cons 'kind "message")
-            (cons 'role "assistant")
-            (cons 'text (text-of content))
-            (cons 'message-id (entry-id-of e))
-            (cons 'delta #f))))))
+     ;; Whatever else the record holds is not something a surface carries. The projection is a
+     ;; view of the record, not a copy of it: usage, compact and a component's `plugin:` entries
+     ;; are bookkeeping the record keeps and the surface passes over. There is no answer here,
+     ;; not an empty one — a caller that got an item would draw a bubble for it.
+     (else #f))))

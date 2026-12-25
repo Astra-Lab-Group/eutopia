@@ -1919,5 +1919,30 @@
         (equal? seen '(todo)))
       #f))
 
+;; session.md §Record entries: the record keeps what it counted, and the projection is a view
+;; of it. transcript.md §The projection passes over what a surface does not show: usage is
+;; bookkeeping, written for the record and never sent to a model. So an `usage` entry has no
+;; surface item — not an empty one, and not a bubble saying what the provider counted.
+(check-that "an entry the surface passes over projects to no item, not to a message"
+  (if (need "eutopia-history-projection" '(eutopia history-projection)
+          '(visible-entry? entry->update))
+      (let* ((make-entry (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (visible? (module-ref (resolve-module '(eutopia history-projection)) 'visible-entry?))
+             (update (module-ref (resolve-module '(eutopia history-projection)) 'entry->update))
+             (usage (make-entry (kind 'usage)
+                                (content (list (cons 'prompt 1200) (cons 'completion 340)))
+                                (producer 'provider)))
+             (compact (make-entry (kind 'compact)
+                                  (content (list (cons 'replaced 4)))))
+             (owned (make-entry (kind 'plugin:goals/status)
+                                (content (list (cons 'state 'running))))))
+        (and (not (visible? usage))
+             (not (visible? compact))
+             (not (visible? owned))
+             (not (update 3 usage))
+             (not (update 4 compact))
+             (not (update 5 owned))))
+      #f))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
