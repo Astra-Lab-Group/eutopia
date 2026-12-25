@@ -32,9 +32,9 @@
 | 3 | 没有功能读取 harness 的内部状态 | 界面做的每个操作都在线路上：`session-list`、`session-attach`、`session-new`、`session-prompt`、`session-cancel`、`session-history`、`session-fork`、`session-rewind`、`session-models`、`session-select-model`、`config-describe`、`config-set`、`access-login`，以及五个 `attachment-*` 方法。`protocol.md` §Client → server 列出它们；界面不走别的路径 |
 
 组件套件在契约粒度上携带同样的条件：`eutopia-protocol` 83 条断言、`eutopia-ui-server` 12 + 28 条、
-`eutopia-webui` 123 条单元测试、`eutopia-tools` 78 条、`eutopia-execution` 7 + 47 + 5 条、
+`eutopia-webui` 131 条单元测试、`eutopia-tools` 78 条、`eutopia-execution` 7 + 47 + 5 条、
 `eutopia-storage` 13 条、`eutopia-security` 30 条、`eutopia-extensions` 9 + 37 条，以及 `eutopia`
-16 + 107 + 19 + 12 条。
+16 + 107 + 19 + 13 条。
 
 **界面是作为一整套面被断言的，而不只是若干行。** `eutopia-webui` 的 `make check` 对同一次构建跑三道
 闸门：文档持有它们陈述的规则（13 条断言）、`DESIGN.md` 的 lint 零错误、渲染器从冻结的锁文件构建。
