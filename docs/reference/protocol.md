@@ -168,6 +168,7 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-models` | The models the deployment offers |
 | Client → server | `skills-catalogue` | The skills the deployment offers |
 | Client → server | `mcp-servers` | The MCP servers the deployment declares |
+| Client → server | `schedule-list` | The schedules the deployment declares |
 | Client → server | `session-select-model` | Choose the model for one session |
 | Client → server | `session-pressure` | What the session's next request will carry, and the window it is measured against |
 | Client → server | `session-usage` | What the session's calls cost, as the providers counted |
@@ -461,6 +462,36 @@ answers what the deployment declared, with `connected` saying which of those are
 **The roster is the deployment's, not a session's.** Which servers exist is a fact about the
 deployment, so the method takes no session. A deployment that names no server answers an
 empty list rather than an error, and nothing here invents one.
+
+## Schedules
+
+**`schedule-list` returns the schedules the deployment declares.** A schedule in that list
+carries when it is due and the work it starts, by the names the work was given
+([schedule](https://github.com/Astra-Lab-Group/eutopia-extensions/blob/master/docs/reference/schedule.md)).
+
+```
+schedule-list
+  → { items: [ { kind, when, work } ] }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `kind` | When it is due: `at` (a time), `after` (an interval since it last ran), `when` (another thing finished) |
+| `when` | The time, interval, or event the kind names |
+| `work` | The names of the work it starts — what the schedule knows it by |
+
+**A schedule knows when, not what.** It carries the work's names and no procedure: the
+schedule does not perform the work and holds no authority to do so (schedule.md §A schedule
+starts work, it does not perform it). The roster therefore shows what a deployment declared,
+not what has run.
+
+**The roster is the deployment's, not a session's.** A schedule is a value in the composition
+and exists whether or not any session is open, so the method takes no session. A deployment
+that declares no schedule answers an empty list rather than an error, and nothing here
+invents one.
+
+**A schedule that is not a schedule is not carried.** An entry the deployment's config holds
+that is not a schedule value is left out rather than shown as a row with holes.
 
 ## Context pressure
 

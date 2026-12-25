@@ -688,10 +688,11 @@ management pages true rather than empty:
 
 | Component | What was missing | Where it is fixed |
 |:--|:--|:--|
-| `eutopia-telemetry` | `metric`/`event` exported but not defined, `metric-construct` defined but not exported, no emitter, no package in `astra-guix` | the component, then its package |
+| `eutopia-telemetry` | `metric`/`event` exported but not defined, `metric-construct` defined but not exported, `fields` read the dotted form wrong, no emitter | the component, then the deployment that measures a turn |
 | approval sources | `rules`, `llm`, `jev` are named by the presets but have no deciding source behind them | `eutopia-execution` |
-| skills | `skills-catalogue` answers a deployment's provider; the harness has no provider wired | `eutopia` (the provider that reads a skills directory) |
-| MCP, scheduled jobs | management pages exist; the harness has no capability behind them yet | the component that owns each, then its page |
+| skills | `skills-catalogue` answers a deployment's provider; the harness had no provider wired | `eutopia` (the provider that reads a skills directory) |
+| `eutopia-mcp` | the config's `servers` was declared and never read; a one-element server list read back as a bare row | the component, then `mcp-servers` and its page |
+| `eutopia-schedule` | the config's `schedules` was declared and never read: schedule.md says a deployment names its schedules where it names its tools, and nothing could ask what it named | the component, then `schedule-list` and its page |
 
 **A runner is the shape of that fix, not a new scope.** What the interface shows has to be
 answered by something that actually runs: a provider that answers a catalogue, a source that

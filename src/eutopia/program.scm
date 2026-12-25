@@ -754,6 +754,16 @@ rewind); #f appends nothing (a fork). The source record is untouched."
              (if (not svc)
                  '()
                  (catch #t (lambda () ((service-ref svc 'servers))) (lambda (k . a) '()))))))
+   (cons 'schedules
+         ;; protocol.md §Schedules: the schedules the deployment declares. The schedule component
+         ;; answers its config's `schedules`; a deployment that carries no schedule component
+         ;; declares none — an empty list, not an error.
+         (lambda ()
+           (let ((svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-schedule))
+                                   (lambda (k . a) #f)))))
+             (if (not svc)
+                 '()
+                 (catch #t (lambda () ((service-ref svc 'schedules))) (lambda (k . a) '()))))))
    (cons 'mcp-connected
          ;; what the mcp component has actually registered against the registry right now — a
          ;; declared server whose connect has not run is not one this deployment has reached.

@@ -544,7 +544,8 @@ ACP 是可机器读取的 `session-not-owned`。主张是运行期状态，从�
 | `eutopia-telemetry` | `metric`/`event` 导出但未定义、`metric-construct` 定义但未导出、没有发信者、`astra-guix` 没有它的包 | 组件本体，然后是它的包 |
 | 审批源 | preset 点名了 `rules`、`llm`、`jev`，但背后没有真正做决定的源 | `eutopia-execution` |
 | 技能 | `skills-catalogue` 回答的是部署的提供者；harness 没有接上任何提供者 | `eutopia`（读技能目录的那个提供者） |
-| MCP、定时任务 | 管理页有了，harness 背后还没有对应的能力 | 拥有它的组件，然后是它的页面 |
+| `eutopia-mcp` | 配置里的 `servers` 声明了却从没被读；只有一个服务器的名册读回来变成裸行 | 该组件，然后 `mcp-servers` 与它的页面 |
+| `eutopia-schedule` | 配置里的 `schedules` 声明了却从没被读：schedule.md 说部署在它点名工具的地方点名定时任务，而没有任何东西能问它点了什么 | 该组件，然后 `schedule-list` 与它的页面 |
 
 **runner 是这种修复的形状，不是新范围。** 界面显示的东西必须有真正在跑的东西来回答：回答
 目录的提供者、做审批决定的源、写遥测记录的发信者。把 runner 造出来，就是「这个组件交付了」
