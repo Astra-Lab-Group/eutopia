@@ -721,7 +721,7 @@ rewind 随后追加新的用户输入（`text`），fork 不追加。
   <protocol>0.0.1</protocol>
   <kind>ui-server</kind>
   <versions>
-    <release>0.6.0</release>
+    <release>0.5.0</release>
     <commit>a01e030</commit>
   </versions>
   <capabilities>…</capabilities>
