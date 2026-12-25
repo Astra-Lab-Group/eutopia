@@ -350,5 +350,48 @@
              (memq 'terminal (map (lambda (spec) (assq-ref spec 'name)) admitted))
              #t)))))
 
+;; telemetry.md §Composition: "`telemetry` is named in the composition alongside what it
+;; observes". A deployment that carries it records a turn; a record nobody emits is not a
+;; component that was delivered. This drives the product's own session source and reads what
+;; arrived at a sink — the shape the component publishes, through the wiring the program does.
+(check-that "a turn is recorded by the deployment's telemetry, through the product's own path"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-tel-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/tel.scm")))
+      (mkdir temp)
+      (call-with-output-file path
+        (lambda (port)
+          (display "(eutopia\n" port)
+          (display "  (instance (name \"tel\") (role executor))\n" port)
+          (display "  (components\n" port)
+          (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+          (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+          (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+          (display "               (config ((format scripted) (model \"scripted-model\")\n" port)
+          (display "                        (endpoint \"memory://\") (window 200000))))\n" port)
+          ;; The component the record goes to: named in the composition alongside what it
+          ;; observes (telemetry.md §Composition).
+          (display "    (component (id telemetry) (name eutopia-telemetry) (version \"0.1.0\"))))\n" port)))
+      ;; The sink is the deployment's own: what arrived is a telemetry record, and the
+      ;; component publishes the sink register for exactly this.
+      (let* ((instance (assembly-load (list 'path path)))
+             (root (assembly-instance-root instance))
+             (tel (ctx-ref root 'eutopia-telemetry))
+             (seen '()))
+        ((service-ref tel 'sink) (lambda (r) (set! seen (cons r seen))))
+        (let* ((sessions (boot-sessions path))
+               (sop (lambda (k) (cdr (assq k sessions))))
+               (s ((sop 'open))))
+          ((sop 'prompt) s "hello")
+          ;; the record is the turn's: named `turn`, carrying the session and its state
+          (and (= (length seen) 1)
+               (let ((record (car seen)))
+                 (and (eq? (cadr (assq 'name (cdr record))) 'turn)
+                      (let ((fields (cadr (assq 'fields (cdr record)))))
+                        (equal? (cdr (assq 'state fields)) 'concluded))))))))))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

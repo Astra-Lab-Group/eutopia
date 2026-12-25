@@ -305,6 +305,28 @@ declaration that cannot be read is not the same as one that was never made."
         ((eq? (car outcome) 'failed) outcome)
         (else outcome)))
 
+;; telemetry.md: "Telemetry observes. It does not decide, does not retry, and does not change
+;; what an instance does." A turn's outcome is known here, in the wiring layer, so this is
+;; where a record of it is handed to the deployment's telemetry — reached by service key, so
+;; this module never depends on the extension layer. A deployment that carries no telemetry
+;; component records nothing: the service is absent rather than defaulted, and a sink that
+;; fails cannot change what the turn did.
+(define (observe-turn! root session-id outcome)
+  (let ((svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-telemetry))
+                              (lambda (k . a) #f)))))
+    (when (and svc (pair? svc) (eq? (car svc) 'service))
+      (let* ((state (cond ((not (pair? outcome)) outcome)
+                          ((eq? (car outcome) 'failed) 'failed)
+                          (else 'concluded)))
+             (record ((service-ref svc 'event)
+                      (list 'name 'turn)
+                      (list 'fields (list (cons 'session (session-id-text session-id))
+                                          (cons 'state state)))
+                      (list 'at (current-time)))))
+        (catch #t
+          (lambda () ((service-ref svc 'observe!) record))
+          (lambda (k . a) #f))))))
+
 (define (program-field program key)
   (let ((p (assq key (cdr program)))) (and p (cdr p))))
 
@@ -561,6 +583,11 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                                  (apply (service-ref loop 'run) entry
                                       (list (list 'task task)))))))
                         (store! session)
+                        ;; telemetry.md: a turn's outcome is recorded by the deployment's
+                        ;; telemetry when it carries one. The record is the turn's, not the
+                        ;; model's reasoning, and a deployment with no telemetry records
+                        ;; nothing.
+                        (observe-turn! root (session-field session 'id) outcome)
                         (unpack outcome)))))))
    (cons 'cancel
          ;; protocol.md §Session: a cancel stops the current turn, keeps the existing record.
