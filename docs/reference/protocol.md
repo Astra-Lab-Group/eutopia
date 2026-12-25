@@ -162,6 +162,9 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-history` | One page of a session's projected history |
 | Client → server | `session-trajectory` | One page of the record's own entries — the ledger, not the projection |
 | Client → server | `session-list` | Session summaries |
+| Client → server | `project-list` | The projects this deployment holds |
+| Client → server | `project-create` | Make a project |
+| Client → server | `project-move` | Put a session in a project, or in none |
 | Client → server | `session-models` | The models the deployment offers |
 | Client → server | `skills-catalogue` | The skills the deployment offers |
 | Client → server | `mcp-servers` | The MCP servers the deployment declares |
@@ -338,6 +341,7 @@ session-list { limit?, cursor? }  →  { items, cursor, has_more }
 | `state` | the session | `blank` (no content yet), `running`, or `idle`; `archived` for a set-aside session |
 | `lastActivity` | the record | The time of the most recent entry |
 | `title` | derived or set | A title for the list |
+| `project` | the affiliation | The project the session belongs to, or absent when it belongs to none |
 
 **A title starts derived, may be generated, and is pinned once the user sets it.** The default
 is the first few words of the first task; a title-generating model may replace it; a title the
@@ -345,6 +349,45 @@ user set is fixed and survives that.
 
 **`needs-input` is not a protocol state.** Whether a request is pending is a fact the interface
 reads from the stream; the status dot a sidebar paints is the interface's derivation.
+
+## Projects
+
+**A project is an entity of its own, and a session belongs to one by a relation rather than by
+carrying a name.** The alternative — a `project` field on the session record — makes the
+affiliation whatever the opener happened to write, cannot describe more than the one string it
+holds, and leaves a session whose project was archived with nothing to resolve against. A
+project has an identity, and a session names the project it belongs to by that identity.
+
+```
+project-list                          → { items: [ { id, name, description? } ] }
+project-create { name, description? }  → { id, name, description? }
+project-move  { session, project? }   → ok
+```
+
+| Method | Meaning |
+|:--|:--|
+| `project-list` | The projects this deployment holds, in the order they were created |
+| `project-create` | Makes a project and answers it. A name already taken is refused, not overwritten |
+| `project-move` | Puts a session in a project; with no `project` it belongs to none |
+
+A project row is `{ id, name, description? }` — an identity, the name a person reads, and an
+optional sentence about what the affiliation is for. **A project is not a working directory**:
+where a session's work happens is the session's own (isolation.md), and folding a path into a
+project would make two ideas one field.
+
+**A session belongs to at most one project, and to none by default.** None is a real
+affiliation — the session is in the list, ungrouped — rather than a missing value a surface
+has to guess about. `session-new` may carry a `project` to open a session already belonging to
+one; a session opened without it belongs to none until something moves it.
+
+**Moving is the caller's act, not the session's.** A surface moves a session by naming it and
+the project it should belong to; nothing about the session's record changes, because the
+affiliation is not in the record. A session whose project was archived still resolves to that
+project: archiving a project is a fact about the project, not an erasure of the relation.
+
+**A session naming a project that does not exist is refused.** A relation to nothing is a
+mistake a caller made, and accepting it would leave a session in a group that cannot be
+listed.
 
 ## Models
 
