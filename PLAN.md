@@ -717,10 +717,12 @@ to leave the page empty.
   (`session/rewind`). Editing a message and resending is a rewind with the edited text;
   regenerating is a rewind with the same text; branching is a fork. Copy and quoting are
   the interface's own and carry no protocol concept.
-- Two protocol gaps stand between that set and a complete surface: `at` names a `task`
-  entry, so a fork or a rewind from an assistant message has no way to say where it acts
-  from; and `session/rewind` requires `text`, so there is no rewind that lands in place
-  without sending anything. Both are protocol changes, not interface work.
+- Two protocol gaps stood between that set and a complete surface, and both are closed:
+  `at` named a `task` entry, so a fork or a rewind from an assistant message had no way to
+  say where it acts from — it may now name any entry of the record, and naming one the
+  record does not hold is refused rather than answered with a copy of everything; and
+  `session/rewind` required `text`, so there was no rewind that lands in place without
+  sending anything — `text` is optional now, and an absent or blank one appends nothing.
 - A settings page is navigated (sections, sub-pages, addressable section, horizontal strip
   on a narrow viewport), and a field is saved explicitly: one `config/set`, then a re-read
   of `config/describe`. It never shows "applied" — a change is written, and when the
