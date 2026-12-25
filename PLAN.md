@@ -616,10 +616,53 @@ above. Three batches:
    add; a session record has no project or workspace, so grouping by one is a design
    decision rather than a field to carry; `eutopia-jobs` has the service and no wire,
    `todo` is an entry the projection must name, and `goal` and `subagent` exist as
-   components; the only real metric today is the token meter's pressure reading
-   (surface tokens, window, fraction, next-request estimate) — cache hit rate, output
-   rate and approval mode have no source, and nothing may show them until one exists;
-   the agent loop's inbox carries the queue and is not exposed.
+   components; of the four metrics only two have a source. The token meter's pressure
+   reading (surface tokens, window, fraction, next-request estimate) is computed and now
+   travels on the wire. Cache hit rate has a source as well — the provider reports it as
+   usage — and the chain that carries it is now wired end to end: the provider's `usage`
+   event is written into the record as a `usage` entry, `session-usage` sums those entries,
+   and the status bar shows the rate as the two numbers divided. Output rate and compaction
+   count have sources too, and now travel with the same reading: `session-usage` also answers
+   `compactions` (the record's `compact` entries counted) and `output-speed` (each call's
+   completion tokens over the time its entries span, averaged over the calls; absent when
+   there is no completed call to measure, rather than a zero). Approval mode was never a
+   missing source — it was a concept not yet built: `approval.md §Presets` now names the
+   presets (`manual`, `strict`, `smart-rules`, `smart-llm`, `smart-jev`, `yolo`), a
+   deployment selects one by configuration, and the `smart` presets differ by who is asked
+   rather than by how many are asked; `strict` restricts its rules source to refusing or
+   escalating, and the chain enforces that rather than merely recording it. `todo` is an entry the
+   projection names, and the tool that writes it lives in `eutopia-tools` —
+   `append-snapshot!` appends the whole list as one entry, and the projection reads it back
+   as the newest snapshot; the two were verified against each other directly, so this item
+   is a correction to an earlier reading rather than a gap. The agent loop's inbox carries
+   the queue: `session-queue` reads it, so a surface shows what is waiting instead of
+   reaching into the loop. The input modes themselves were also settled — a mode exists only
+   while a turn is running, an inbox belongs to the agent rather than to one run, and a
+   message left when a run ends is sent when the run is next started
+   (input-modes.md).
+   **The activity kinds in this list are also a correction, and only one of them stands.**
+   `goal` is not an activity kind: a goal's rounds are recorded as `note` entries, and
+   `goal.md` states why — the session's vocabulary is not extended for state a component owns.
+   `job` is not written into the session record at all, and `subagent` seeds entries rather
+   than writing its own kind. Only `todo` is an entry kind of its own, and it already
+   projects. So this item reduces to `todo`, which is done, plus a question for the three:
+   whether a surface should learn about a job, a subagent or a goal at all, and if so,
+   whether that belongs on the session's wire or on the capability's own.
+   **That question is now answered, and `job` is out of it.** A component whose state it owns
+   records that state under its own namespace — `plugin:` followed by slash-separated
+   lowercase segments — which the record keeps and the projection passes over
+   (session.md §Entries a component owns). `goal` writes `plugin:goals/status` and `subagent`
+   writes `plugin:subagents/live` and `plugin:subagents/reclaimed`, each into the session the
+   contract already names as owning it. `job` does not: `jobs.md` states that a job has
+   neither a session nor a record, and that recording what the work did is `eutopia-session`'s
+   business — so a job's state belongs to the jobs component alone, and a surface that wants
+   it asks the jobs component rather than the session. **That is now wired**: a job carries an
+   optional `session` owner — a label on the registry, not an entry in the record (jobs.md
+   §Listing) — `jobs-list` answers the jobs one session owns, newest first, and
+   `session-jobs` carries that roster on the wire. A job with no owner is listed by nobody: a
+   session's list is what it started, and a list that showed work the session did not start
+   could not be trusted to show what it did. The interface reads it through `conversation.status`
+   and draws no line for a session that owns no job.
 3. **Management surfaces and views filled in**: the components page takes
    `config/describe` and `config/set`; the trajectory ledger and audit view are
    projected from the records; MCP, skills and scheduled jobs attach once the
@@ -628,6 +671,14 @@ above. Three batches:
 **A brake for this section.** A page skeleton never shows a number or a state the
 protocol did not give, for the sake of looking complete; when nothing stands behind
 it, the page says so. Structure first is not state first.
+
+**Defects in delivered components, fixed as they are found rather than batched.** Three
+places carry a contract with no working producer behind it, each of which passed its
+assertions because those checked the shape and not the use: `eutopia-telemetry` exports
+`metric` and `event` without defining them (while defining `metric-construct` without
+exporting it); no component in any repository ever emits a telemetry record; and
+`astra-guix` does not package the component both profiles list. These belong to 0.5.0's
+delivery, not to this release's work.
 
 **Message actions, settings and page switching — what the investigation found.**
 
@@ -695,3 +746,21 @@ unsettled:
 - Whether observation segments are written per component or per instance.
 - Whether the 0.1.0 terminal tool needs a pseudo-terminal; where one is needed,
   setting it up is a sequence of system calls.
+- Whether a session record carries a project or a workspace, so `session/list` can
+  group by one. The record has no such field today and the projection's `project` is a
+  pure fold from a record to messages, not an affiliation — so grouping by project is a
+  design decision rather than a field to add. The alternatives are a field on the record
+  (written by whoever opens the session, which means a caller must decide it), a value
+  read from the deployment document (one project per instance, which makes grouping
+  pointless within an instance), or no grouping at all.
+- **A fourth alternative, and the one to look at first: a project is an entity of its own,
+  not a field on the session.** Hermes keeps `projects` (id, slug, name, description,
+  primary_path, board_slug, archived) beside `project_folders` (project_id, path, label,
+  is_primary), so a project names one primary working directory and *also* aggregates the
+  other directories its work spans — the session then belongs to a project by id rather
+  than carrying a string. `description` is where the intent of the affiliation is written,
+  which is what a file like `IDEA.md` would say. Grouping by project follows from the
+  relation instead of being a field the opener happens to set, and a session whose project
+  was archived still resolves. The cost is a second thing to manage: a project must be
+  created before a session can belong to it, which means a caller needs a way to say which
+  one — either an explicit choice at session creation or a default.

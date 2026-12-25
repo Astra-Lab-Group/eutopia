@@ -466,7 +466,7 @@ rewind); #f appends nothing (a fork). The source record is untouched."
             (send (list 'done (cons 'state (if (memq state '(concluded cancelled)) state 'failed))))
             outcome)))))
 
-(define (make-session-source loop registry records state-dir . rest)
+(define (make-session-source loop registry records state-dir llm path root)
   "The session source: (open), (prompt session text), (live? session), (close session).
 
    Each session opens a record and an agent over it. A prompt runs a turn on that agent
@@ -474,7 +474,10 @@ rewind); #f appends nothing (a fork). The source record is untouched."
 
    STATE-DIR is the directory records are written to (`<home>/sessions`): an open session is
    stored there, and every prompt stores it again — the record is the transcript, so a
-   session that outlives the process is one a later process can load."
+   session that outlives the process is one a later process can load. LLM is the model layer
+   the record's turns are measured against, PATH the deployment document, and ROOT the context
+   the deployment's components are provided on: a source that reads one of them (the token
+   meter, for instance) reads it from here rather than by fishing an argument list."
   (define (ensure-dir! d)
     "Make D and its parents."
     (let loop ((d d))
@@ -482,14 +485,13 @@ rewind); #f appends nothing (a fork). The source record is untouched."
         (loop (dirname d))
         (catch #t (lambda () (mkdir d #o700)) (lambda (k . a) #f)))))
 
-  (define doc-path (and (pair? rest) (pair? (cdr rest)) (cadr rest)))
+  (define doc-path path)
   ;; assembly.md §Editing a document: the manager is the one place the document is read or
   ;; written. The service is asked for the document by name; a deployment that loaded no
   ;; config manager falls back to the module function on the path the program was given.
-  (define manager (and (pair? rest) (pair? (cddr rest))
-                       (let ((root (caddr rest)))
-                         (and root (catch #t (lambda () (ctx-ref root 'eutopia-config-manager))
-                                          (lambda (k . a) #f))))))
+  (define manager (and root
+                       (catch #t (lambda () (ctx-ref root 'eutopia-config-manager))
+                         (lambda (k . a) #f))))
   (define (document-read)
     (if manager
         ((service-ref manager 'read))
@@ -533,9 +535,9 @@ rewind); #f appends nothing (a fork). The source record is untouched."
                            (cons 'live #t))))))
    (cons 'prompt
          ;; input-modes.md: a prompt without a mode is `queue` — the ordinary way to send a
-         ;; message (a turn of its own, after the current one). `steer`, `inject` and
-         ;; `interrupt` go to the loop's inbox: the running turn takes them at its next step,
-         ;; or the run stops and the queued work is kept.
+         ;; message (a turn of its own, after the current one). `steer` and `interrupt` go to
+         ;; the loop's inbox: the running turn takes `steer` at its next step, or the run stops
+         ;; and the queued work is kept.
          (lambda (session text . rest)
            (let* ((given (and (pair? rest) (pair? (car rest)) (car rest)))
                   (mode (let ((m (and given (assq 'mode given)))) (and m (cdr m))))
@@ -662,10 +664,106 @@ rewind); #f appends nothing (a fork). The source record is untouched."
          ;; protocol.md §Models: the models the deployment offers. The model layer holds the
          ;; list (llm's `models` config entry); this source hands it through.
          (lambda ()
-           (let ((llm (and (pair? rest) (car rest))))
-             (if llm
-                 (catch #t (lambda () ((service-ref llm 'models))) (lambda (k . a) '()))
+           (if llm
+               (catch #t (lambda () ((service-ref llm 'models))) (lambda (k . a) '()))
+               '())))
+   (cons 'pressure
+         ;; protocol.md §Context pressure: what the session's next request will carry, and the
+         ;; window it is measured against. The token meter computes it from the record and the
+         ;; window the model layer states; a deployment that loaded no meter, or states no
+         ;; window, has no reading to give — and says nothing rather than a fraction measured
+         ;; against a limit that is not there.
+         (lambda (session)
+           (let* ((meter (and root
+                              (catch #t (lambda () (ctx-ref root 'eutopia-token-meter))
+                                (lambda (k . a) #f))))
+                  (window (and llm
+                               (catch #t (lambda () ((service-ref llm 'window)))
+                                 (lambda (k . a) #f))))
+                  (record (and session (session-field session 'record))))
+             (if (and meter record window (exact-integer? window) (positive? window))
+                 ((service-ref meter 'pressure) record #:window window)
                  '()))))
+   (cons 'usage
+         ;; protocol.md §Usage: what the session's calls cost, as the providers counted, and how
+         ;; fast it is going. The totals are sums over the record's `usage` entries — the record
+         ;; is the only source, and nothing here is estimated. `cache-read` is summed only over
+         ;; the entries that reported one: a provider that never mentions a prompt cache
+         ;; contributes nothing to it, and the answer then carries no `cache-read` at all rather
+         ;; than a zero. `compactions` counts the record's `compact` entries, and `output-speed`
+         ;; is measured from the record's own timestamps — a rate over nothing is absent, not 0.
+         (lambda (session)
+           (let ((record (and session (session-field session 'record))))
+             (if (not record)
+                 '()
+                 (let* ((all (session-entries record))
+                        (entries (filter (lambda (e) (eq? (entry-kind-of e) 'usage)) all))
+                        (compactions (length (filter (lambda (e)
+                                                       (eq? (entry-kind-of e) 'compact))
+                                                     all)))
+                        (total (lambda (key)
+                                 (fold (lambda (e acc)
+                                         (let ((v (assq key (entry-content-of e))))
+                                           (if (and v (number? (cdr v)))
+                                               (+ acc (cdr v)) acc)))
+                                       0 entries)))
+                        (cache (filter (lambda (e) (assq 'cache-read (entry-content-of e)))
+                                       entries))
+                        ;; One rate per call: the output tokens the call produced over the time
+                        ;; from the entry before its own `usage` entry to that entry. A rate that
+                        ;; spans no time is not a rate, so it is dropped rather than reported.
+                        ;; A usage field is a dotted pair `(completion . n)`, so the value is the
+                        ;; cdr — the same way the totals below read theirs.
+                        (rates (let loop ((rest all) (previous #f) (acc '()))
+                                 (cond ((null? rest) (reverse acc))
+                                       ((and (eq? (entry-kind-of (car rest)) 'usage)
+                                             previous)
+                                        (let* ((e (car rest))
+                                               (span (- (entry-time-of e) (entry-time-of previous)))
+                                               (tokens (let ((v (assq 'completion (entry-content-of e))))
+                                                         (and (pair? v) (number? (cdr v)) (cdr v)))))
+                                          (loop (cdr rest) e
+                                                (if (and tokens (> span 0))
+                                                    (cons (quotient tokens span) acc)
+                                                    acc))))
+                                       (else (loop (cdr rest) (car rest) acc)))))
+                        (speed (and (pair? rates)
+                                    (quotient (apply + rates) (length rates)))))
+                   (append
+                    (if (null? entries)
+                        ;; A session with no calls answers zeroes: zero is the honest total of
+                        ;; nothing, and unlike a missing `cache-read` it does not say the
+                        ;; providers were silent — there were no providers to be silent.
+                        '((prompt . 0) (completion . 0))
+                        (list (cons 'prompt (total 'prompt))
+                              (cons 'completion (total 'completion))))
+                    (list (cons 'compactions compactions))
+                    (if (null? cache) '() (list (cons 'cache-read (total 'cache-read))))
+                    (if speed (list (cons 'output-speed speed)) '())))))))
+   (cons 'queue
+         ;; protocol.md §Queue: what is waiting in the session's inbox, read as it stands. The
+         ;; loop owns the inbox, so this asks it — the session carries the agent entry the inbox
+         ;; belongs to. A session that never ran a turn has no inbox, and the answer is an empty
+         ;; list: nothing is waiting because nothing was submitted.
+         (lambda (session)
+           (let* ((entry (and session (session-field session 'entry)))
+                  (inbox (and entry loop (service-ref loop 'inbox))))
+             (if (not inbox)
+                 '()
+                 (catch #t (lambda () (inbox entry)) (lambda (k . a) '()))))))
+   (cons 'jobs
+         ;; protocol.md §Jobs: the background jobs this session owns, read as they stand. The
+         ;; jobs component owns the roster; the session is the owner label (jobs.md §Listing).
+         ;; A deployment that loads no jobs component answers nothing — an empty list, not an
+         ;; error — and a session that started no job answers the same.
+         (lambda (session)
+           (let* ((id (and session (session-field session 'id)))
+                  (svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-jobs))
+                                       (lambda (k . a) #f))))
+                  (list-op (and svc (service-ref svc 'list))))
+             (if (not (and id list-op))
+                 '()
+                 (catch #t (lambda () (list-op id)) (lambda (k . a) '()))))))
    (cons 'config-describe
          ;; protocol.md §Configuration: the deployment's configuration, one entry per component.
          ;; The document is the deployment's configuration; the components it patches carry

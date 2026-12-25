@@ -163,6 +163,10 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-list` | Session summaries |
 | Client → server | `session-models` | The models the deployment offers |
 | Client → server | `session-select-model` | Choose the model for one session |
+| Client → server | `session-pressure` | What the session's next request will carry, and the window it is measured against |
+| Client → server | `session-usage` | What the session's calls cost, as the providers counted |
+| Client → server | `session-queue` | What is waiting in the session's inbox |
+| Client → server | `session-jobs` | The background jobs the session owns |
 | Client → server | `session-fork` | Branch a session at a completed turn |
 | Client → server | `session-rewind` | Fork at a completed turn and keep the branch as the current session |
 | Client → server | `attachment-open` | Begin an upload: media type and total size; answers an upload-id and chunk size |
@@ -199,10 +203,16 @@ place an `attach` boundary.
 | `message` | `role`, `text`, `message-id`, `delta`, `seq` |
 | `tool-call` | `id`, `name`, `arguments`, `seq` |
 | `result` | `id`, `status` (ok, error, refused), `content`, `seq` |
+| `todo` | `items`, `seq` |
 | `done` | `state` (concluded, failed, cancelled), `seq` |
 
 **A message is delta.** `delta: true` marks a piece of a message; the pieces of one message
 share a `message-id`, and the last update of the turn carries the terminating `done`.
+
+**A `todo` update carries the whole list, not a change to it.** The record keeps snapshots and
+the last write wins, so there is no add, remove or reorder to send. An item is whatever the
+model wrote: an item that names a `status` is shown with it, an item that names none is shown
+without one, and the interface adds no status of its own.
 
 **There is no `question` update kind.** A decision the server needs is a `session-request`,
 which is a round trip, never a one-way update.
@@ -310,6 +320,156 @@ for that session.
 **A provider may be asked for its model list.** Listing models from a provider is an optional
 capability an adapter implements; a deployment that names its models in its document is
 authoritative, and discovery is an aid, never a requirement.
+
+## Context pressure
+
+**`session-pressure { session }` answers what the session's next request will carry, and what
+the model accepts.**
+
+```
+session-pressure { session }
+  → { surface-tokens, window, fraction, next-request-estimate }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `surface-tokens` | The size of the session's projected surface, in tokens |
+| `window` | The model's context window the reading was taken against |
+| `fraction` | `surface-tokens ÷ window`, recomputed on every read |
+| `next-request-estimate` | What the next request is estimated to carry, corrected by usage already reported |
+
+**The reading is computed, never stored.** It is a function of the record and the window: the
+same session and the same window answer the same numbers, however often it is asked. A ratio
+kept anywhere would go stale the moment either side changed, which is why one is never kept.
+
+**A reading is taken against a window, and no window means no reading.** A deployment that
+states no window, or a window that is not a positive integer, answers no reading rather than a
+fraction measured against a limit that is not there.
+
+**The reading states numbers, not urgency.** Whether a fraction of 0.71 calls for compaction is
+a policy question, and the policy is the deployment's: the reading says what is, and nothing
+about what to do.
+
+**The interface shows a reading it was given and invents none.** A deployment that answers no
+reading shows no context figure at all — a percentage with no source is a claim about the
+deployment that nobody made. This reading is about the window alone: what the session carries
+against what the model accepts. Output speed and approval mode are **not** part of it — each
+would need its own source, and until one exists they are not shown. What the session has spent
+is a different question with a different answer, and it has its own method below.
+
+## Usage
+
+**`session-usage { session }` answers what the session's calls cost, as the providers counted,
+and how fast it is going.**
+
+```
+session-usage { session }
+  → { prompt, completion, cache-read?, compactions, output-speed? }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `prompt` | Prompt tokens across every call the record holds |
+| `completion` | Completion tokens across every call the record holds |
+| `cache-read` | Prompt tokens the providers served from their prompt cache, when any of them reported one |
+| `compactions` | How many times the record has been compacted |
+| `output-speed` | Output tokens per second, averaged over the calls the record holds |
+
+**The totals are sums over the record's `usage` entries** (session.md §Record entries): each
+call contributed what its provider counted, and the answer is those contributions added up.
+The record is the only source — nothing here is an estimate, and nothing is inferred from the
+conversation's size.
+
+**`compactions` counts the record's `compact` entries.** A compaction is recorded as an entry
+(session.md §Record entries), so counting them is counting what the record says happened —
+not a counter the surface keeps, and not a number a component reported.
+
+**`output-speed` is measured from the record's own timestamps.** Each entry carries a time
+(session.md §Record entries), and each `usage` entry carries the tokens its call produced, so
+the rate for one call is that call's output tokens over the time its entries span. The answer
+is the mean over the calls the record holds, rounded to whole tokens per second: one call is
+one sample, and a session with no completed call answers nothing rather than a zero that
+looks like a measurement.
+
+**`cache-read` is present only when a provider reported one.** A deployment whose providers
+never mention a prompt cache answers `prompt` and `completion` and no `cache-read` at all,
+rather than a zero: a zero would claim the providers counted zero cached tokens, which is a
+different fact from their not counting them. A surface that wants a hit rate divides the two
+it was given, and shows nothing when it was given only one.
+
+**A session with no calls answers zeroes.** An empty record has no `usage` entries to sum, and
+zero is the honest total of nothing — unlike a missing `cache-read`, which says the providers
+were silent. `compactions` is zero for a record that has never been compacted; `output-speed`
+is absent for a record with no completed call, for the same reason `cache-read` is absent:
+there is nothing to measure, not a measurement of nothing.
+
+## Queue
+
+**`session-queue { session }` answers what is waiting in the session's inbox.**
+
+```
+session-queue { session }
+  → { items: [ { mode, text } ] }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `items` | The messages waiting, oldest first, each with the mode it was submitted under |
+
+**The queue is the loop's state, read as it stands.** A message leaves the inbox the moment the
+loop takes it, so the answer is what is waiting now — not what was ever submitted. A surface
+that shows a count is showing this list's length, and an inbox that holds nothing answers an
+empty list rather than a null.
+
+**The mode travels with the text.** `queue` and `steer` are the two modes that wait; `interrupt`
+never enters the inbox, because it stops the turn instead of joining the wait. A mode on the
+wire is one of those two, and a caller that reads an item learns not just what is waiting but
+what will happen to it when it is taken.
+
+**A queue is per session and answers nothing for a session with no run.** The inbox belongs to
+the run the session opened; a session that has never run a turn has no inbox to read, and the
+answer is an empty list rather than an error — there is nothing waiting because nothing has
+been submitted.
+
+**The queue is not the record.** A message in the inbox has not reached the model and is not
+written down yet (input-modes.md §What the surface shows); it appears in the record as an
+`input` entry only when the loop takes it. Reading the queue therefore says something the
+record cannot: what is about to happen next.
+
+## Jobs
+
+**`session-jobs { session }` answers the background jobs the session owns.**
+
+```
+session-jobs { session }
+  → { items: [ { id, label, state, outcome? } ] }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `items` | The jobs this session owns, newest first |
+| `id` | The job's identity, as `jobs-submit` returned it |
+| `label` | What a person reads when listing jobs; it names the work, not the caller |
+| `state` | `running` or `finished` |
+| `outcome` | Once finished: `returned`, `raised` or `cancelled`; absent while the job runs |
+
+**The jobs are the jobs component's, read as they stand** (jobs.md §Listing). The session owns
+them — the owner is a label on the registry, not an entry in the record (jobs.md §Listing) — so
+this is not a projection of the record and does not appear in `session-history`. A session
+that has never started a job answers an empty list rather than a null: there is nothing
+running because nothing was submitted.
+
+**Only the session's own jobs appear.** A job with no owner is listed by nobody (jobs.md
+§Listing), and there is no cross-session roster on this wire: a surface showing a session's
+jobs is showing what that session started, and nothing else.
+
+**A finished job stays in the list while the registry holds it.** `state` and `outcome` are
+how a surface tells them apart; filtering to running work is the surface's own choice, not a
+second reading.
+
+**This reading is not the record, and nothing is written down by it.** A job's completion is
+announced in the session's stream as it happens; reading the list afterwards says what the
+registry still holds.
 
 ## Configuration
 

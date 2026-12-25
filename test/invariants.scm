@@ -320,6 +320,46 @@
                    (eq? torn 'failed))))))
       #f))
 
+;; session.md §Entries a component owns: a component whose state belongs to it records under
+;; its own namespace rather than extending the session's vocabulary, and a name that does not
+;; follow the grammar is refused at write time rather than accepted as a kind the projection
+;; would then have to guess at.
+(check-that "an entry under plugin: is refused when its name does not follow the grammar"
+  (if (session-ready?)
+      (let* ((mod (resolve-module '(eutopia session)))
+             (build (module-ref mod 'session-entry))
+             (e-kind (module-ref mod 'entry-kind-of))
+             ;; The fields are built as plain lists rather than through the `kind` keyword
+             ;; form: that form takes its argument as a literal, so a variable passed to it
+             ;; would be read as a name rather than as the value to store.
+             (refused? (lambda (name)
+                         (catch #t
+                           (lambda () (build (list 'kind name) (list 'content "x")) #f)
+                           (lambda (key . args) #t)))))
+        (and (refused? 'plugin:Jobs)
+             (refused? 'plugin:jobs/)
+             (refused? 'plugin:/jobs)
+             ;; A name outside the namespace is not this rule's business: it is an unknown
+             ;; kind, which the projection passes over rather than a malformed plugin name.
+             (equal? (e-kind (build (list 'kind 'jobs) (list 'content "x"))) 'jobs)))
+      #f))
+
+;; The namespace is closed but open to its owner: a well-formed name is accepted, and the
+;; record keeps it.
+(check-that "an entry under plugin: with a well-formed name is accepted"
+  (if (session-ready?)
+      (let* ((mod (resolve-module '(eutopia session)))
+             (open* (module-ref mod 'session-open))
+             (append* (module-ref mod 'session-append))
+             (entries (module-ref mod 'session-entries))
+             (build (module-ref mod 'session-entry))
+             (e-kind (module-ref mod 'entry-kind-of))
+             (record (open* (id "plugin-owner") (producer 'user))))
+        (append* record (build (list 'kind 'plugin:jobs/running) (list 'content "one")))
+        (and (= 1 (length (entries record)))
+             (eq? (e-kind (car (entries record))) 'plugin:jobs/running)))
+      #f))
+
 ;; session.md: "a vector index is built from records, and it can be dropped" — rebuilding it
 ;; from the same entries answers the same, and a structural query never needed it.
 (check-that "an index is rebuilt from records and answers the same"
@@ -1664,13 +1704,37 @@
         (configure! (list 'provider (input-provider mod)))
         (start agent (list 'task "grow"))
         (submit! mod agent 'steer "change of plan")
-        (submit! mod agent 'inject "note for the step")
         (step agent)
         (let ((kinds (map (module-ref session 'entry-kind-of)
                           ((module-ref session 'session-entries) record))))
           (and (eq? (inbox agent) '())
                (memq 'input kinds)
                #t)))
+      #f))
+
+;; `inject` was a fourth mode that no plan named, no caller submitted, and no projection
+;; distinguished from `steer`: the loop took it at the same step boundary, wrote it as the same
+;; `input` entry, and handed it to the model the same way. It is removed rather than kept as a
+;; name for the same behaviour, and a caller that still names it is refused like any other
+;; unknown mode (input-modes.md §Whether a turn is running decides what is available).
+(check-that "inject is refused like any mode the loop does not implement"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-inbox))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (submit! (module-ref mod 'agent-loop-submit!))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (input-provider mod)))
+        (start agent (list 'task "grow"))
+        (catch #t
+          (lambda ()
+            (submit! mod agent 'inject "note for the step")
+            ;; a refusal is an error, not an accepted message sitting in the inbox
+            #f)
+          (lambda (key . args)
+            (and (eq? (inbox agent) '())))))
       #f))
 
 (check-that "interrupt ends the turn and keeps what was queued"
@@ -1692,7 +1756,107 @@
                #t)))
       #f))
 
-(check-that "a mode that is not one of the four is refused"
+;; protocol.md §Queue: the queue is the loop's state read as it stands, and the mode travels
+;; with the text — a surface that shows what is waiting learns from the pair not only what is
+;; waiting but what happens when it is taken. The order is arrival order, oldest first.
+(check-that "the inbox answers what is waiting, with each mode, oldest first"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-inbox))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (input-provider mod)))
+        (start agent (list 'task "grow"))
+        ;; The inbox is the loop's state and is not cleared by starting a run: a message
+        ;; submitted before the run is still waiting. This assertion therefore reads what is
+        ;; waiting now rather than assuming an empty start.
+        (let ((before (length (inbox agent))))
+          (submit! mod agent 'queue "second thing")
+          (submit! mod agent 'steer "change of plan")
+          (let ((waiting (inbox agent)))
+            (and (= (+ before 2) (length waiting))
+                 (equal? (list-ref waiting before) '(queue . "second thing"))
+                 (equal? (list-ref waiting (+ before 1)) '(steer . "change of plan"))))))
+      #f))
+
+;; input-modes.md §Whether a turn is running decides what is available: the modes presuppose a
+;; turn — `steer` and `interrupt` need one to steer or interrupt, `queue` needs one to follow.
+;; With no turn running, none of them is available, and a message is sent the ordinary way.
+(check-that "no mode is available when no turn is running"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-inbox))
+      (let* ((mod (input-loop-mod))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        ;; no `start`: the agent has never run, so there is no turn to steer, interrupt or
+        ;; follow, and every mode must be refused rather than silently queued. The identity is
+        ;; fresh because `*runs*` is module state and an id used by an earlier check would
+        ;; still be running here.
+        (let ((agent (list 'agent (list 'id 'fresh-idle) (list 'session record))))
+          (let ((refused (lambda (mode)
+                           (catch #t
+                             (lambda () (submit! mod agent mode "text") #f)
+                             (lambda (key . args) #t)))))
+            (and (refused 'steer)
+                 (refused 'interrupt)
+                 (refused 'queue)
+                 (eq? (inbox agent) '())))))
+      #f))
+
+;; input-modes.md §The inbox: an inbox belongs to the agent, not to one run, so a message the
+;; turn it was submitted for never took is still there when the next turn starts — and the next
+;; start pays that debt before anything new.
+(check-that "a message left when a run ends is sent when the run is next started"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-submit! agent-loop-inbox agent-loop-take!))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (stop (module-ref mod 'agent-loop-stop))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (take! (module-ref mod 'agent-loop-take!))
+             (record (loop-record)))
+        (configure! (list 'provider (input-provider mod)))
+        ;; a fresh identity: `*runs*` is keyed by id, and an id an earlier check left running
+        ;; would not be the ended run this check is about.
+        (let ((agent (list 'agent (list 'id 'fresh-leftover) (list 'session record))))
+          (start agent (list 'task "first"))
+          (stop agent)
+          ;; the run is over; a message submitted now belongs to the agent, not to that run
+          (submit! mod agent 'steer "guide the next one")
+          (and (not (eq? (inbox agent) '()))
+               ;; the next start still owes it: it is taken, not discarded
+               (equal? (take! agent 'steer) "guide the next one")
+               (eq? (inbox agent) '()))))
+      #f))
+
+;; input-modes.md §The inbox: the loop drains in arrival order, one message at a time, and each
+;; taken message may start a turn of its own. Four messages and no start is four turns.
+(check-that "the inbox drains in arrival order, one message at a time"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-inbox))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (start (module-ref mod 'agent-loop-start))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (record (loop-record))
+             (agent (loop-agent record)))
+        (configure! (list 'provider (input-provider mod)))
+        ;; a mode needs a running turn, so the run exists before anything can be submitted.
+        ;; The identity is fresh because `*runs*` and `*inboxes*` are module state keyed by id:
+        ;; an id an earlier check used would already be running, or would carry its inbox.
+        (let ((agent (list 'agent (list 'id 'fresh-order) (list 'session record))))
+          (start agent (list 'task "grow"))
+          (submit! mod agent 'steer "A1")
+          (submit! mod agent 'steer "A2")
+          (submit! mod agent 'queue "B1")
+          (submit! mod agent 'queue "B2")
+          (equal? (inbox agent)
+                  '((steer . "A1") (steer . "A2") (queue . "B1") (queue . "B2")))))
+      #f))
+
+(check-that "a mode that is not one of the three is refused"
   (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit!))
       (let* ((mod (input-loop-mod))
              (configure! (module-ref mod 'agent-loop-configure!))
@@ -1704,6 +1868,55 @@
         (catch #t
           (lambda () (submit! mod agent 'urgent "x") #f)
           (lambda (key . args) #t)))
+      #f))
+
+;; transcript.md §Record entries — a todo entry: "A `todo` entry carries the whole list, and
+;; the newest one is the list." protocol.md §Updates: a `todo` update carries `items`, the
+;; whole list, and an item names its own status or names none.
+(check-that "a todo entry projects to one update carrying the whole list"
+  (if (need "eutopia-history-projection" '(eutopia history-projection)
+          '(visible-entry? entry->update))
+      (let* ((make-entry (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (visible? (module-ref (resolve-module '(eutopia history-projection)) 'visible-entry?))
+             (update (module-ref (resolve-module '(eutopia history-projection)) 'entry->update))
+             (entry (make-entry (kind 'todo)
+                                (content (list (cons 'todo (list 'list
+                                                                 (list (cons 'id 'a) (cons 'status 'completed))
+                                                                 (list (cons 'id 'b))))))))
+             (u (update 7 entry)))
+        (and (visible? entry)
+             (equal? (assq-ref u 'kind) "todo")
+             (equal? (assq-ref u 'seq) 7)
+             ;; the list is the entry's items, whole: no delta, no status added to the item
+             ;; that named none. The items are a vector so the wire writes repeated elements
+             ;; under `items` (an update's field is a named element, and a list would be one
+             ;; alist).
+             (let ((items (assq-ref u 'items)))
+               (and (vector? items)
+                    (equal? (vector->list items)
+                            (list (list (cons 'id 'a) (cons 'status 'completed))
+                                  (list (cons 'id 'b))))))))
+      #f))
+
+;; session.md §Record entries: a todo tool writes its snapshot straight to the record
+;; ("A todo write appends a snapshot to the calling agent's session"), so an observer attached
+;; only to the loop's own append path would never see it. protocol.md §Updates: the surface
+;; shows what the stream carried, so the snapshot has to reach the stream.
+(check-that "an entry a tool appends is observed, not only the loop's own"
+  (if (need "eutopia-session" '(eutopia session) '(session-open session-append session-entry
+                                                     current-append-observer))
+      (let* ((open* (module-ref (resolve-module '(eutopia session)) 'session-open))
+             (append* (module-ref (resolve-module '(eutopia session)) 'session-append))
+             (build (module-ref (resolve-module '(eutopia session)) 'session-entry))
+             (observer (module-ref (resolve-module '(eutopia session)) 'current-append-observer))
+             (kind-of (module-ref (resolve-module '(eutopia session)) 'entry-kind-of))
+             (record (open* (list 'id "t") (list 'producer 'user)))
+             (seen '()))
+        ;; A tool holds no reference to the loop: it appends through `session-append` only.
+        (parameterize ((observer (lambda (e) (set! seen (cons (kind-of e) seen)))))
+          (append* record (build (list 'kind 'todo)
+                                 (list 'content (list (cons 'todo (list 'list)))))))
+        (equal? seen '(todo)))
       #f))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)

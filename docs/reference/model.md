@@ -59,7 +59,7 @@ describe any provider's wire format, and it does not define how a tool call is e
 (llm-configure! provider)
 
 ;; a stream event is one of: text, tool-call, usage, done
-(llm-usage (prompt 1200) (completion 340))
+(llm-usage (event usage) (prompt 1200) (completion 340) (cache-read 900))
 ```
 
 **A message's shape is this layer's business.** A caller asks for its role and its blocks; it
@@ -112,6 +112,12 @@ model, messages, tools as schemas, parameters
 | One final message | The blocks that were produced, assembled |
 | Usage | Tokens in and out, as the provider reports them |
 | Finish reason | Why it stopped |
+
+**A usage event carries what the provider counted, and nothing the provider did not.**
+`prompt` and `completion` are always there. `cache-read` is the count of prompt tokens the
+provider served from its prompt cache; a provider that does not report one answers no
+`cache-read` at all rather than a zero, because a zero and "the provider does not say" are
+different facts and only one of them is a number the caller may use.
 
 **Streaming is the interface, not an option.** A caller may consume only the final message;
 the layer still streams.

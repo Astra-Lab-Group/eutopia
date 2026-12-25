@@ -24,7 +24,8 @@
             closed-failure-kinds make-failure
             llm-usage
             ;; the keyword forms the contract is written in
-            messages tools window on-event role content id name arguments))
+            messages tools window on-event role content id name arguments
+            prompt completion cache-read))
 
 (define-syntax messages
   (syntax-rules () ((_ value) (list 'messages value))))
@@ -44,6 +45,14 @@
   (syntax-rules () ((_ value) (list 'name value))))
 (define-syntax arguments
   (syntax-rules () ((_ value) (list 'arguments value))))
+;; model.md §Usage writes a usage event as `(llm-usage (prompt …) (completion …) (cache-read …))`;
+;; these are the keywords that form is written in.
+(define-syntax prompt
+  (syntax-rules () ((_ value) (list 'prompt value))))
+(define-syntax completion
+  (syntax-rules () ((_ value) (list 'completion value))))
+(define-syntax cache-read
+  (syntax-rules () ((_ value) (list 'cache-read value))))
 
 (define (field fields key)
   "The value of KEY in the keyword fields, or #f. A caller may pass a plain value where a
@@ -381,8 +390,20 @@ as `(key value)`, so the value is `cadr` of the pair."
 
 
 (define (llm-usage . fields)
-  (list (cons 'prompt (field fields 'prompt))
-        (cons 'completion (field fields 'completion))))
+  "A usage event: what the provider counted for this call.
+
+   `prompt` and `completion` are the tokens in and out. `cache-read` is the count the
+   provider served from its prompt cache, and it is present only when the provider reported
+   one: a provider that does not say answers no `cache-read` at all, because a zero and a
+   silent provider are different facts (model.md §Usage).
+
+   The event carries `event` like every other stream event does, so a reader can tell a
+   usage report from a message by its kind rather than by its fields."
+  (let ((cache (field fields 'cache-read)))
+    (append (list (cons 'event 'usage)
+                  (cons 'prompt (field fields 'prompt))
+                  (cons 'completion (field fields 'completion)))
+            (if cache (list (cons 'cache-read cache)) '()))))
 
 ;; ---------------------------------------------------------------------------
 ;; The call

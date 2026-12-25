@@ -14,7 +14,7 @@
 (define (visible-entry? e)
   (case (entry-kind-of e)
     ((reply) (not (equal? (text-of (entry-content-of e)) "")))
-    ((task input tool-call tool-result summary conclusion) #t)
+    ((task input tool-call tool-result todo summary conclusion) #t)
     (else #f)))
 
 (define (field content key)
@@ -90,6 +90,18 @@
             (cons 'id (let ((v (field content 'id))) (if v (format #f "~a" v) "")))
             (cons 'status (format #f "~a" (or (field content 'status) 'ok)))
             (cons 'content (text-of content))))
+     ;; a todo snapshot is the whole list: the record keeps snapshots and the last one wins,
+     ;; so one update carries the list the model last wrote (protocol.md §Updates). The items
+     ;; are the entry's own; a status is carried as written and none is added to an item that
+     ;; named none.
+     ((eq? kind 'todo)
+      (let* ((snapshot (field content 'todo))
+             (items (if (and (pair? snapshot) (eq? (car snapshot) 'list))
+                        (cdr snapshot)
+                        snapshot)))
+        (list (cons 'seq seq)
+              (cons 'kind "todo")
+              (cons 'items (if (list? items) (list->vector items) (vector))))))
      ;; anything else the surface carries is shown as its text
      (else
       (list (cons 'seq seq)
