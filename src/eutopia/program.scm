@@ -397,17 +397,29 @@ declaration that cannot be read is not the same as one that was never made."
 
 (define (clone-session-into records registry store! session at text)
   "protocol.md §Fork and rewind: a new session whose record keeps every entry before AT (the
-entry id of the user input being acted on). TEXT non-#f appends it as the new user input (a
-rewind); #f appends nothing (a fork). The source record is untouched."
+entry id the caller acts from, which may name any entry of the record). TEXT non-#f appends it
+as the new user input (a rewind); #f appends nothing (a fork). The source record is untouched.
+
+AT must name an entry the record holds: a caller that names one it does not would otherwise
+receive a copy of the whole session, which is a branch nobody asked for."
   (let* ((record (session-field session 'record))
          (entries ((service-ref records 'entries) record))
          (before (let loop ((xs entries) (out '()))
-                   (cond ((null? xs) (reverse out))
+                   (cond ((null? xs) #f)
                          ((string=? (entry-id-of (car xs)) at) (reverse out))
                          (else (loop (cdr xs) (cons (car xs) out))))))
          (fresh ((service-ref records 'open) (list 'id "session"))))
+    ;; `before` is #f exactly when the scan ran off the end: AT named nothing the record
+    ;; holds, so there is no branch to take rather than a copy of everything.
+    (unless before
+      (throw 'no-such-entry
+             (format #f "fork: ~a is not an entry of this session" at)))
     (for-each (lambda (e) ((service-ref records 'append) fresh e)) before)
-    (when text
+    ;; protocol.md §Fork and rewind: `text` is optional and an absent or blank one means
+    ;; nothing is appended. A blank line is not an input, so a caller that wanted no new
+    ;; input says so by sending none — rather than leaving the record a trailing empty
+    ;; message the model would answer.
+    (when (and (string? text) (not (string=? text "")))
       ((service-ref records 'append) fresh
        (session-entry (kind 'task) (content text) (producer 'user))))
     (let* ((id (fresh-session-id))

@@ -531,10 +531,11 @@ which is the claim this gate rests on.
 
 **Delivered.** A browser drives the harness through the interface server, which is a process
 of its own: it spawns the harness as its child and speaks the protocol over a pipe, so the page
-and the harness never share memory. Twelve scenarios run through a real Chromium — a task, a
+and the harness never share memory. Seventeen scenarios run through a real Chromium — a task, a
 cancel, a refused write, two approvals over identical history, two tabs answering one request,
 two tabs cancelling one turn, an attach while a turn runs, a disconnect on either end, an answer
-after the request settled, a network loss and recovery, a fork and a rewind, and an attachment
+after the request settled, a network loss and recovery, the build's version facts, the context
+pressure reading, the usage totals, what is queued, a fork and a rewind, and an attachment
 uploaded in chunks then cancelled. The protocol carries every operation the interface performs;
 no feature reads the harness's state. Evidence is in
 [acceptance](docs/acceptance-0.6.0.md).
@@ -672,13 +673,19 @@ above. Three batches:
 protocol did not give, for the sake of looking complete; when nothing stands behind
 it, the page says so. Structure first is not state first.
 
-**Defects in delivered components, fixed as they are found rather than batched.** Three
-places carry a contract with no working producer behind it, each of which passed its
+**Defects in delivered components, fixed as they are found rather than batched.** Two
+places carried a contract with no working producer behind it, each of which passed its
 assertions because those checked the shape and not the use: `eutopia-telemetry` exports
 `metric` and `event` without defining them (while defining `metric-construct` without
-exporting it); no component in any repository ever emits a telemetry record; and
-`astra-guix` does not package the component both profiles list. These belong to 0.5.0's
-delivery, not to this release's work.
+exporting it); and no component in any repository ever emits a telemetry record. These
+belong to 0.5.0's delivery, not to this release's work.
+
+**The third, that `astra-guix` does not package the component, was not true.** The package
+carries all seven capability-layer components — its own description names them, and its
+pinned commit ships `src/eutopia/telemetry.scm` — so the component was always in the
+package and the row here was stale. It is kept out rather than rewritten as a defect, for
+the reason the count is kept: a claim in this table is checked against the package, and
+one that would be false is worse than none.
 
 **And the same defect is fixed rather than braked around, in 0.6.0.** A component that
 shipped with a contract and no working producer is not a reason to hide the feature in the

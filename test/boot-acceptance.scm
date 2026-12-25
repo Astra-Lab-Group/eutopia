@@ -393,5 +393,60 @@
                       (let ((fields (cadr (assq 'fields (cdr record)))))
                         (equal? (cdr (assq 'state fields)) 'concluded))))))))))
 
+;; protocol.md §Fork and rewind: `at` names the entry the caller acts from and may name any
+;; entry; naming one the record does not hold is refused rather than answered with a copy of
+;; everything. `text` is optional: a rewind with none appends nothing.
+(check-that "a fork names a real entry, a rewind with no text appends nothing"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-fork-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/fork.scm")))
+      (mkdir temp)
+      (call-with-output-file path
+        (lambda (port)
+          (display "(eutopia\n" port)
+          (display "  (instance (name \"fork\") (role executor))\n" port)
+          (display "  (components\n" port)
+          (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+          (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+          (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+          (display "               (config ((format scripted) (model \"m\")\n" port)
+          (display "                        (endpoint \"memory://\") (window 200000))))))\n" port)))
+      (llm-register-format! 'scripted
+                            (lambda (request)
+                              (llm-message (list 'role 'assistant)
+                                           (list 'content (list (text-block "answered"))))))
+      (let* ((sessions (boot-sessions path))
+             (op (lambda (k) (cdr (assq k sessions))))
+             (s ((op 'open))))
+        ((op 'prompt) s "first")
+        ((op 'prompt) s "second")
+        (let* ((page ((op 'history) s #f 100 'oldest))
+               (items (vector->list (cdr (assq 'items page))))
+               (n (length items))
+               (at (cdr (assq 'message-id (list-ref items (- n 2)))))
+               (branched ((op 'fork) s at))
+               (b ((op 'resume) branched))
+               (bp ((op 'history) b #f 100 'oldest))
+               (bitems (vector->list (cdr (assq 'items bp))))
+               (rewound ((op 'rewind) s at #f))
+               (a ((op 'resume) rewound))
+               (rp ((op 'history) a #f 100 'oldest))
+               (ritems (vector->list (cdr (assq 'items rp)))))
+          (and (= n 6)
+               ;; acting from the second user input keeps the first turn and drops the rest
+               (< (length bitems) n)
+               ;; a rewind with no text appends nothing: the branch is shorter, not shorter
+               ;; plus an empty message the model would answer
+               (< (length ritems) n)
+               ;; naming an entry the record does not hold is refused
+               (catch #t
+                 (lambda ()
+                   ((op 'fork) s "no-such-entry")
+                   #f)
+                 (lambda (key . args) (eq? key 'no-such-entry)))))))))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

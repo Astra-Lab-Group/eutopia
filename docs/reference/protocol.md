@@ -175,7 +175,7 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-queue` | What is waiting in the session's inbox |
 | Client → server | `session-jobs` | The background jobs the session owns |
 | Client → server | `session-fork` | Branch a session at a completed turn |
-| Client → server | `session-rewind` | Fork at a completed turn and keep the branch as the current session |
+| Client → server | `session-rewind` | Fork at a completed turn and keep the branch as the current session; `text` is optional |
 | Client → server | `attachment-open` | Begin an upload: media type and total size; answers an upload-id and chunk size |
 | Client → server | `attachment-chunk` | One numbered chunk of an upload (index, base64 data); may be repeated, out of order, concurrent |
 | Client → server | `attachment-commit` | Finish an upload: admission runs here, and a reference is answered ([Attachments](#attachments)) |
@@ -751,12 +751,21 @@ rewritten: a fork is a new record, and the source record stays intact for audit.
 
 ```
 session-fork   { session, at }          → { session: <new id> }
-session-rewind { session, at, text }    → { session: <new id> }
+session-rewind { session, at, text? }   → { session: <new id> }
 ```
 
-**`at` is the entry id of the user input being acted on** (a `task` entry). The new record
-keeps every entry before it; a rewind then appends the new user input (`text`), and a fork
-appends nothing.
+**`at` is the entry id of the entry the caller acts from, and it may name any entry of the
+record** — a `task`, a reply, a tool result, anything the record holds. The new record keeps
+every entry before it, so acting from a reply keeps what led up to that reply and drops the
+reply itself; acting from a `task` keeps what led up to that input. The restriction to `task`
+was in this document rather than in the implementation, and it left a surface with no way to
+say where it was acting from when a reader picked an assistant message.
+
+**`text` is optional, and its absence is a fact rather than an empty string.** A rewind with
+`text` appends the new user input; a rewind without it lands the branch in place with nothing
+appended — the record stops where it stops, and the next thing that happens is whatever the
+reader does next. An empty `text` is treated as no `text`: a blank line is not an input, and
+a caller that wanted to append nothing says so by sending nothing.
 
 **Only a completed turn can be forked or rewound.** A fork or a rewind mid-generation is
 refused; rewinding a just-sent message means starting again from the end of the previous turn.
