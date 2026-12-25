@@ -19,8 +19,8 @@
   en: 6219381db1ceebab
   zh: 05d4333dc9a84bdd
 /6/6:  # Protocol › Message classes
-  en: ab2297356c784fcc
-  zh: 760602b90ea59c28
+  en: 12cb2d4fc294f736
+  zh: 43e5f4a5e1b30637
 /7/7:  # Protocol › Updates
   en: c2cde2ef39a028c9
   zh: 7309c059b96ba141
@@ -42,36 +42,39 @@
 /13/13:  # Protocol › Skills
   en: 0da72cd2916c3653
   zh: 5a85605b6d1fe120
-/14/14:  # Protocol › Context pressure
+/14/14:  # Protocol › MCP servers
+  en: b79d2043ab88584c
+  zh: 54406373ccae20da
+/15/15:  # Protocol › Context pressure
   en: fc1776ce3b2f48a0
   zh: da53b7425c7c9620
-/15/15:  # Protocol › Usage
+/16/16:  # Protocol › Usage
   en: 457d44afd026b143
   zh: 46a594a24252aae2
-/16/16:  # Protocol › Queue
+/17/17:  # Protocol › Queue
   en: 576a4f4c7c1a30a1
   zh: 40002acb25daab80
-/17/17:  # Protocol › Jobs
+/18/18:  # Protocol › Jobs
   en: 86358ae9c46d58e4
   zh: e54d9b39b22cd1b7
-/18/18:  # Protocol › Configuration
+/19/19:  # Protocol › Configuration
   en: 7e4f6e4067feab37
   zh: a2b2314b96a4e223
-/19/19:  # Protocol › Attachments
+/20/20:  # Protocol › Attachments
   en: 5fa9a9659c163657
   zh: 27781091b94258b8
-/20/20:  # Protocol › Fork and rewind
+/21/21:  # Protocol › Fork and rewind
   en: bf7fc350e14bf571
   zh: 317df824c331dbbf
-/21/21:  # Protocol › Handshake
+/22/22:  # Protocol › Handshake
   en: 84ad4b486caa2558
   zh: ba06be02e3cc7ca6
-/22/22:  # Protocol › One task
+/23/23:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
-/23/23:  # Protocol › Errors
+/24/24:  # Protocol › Errors
   en: 6f5b79905bb2ba12
   zh: 34b16c3d97149c40
-/24/24:  # Protocol › Versioning
+/25/25:  # Protocol › Versioning
   en: 2b383b5c43de1b65
   zh: a458e16090d71c80

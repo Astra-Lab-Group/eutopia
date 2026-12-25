@@ -164,6 +164,7 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `session-list` | Session summaries |
 | Client → server | `session-models` | The models the deployment offers |
 | Client → server | `skills-catalogue` | The skills the deployment offers |
+| Client → server | `mcp-servers` | The MCP servers the deployment declares |
 | Client → server | `session-select-model` | Choose the model for one session |
 | Client → server | `session-pressure` | What the session's next request will carry, and the window it is measured against |
 | Client → server | `session-usage` | What the session's calls cost, as the providers counted |
@@ -388,6 +389,35 @@ deployment with no skills is a fact, not a fault.
 **A name appears once.** Resolution merges providers and a duplicate name is an error rather
 than a last-wins (skills.md §A skill is a name and a body), so the catalogue a surface lists
 is the catalogue the model resolves against.
+
+## MCP servers
+
+**`mcp-servers` returns the MCP servers the deployment declares.** A server in that list
+carries the name its tools are namespaced under, its transport, where it is, and what it
+offers ([mcp](https://github.com/Astra-Lab-Group/eutopia-extensions/blob/master/docs/reference/mcp.md)).
+
+```
+mcp-servers
+  → { items: [ { name, transport, url?, tools?, resources?, connected } ] }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `name` | The server's name — the namespace its tools are registered under |
+| `transport` | How it is reached: `stdio` or `http` |
+| `url` | Where it is, when the transport names one |
+| `tools` | The tools it offers, by their own names |
+| `resources` | The resource URIs it offers |
+| `connected` | Whether this server is registered against the registry right now |
+
+**Declared and connected are two different facts.** A server the deployment names but whose
+connect has not run is one this deployment has not reached, not one it lacks; the surface
+that shows the roster says which is which rather than folding them together. The method
+answers what the deployment declared, with `connected` saying which of those are live.
+
+**The roster is the deployment's, not a session's.** Which servers exist is a fact about the
+deployment, so the method takes no session. A deployment that names no server answers an
+empty list rather than an error, and nothing here invents one.
 
 ## Context pressure
 

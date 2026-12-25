@@ -744,6 +744,25 @@ rewind); #f appends nothing (a fork). The source record is untouched."
              (if (not svc)
                  '()
                  (catch #t (lambda () ((service-ref svc 'catalogue))) (lambda (k . a) '()))))))
+   (cons 'mcp
+         ;; protocol.md §MCP servers: the servers the deployment declares. The mcp component
+         ;; answers its config's `servers`; a deployment that carries no mcp component declares
+         ;; no server — an empty list, not an error.
+         (lambda ()
+           (let ((svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-mcp))
+                                   (lambda (k . a) #f)))))
+             (if (not svc)
+                 '()
+                 (catch #t (lambda () ((service-ref svc 'servers))) (lambda (k . a) '()))))))
+   (cons 'mcp-connected
+         ;; what the mcp component has actually registered against the registry right now — a
+         ;; declared server whose connect has not run is not one this deployment has reached.
+         (lambda ()
+           (let ((svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-mcp))
+                                   (lambda (k . a) #f)))))
+             (if (not svc)
+                 '()
+                 (catch #t (lambda () ((service-ref svc 'connected))) (lambda (k . a) '()))))))
    (cons 'pressure
          ;; protocol.md §Context pressure: what the session's next request will carry, and the
          ;; window it is measured against. The token meter computes it from the record and the

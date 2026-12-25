@@ -143,6 +143,7 @@ GUI 套接字上的 `hello` 只协商协议，不认证账户。操作会话或�
 | 客户端 → 服务端 | `session-list` | 会话摘要 |
 | 客户端 → 服务端 | `session-models` | 该部署提供的模型 |
 | 客户端 → 服务端 | `skills-catalogue` | 该部署提供的技能 |
+| 客户端 → 服务端 | `mcp-servers` | 该部署声明的 MCP 服务器 |
 | 客户端 → 服务端 | `session-select-model` | 为一个会话选择模型 |
 | 客户端 → 服务端 | `session-pressure` | 该会话的下一次请求会携带多少，以及它对照的窗口 |
 | 客户端 → 服务端 | `session-usage` | 该会话的调用花了多少，按提供者数出的算 |
@@ -343,6 +344,32 @@ skills-catalogue
 
 **一个名字只出现一次。** 解析会合并提供者，重复的名字是错误而不是后者胜（skills.md §技能是一个
 名字与一段正文），所以界面列出的目录，就是模型解析时面对的目录。
+
+## MCP 服务器
+
+**`mcp-servers` 返回该部署声明的 MCP 服务器。** 列表中的服务器携带它工具命名空间所用的名字、
+传输方式、它在哪、以及它提供什么（[mcp](https://github.com/Astra-Lab-Group/eutopia-extensions/blob/master/docs/reference/mcp.zh.md)）。
+
+```
+mcp-servers
+  → { items: [ { name, transport, url?, tools?, resources?, connected } ] }
+```
+
+| 字段 | 含义 |
+|:--|:--|
+| `name` | 服务器的名字——它的工具注册在其下的命名空间 |
+| `transport` | 怎么连到它：`stdio` 或 `http` |
+| `url` | 传输方式指明了位置时它在哪 |
+| `tools` | 它提供的工具，用它自己的名字 |
+| `resources` | 它提供的资源 URI |
+| `connected` | 它此刻是否已注册到 registry 上 |
+
+**「声明了」和「已连上」是两个不同的事实。** 部署点名了却还没 connect 的服务器，是这个部署还
+没够到的服务器，不是它没有的服务器；展示名册的界面说清哪是哪个，而不是把它们并成一件事。这个
+方法回答部署声明了什么，并用 `connected` 说其中哪些是活的。
+
+**名册是部署的，不是某个会话的。** 有哪些服务器是部署的事实，所以这个方法不带会话。一个服务器
+都没点名的部署回答空列表而不是报错，这里没有任何东西替它编一份。
 
 ## 上下文压力
 
