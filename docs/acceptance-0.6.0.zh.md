@@ -34,7 +34,7 @@
 组件套件在契约粒度上携带同样的条件：`eutopia-protocol` 83 条断言、`eutopia-ui-server` 30 条、
 `eutopia-webui` 143 条单元测试、`eutopia-tools` 78 条、`eutopia-execution` 47 + 5 条、
 `eutopia-storage` 13 条、`eutopia-security` 30 条、`eutopia-extensions` 9 + 37 条，以及 `eutopia`
-16 + 107 + 19 + 13 + 16 条。
+16 + 108 + 19 + 13 + 16 条。
 
 **界面是作为一整套面被断言的，而不只是若干行。** `eutopia-webui` 的 `make check` 对同一次构建跑三道
 闸门：文档持有它们陈述的规则（14 条断言）、`DESIGN.md` 的 lint 零错误、渲染器从冻结的锁文件构建。

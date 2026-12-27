@@ -282,6 +282,50 @@
              (= 1 (length (entries record)))))
       #f))
 
+;; protocol.md §Trajectory: "the record's own entries — the ledger, not the projection. Every
+;; entry is answered, including the ones the projection passes over (usage, todo, plugin:)".
+;; A component records the state it owns under its own namespace (`plugin:subagents/live`,
+;; `plugin:goals/status`), and the projection drops those entries so the conversation grows no
+;; bubble for them. That makes the ledger the only road a surface has to those states, so both
+;; halves are asserted: the record keeps them, and the projection passes them over.
+(check-that "the record keeps a component's own entries, and the projection passes them over"
+  (if (session-ready?)
+      (let* ((mod (resolve-module '(eutopia session)))
+             (open* (module-ref mod 'session-open))
+             (append* (module-ref mod 'session-append))
+             (entries (module-ref mod 'session-entries))
+             (build (module-ref mod 'session-entry))
+             (kind-of (module-ref mod 'entry-kind-of))
+             (content-of (module-ref mod 'entry-content-of))
+             (hp (resolve-module '(eutopia history-projection)))
+             (->update (module-ref hp 'entry->update))
+             (record (open* (list 'role 'executor)))
+             (field-of (lambda (content key)
+                         (let ((p (and (list? content) (assq key content))))
+                           (and p (cadr p))))))
+        (append* record (build (list 'kind 'plugin:subagents/live)
+                              (list 'content (list (list 'subagent "child-1")
+                                                   (list 'provider "executor")))
+                              (list 'producer 'agent)))
+        (append* record (build (list 'kind 'plugin:goals/status)
+                              (list 'content (list (list 'goal "g1")
+                                                   (list 'status "running")))
+                              (list 'producer 'agent)))
+        (let* ((kept (entries record))
+               (plugin (filter (lambda (e) (eq? (kind-of e) 'plugin:goals/status)) kept)))
+          (and (= 2 (length kept))
+               ;; the entries survive as the component wrote them
+               (equal? "child-1" (field-of (content-of (car kept)) 'subagent))
+               (equal? "executor" (field-of (content-of (car kept)) 'provider))
+               ;; and the projection is what passes them over
+               (not (->update 0 (car kept)))
+               (not (->update 1 (car plugin)))
+               ;; an ordinary entry is still projected: the skip is the namespace, not a blanket
+               (pair? (->update 0 (append* record (build (list 'kind 'task)
+                                                        (list 'content "do the thing")
+                                                        (list 'producer 'user))))))))
+      #f))
+
 ;; session.md §Storage and §Recovery: a record is one document per task, and an incomplete
 ;; last entry is discarded rather than failing the session.
 (check-that "a record round-trips through its document, and a torn tail is discarded"
