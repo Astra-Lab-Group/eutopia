@@ -12,6 +12,7 @@
 (use-modules (srfi srfi-1)
              (ice-9 format)
              (ice-9 ports)
+             (ice-9 threads)
              (eutopia service)
              (eutopia cordis)
              (eutopia assembly)
@@ -249,6 +250,59 @@
          (not (string-contains text "<error>"))
          #t)))
 
+(check-that "config/describe answers what each field is, and what a choice accepts"
+  ;; configuration.md §What a field accepts: a field's kind is the component's own
+  ;; declaration, and a settings surface draws a control from it. Without the schema every
+  ;; field is a text box, and a choice the component admits no longer has an answer a
+  ;; surface can offer.
+  (let* ((text (serve-script
+                (string-append (hello)
+                               (call "20261219_0000000000000001" "config-describe" "")))))
+    (and ;; the llm's window is a number, not text
+         (string-contains text "<window><type>number</type></window>")
+         ;; its format is a choice, and the one this deployment registered is offered
+         (string-contains text "<format><type>select</type><choices>")
+         (string-contains text "<item>direct-scripted</item>")
+         ;; the endpoint is free text
+         (string-contains text "<endpoint><type>text</type></endpoint>")
+         ;; a credential is a credential
+         (string-contains text "<credential><type>credential</type></credential>")
+         (not (string-contains text "<error>"))
+         #t)))
+
+(check-that "a value is written as the kind its field declares, not as the text it arrived in"
+  ;; protocol.md §Transport carries every scalar as text. A number written back unread
+  ;; becomes its digits — a string the component cannot use as a window — so the declared
+  ;; kind is what the document is given.
+  (let* ((written (serve-script
+                   (string-append
+                    (hello)
+                    (call "20261219_0000000000000001" "config-set"
+                          "<component>llm</component><field>window</field><value>123456</value>"))))
+         (doc (call-with-input-file document-path read))
+         (entry (find (lambda (e)
+                        (and (pair? e) (eq? (car e) 'component)
+                             (let ((id (assq-ref (cdr e) 'id)))
+                               (and id (equal? (if (symbol? id) (symbol->string id) id) "llm")))))
+                      (cdr (assq 'patch (cdr doc)))))
+         (c (and entry (let ((p (assq 'config (cdr entry)))) (and p (cadr p))))))
+    (and (string-contains written "<result>123456</result>")
+         ;; the document holds a number: `(window 123456)`, written back as digits
+         (equal? (assq-ref c 'window) 123456)
+         #t)))
+
+(check-that "a value the field's kind does not admit is refused, and the document is untouched"
+  ;; configuration.md: a value the deployment refuses is refused rather than half-written.
+  ;; A window that is not a number is refused before the document is opened for writing.
+  (let* ((before (call-with-input-file document-path read))
+         (text (serve-script
+                (string-append
+                 (hello)
+                 (call "20261219_0000000000000001" "config-set"
+                       "<component>llm</component><field>window</field><value>not-a-number</value>")))))
+    (and (string-contains text "<error>")
+         (equal? before (call-with-input-file document-path read)))))
+
 (check-that "config/set changes one field and the document keeps the rest"
   (let* ((before (serve-script
                   (string-append (hello)
@@ -301,6 +355,39 @@
          (not (string-contains text "<id>access</id>"))
          (string-contains text "<error>")
          (equal? before (call-with-input-file document-path read)))))
+
+(check-that "a session token is issued by a login and resumes on a later connection"
+  ;; protocol.md §Admission: a login answers a token, and a later connection resumes with it.
+  ;; A reload is a new connection; without the token it would be a logout. The table lives in
+  ;; the harness process and is reached from any thread, so the connection that resumes need
+  ;; not be the one that logged in.
+  (let* ((iface (resolve-interface '(eutopia protocol-direct)))
+         (issue (variable-ref (module-variable iface 'session-issue!)))
+         (resume (variable-ref (module-variable iface 'session-resume)))
+         (revoke (variable-ref (module-variable iface 'session-revoke!)))
+         (allow (lambda (component field) (and (equal? component "llm") (equal? field "model"))))
+         (token (issue allow))
+         ;; what a different thread sees — a parameter would answer #f here
+         (seen (let ((answer #f))
+                 (call-with-new-thread (lambda () (set! answer (resume token))))
+                 (let wait ((n 0))
+                   (cond ((or answer (> n 100)) answer)
+                         (else (usleep 10000) (wait (+ n 1))))))))
+    (and ;; the token is opaque text, not the account
+         (string? token)
+         (= (string-length token) 32)
+         (not (string-contains token "llm"))
+         ;; the decision it was issued for comes back
+         (procedure? seen)
+         (seen "llm" "model")
+         (not (seen "llm" "endpoint"))
+         ;; a token nobody issued resumes nothing
+         (not (resume "00000000000000000000000000000000"))
+         (not (resume #f))
+         ;; a revoked token is gone
+         (revoke token)
+         (not (resume token))
+         #t)))
 
 (check-that "config/set refuses a component the document does not configure"
   (let* ((before (call-with-input-file document-path read))

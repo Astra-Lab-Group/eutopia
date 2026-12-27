@@ -12,7 +12,7 @@
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 format)
   #:export (
-            component-provides component-version
+            component-provides component-version component-config
             llm-effect-body llm-service
             llm-call llm-configure! llm-window llm-models llm-register-format! llm-build-provider
             llm-resolved-formats
@@ -491,6 +491,29 @@ as `(key value)`, so the value is `cadr` of the pair."
 
 (define (component-provides) '(eutopia-llm))
 (define (component-version) "0.2.0")
+
+;; What this component's configuration fields are, for a settings surface to draw
+;; (configuration.md §What a field accepts): a field's kind, and the values a choice admits.
+;; A field not named here is one the surface draws as text.
+(define (component-config)
+  (let* ((built-in '("auto" "chat-completion" "responses" "anthropic" "google"))
+         ;; A format is registered, not hard-coded (model.md §Providers): the deployment may
+         ;; register one of its own, and that name is as good a choice as the built-in four.
+         ;; The registry this load holds is read here, so a surface offers what is in use.
+         (registered (map (lambda (p) (if (symbol? (car p))
+                                          (symbol->string (car p))
+                                          (car p)))
+                          (current-formats)))
+         (choices (delete-duplicates (append built-in registered))))
+    `((format          ((type select) (choices ,@choices)))
+      (auth            ((type select) (choices ("api-key" "oauth"))))
+      (endpoint        ((type text)))
+      (model           ((type text)))
+      (window          ((type number)))
+      (credential      ((type credential)))
+      (formats         ((type list)))
+      (formats-module  ((type list)))
+      (models          ((type list))))))
 
 (define (llm-service load)
   "What a consumer of this component may call. The load carries the provider and the

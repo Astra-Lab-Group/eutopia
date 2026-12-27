@@ -441,6 +441,101 @@ receive a copy of the whole session, which is a branch nobody asked for."
        (let ((id (assq 'id (cdr entry))))
          (and id (not (member (cadr id) '(access "access")))))))
 
+(define (name-text x)
+  "A component id or field name as text: a symbol's name, a string itself."
+  (if (symbol? x) (symbol->string x) x))
+
+(define (component-schema module-name)
+  "The configuration schema MODULE-NAME declares through `component-config`, or #f.
+
+   A component's fields mean what the component says they mean (configuration.md: what a
+   component's configuration fields are is the component's own contract). A component that
+   declares nothing answers nothing, and the surface falls back to a plain text field."
+  (and module-name
+       (catch #t
+         (lambda ()
+           (let* ((iface (resolve-interface module-name))
+                  (v (module-variable iface 'component-config)))
+             (and v (variable-bound? v)
+                  (let ((schema ((variable-ref v))))
+                    (and (list? schema) (pair? schema) schema)))))
+         (lambda (k . a) #f))))
+
+(define (schema-for doc id)
+  "The schema of the component ID in DOC, resolved through the document's own rows.
+
+   The rows are what composition makes of the document: a patch row names an id, and the
+   composed row for that id names the module the id's component is. A document that cannot
+   compose (it is being edited) answers no schema rather than failing the describe."
+  ;; The document the config manager read still carries its `eutopia` head; composition
+  ;; reads the document value `loader-read` answers, which is the same list without it
+  ;; (loader.scm §loader-normalise). Composing the raw form is an error, and a describe
+  ;; that failed on it would answer no schema for every component.
+  (let* ((normalised (if (and (pair? doc) (eq? (car doc) 'eutopia)) (cdr doc) doc))
+         (rows (catch #t (lambda () (composition-compose normalised)) (lambda (k . a) '())))
+         (want (name-text id))
+         (row (find (lambda (r) (equal? (name-text (composition-row-id r)) want)) rows)))
+    (and row (component-schema (composition-row-module row)))))
+
+(define (schema-entry schema field)
+  "FIELD's entry in SCHEMA: its attributes as an alist, or #f when it declared none.
+
+   A schema is a list of `(field ((attribute value) ...))` entries — a field's name and the
+   attributes the component states for it (`type`, and `choices` where it is a choice)."
+  (let* ((spec (and (list? schema) (assq field schema)))
+         (body (and spec
+                    (cond ((and (pair? (cdr spec)) (null? (cddr spec))) (cadr spec))
+                          ((pair? (cdr spec)) (cdr spec))
+                          (else #f)))))
+    (and (list? body) (pair? body) body)))
+
+(define (schema-type schema field)
+  "The declared kind of FIELD in SCHEMA, or #f when the component declared none."
+  (let ((t (and (schema-entry schema field) (assq 'type (schema-entry schema field)))))
+    (and t (cadr t))))
+
+(define (schema-choices schema field)
+  "The values FIELD admits, when SCHEMA declares it a choice; otherwise #f."
+  (let ((c (and (schema-entry schema field) (assq 'choices (schema-entry schema field)))))
+    (and c (cadr c))))
+
+(define (config-value-of-type type value field)
+  "VALUE as the kind TYPE says FIELD holds (configuration.md: a field's kind is the
+   component's own declaration).
+
+   The wire carries every scalar as text (protocol.md §Transport), so a number, a boolean
+   and a name all arrive as strings: writing them back unread would turn a number into its
+   digits and a name into a string the component no longer recognises. A value the kind
+   does not admit is refused here, before the document is written."
+  (case type
+    ((number)
+     (cond ((number? value) value)
+           ((string? value) (or (string->number value)
+                                (error "config/set: a number is required" field value)))
+           (else (error "config/set: a number is required" field value))))
+    ((boolean)
+     (cond ((boolean? value) value)
+           ((string? value)
+            (cond ((member value '("true" "yes" "on" "1")) #t)
+                  ((member value '("false" "no" "off" "0")) #f)
+                  (else (error "config/set: true or false is required" field value))))
+           (else (error "config/set: true or false is required" field value))))
+    ((select)
+     ;; A name the document writes unquoted: `(format browser-script)`, not a string.
+     (let ((text (if (symbol? value) (symbol->string value) value)))
+       (if (string? text)
+           (string->symbol text)
+           (error "config/set: a name is required" field value))))
+    ((list)
+     (let ((items (cond ((list? value) value)
+                        ((vector? value) (vector->list value))
+                        ((string? value) (if (string-null? value) '() (list value)))
+                        (else (error "config/set: a list is required" field value)))))
+       (map (lambda (v) (if (string? v) (string->symbol v) v)) items)))
+    ((credential text)
+     (if (string? value) value (format #f "~a" value)))
+    (else value)))
+
 (define (describe-config fields)
   "FIELDS as the surface may show them: a credential's presence, not its value.
 
@@ -450,9 +545,15 @@ receive a copy of the whole session, which is a branch nobody asked for."
    then gets an object instead of an array."
   (map (lambda (f)
          (if (and (pair? f) (pair? (cdr f)))
-             (cons (car f)
+             ;; A field is a two-element list, never a dotted pair: `cons` with a vector
+             ;; cdr makes `(ask-for . #(run-command))`, which the wire's dotted-pair branch
+             ;; passes to wire-value, and wire-value has no vector case — so the vector is
+             ;; written as the text `#(run-command)` instead of one <item> per element. A
+             ;; proper list reaches the alist branch and the vector is written as items.
+             (list (car f)
                    (cond ((credential-field? (car f)) (if (cadr f) 'set 'unset))
                          ((list? (cadr f)) (list->vector (cadr f)))
+                         ((vector? (cadr f)) (cadr f))
                          (else (cadr f))))
              f))
        (or fields '())))
@@ -895,14 +996,21 @@ receive a copy of the whole session, which is a branch nobody asked for."
                (let* ((doc (document-read))
                       (patch (let ((p (assq 'patch (cdr doc)))) (and p (cdr p)))))
                  (map (lambda (entry)
-                        (let ((id (let ((p (assq 'id (cdr entry))))
+                        (let* ((id (let ((p (assq 'id (cdr entry))))
                                   (and p (cadr p))))
-                              (config (let ((p (assq 'config (cdr entry))))
-                                      (and p (cadr p)))))
-                          (list (cons 'id id)
-                                ;; A field is the document's `(key value)`; as data it is
-                                ;; one pair, so a decoder reads it as an object entry.
-                                (cons 'config (describe-config config)))))
+                               (config (let ((p (assq 'config (cdr entry))))
+                                      (and p (cadr p))))
+                               (schema (schema-for doc id)))
+                          (append
+                           (list (cons 'id id)
+                                 ;; A field is the document's `(key value)`; as data it is
+                                 ;; one pair, so a decoder reads it as an object entry.
+                                 (cons 'config (describe-config config)))
+                           ;; What the component says its fields are: the kind of each field
+                           ;; and, where the field is a choice, the values it accepts. A
+                           ;; component that declares no schema answers none, and the
+                           ;; surface draws a plain text field for it.
+                           (if schema (list (cons 'schema schema)) '()))))
                       (filter settings-component? (or patch '())))))
              (lambda (k . a) '()))))
    (cons 'config-set
@@ -926,12 +1034,19 @@ receive a copy of the whole session, which is a branch nobody asked for."
              (when (null? target)
                (error "config/set: no component configured by that id" component))
              (let* ((key (if (string? field) (string->symbol field) field))
+                    ;; The value arrives as wire text (protocol.md §Transport). The field's
+                    ;; declared kind says what the text means: a number, a boolean, a name
+                    ;; the document writes unquoted, a list. A value the kind does not
+                    ;; admit is refused before the document is written.
+                    (schema (schema-for doc (let ((p (assq 'id (cdr (car target)))))
+                                              (and p (cadr p)))))
+                    (typed (config-value-of-type (schema-type schema key) value key))
                     (changed-patch
                      (map (lambda (entry)
                             (if (and (pair? entry) (eq? (car entry) 'component) (named entry))
                                 (let* ((c (let ((p (assq 'config (cdr entry))))
                                             (and p (cadr p))))
-                                       (new-config (set-config-field (or c '()) key value)))
+                                       (new-config (set-config-field (or c '()) key typed)))
                                   (cons 'component
                                         (append (list (list 'config new-config))
                                                 (remove (lambda (p) (eq? (car p) 'config))
@@ -941,7 +1056,7 @@ receive a copy of the whole session, which is a branch nobody asked for."
                     (changed (config-manager-set doc (list 'key 'patch)
                                                 (list 'value changed-patch))))
                (document-write changed)
-               value))))
+               typed))))
    (cons 'live? (lambda (session) (and (pair? session) (eq? (session-field session 'live) #t))))
    (cons 'close
          (lambda (session)
