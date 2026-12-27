@@ -41,6 +41,16 @@ credential is set, not its value.
 **A change is written, not applied on the spot.** Who reloads, and when, is the deployment's;
 the protocol says what the configuration now reads.
 
+**A field's kind is the component's own declaration, and the describe answer carries it.** A
+component states, for each field it configures, what kind of value that field holds — a name
+from a set, a number, true or false, a list — and, where the field is a choice, the values it
+admits. `config/describe` answers that schema beside the configuration; a settings surface
+draws a control from it, and a field the component declared nothing about is drawn as free
+text rather than guessed at. **A write is read as the kind its field declares**: the wire
+carries every scalar as text (protocol.md §Transport), so a number written back unread would
+become its digits and a name a string the component no longer recognises. A value the declared
+kind does not admit is refused, and the document is left as it was.
+
 ## What this contract does not do
 
 | It is not | Whose |

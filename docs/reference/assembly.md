@@ -290,13 +290,18 @@ provider's name, the component it was asked for and the pin it was asked to sati
 Every component in this harness has the same shape. A component's own document names the key
 it publishes and what its service carries, and states how it follows the shape below.
 
-**A component module exports exactly three things.**
+**A component module exports three things, and optionally a fourth.**
 
 | Export | What it is |
 |:--|:--|
 | `component-provides` | The component names this module provides, as a list of symbols |
 | `component-version` | The version this module is, as a string |
 | `<name>-effect-body` | The procedure the kernel calls as `(body instance-ctx config)` |
+| `component-config` | Optional: what this component's configuration fields are — a field's kind and, for a choice, the values it admits ([Configuration](configuration.md)) |
+
+**The fourth is a declaration for a settings surface, not a dependency.** A component that
+declares no `component-config` answers nothing about its fields, and a surface draws them as
+text rather than guessing.
 
 **A service is read with one procedure, shared by every consumer.** `service-ref` lives in
 `(eutopia service)`; a component does not export a reader of its own, and a module that did
