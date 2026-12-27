@@ -28,17 +28,17 @@ And the brake, which is a condition of its own:
 
 | # | Condition | Evidence |
 |:--|:--|:--|
-| 1 | Every typical task can be done in a browser | `make browser-check` in `eutopia-webui`: seventeen scenarios driven through a real Chromium over its private debugging pipe, with only the page talking to the adapter — a task answered, a cancel, a refused write, two approvals over identical history, a caller whose group grants no field opening the settings surface and writing none of it, two tabs answering one request, two tabs cancelling one turn, a tab attaching while a turn runs, a tab disconnecting, a recipient disconnecting, an answer arriving after the request settled, a network loss and recovery, the build's version facts, the context pressure reading, the usage totals, what is queued, a fork and a rewind, and an attachment uploaded in chunks and then cancelled |
+| 1 | Every typical task can be done in a browser | `make browser-check` in `eutopia-webui`: eighteen scenarios driven through a real Chromium over its private debugging pipe, with only the page talking to the adapter — a task answered, a cancel, a refused write, two approvals over identical history, a caller whose group grants no field opening the settings surface and writing none of it, two tabs answering one request, two tabs cancelling one turn, a tab attaching while a turn runs, a tab disconnecting, a recipient disconnecting, an answer arriving after the request settled, a network loss and recovery, the build's version facts, the context pressure reading, the usage totals, what is queued, a fork and a rewind, an attachment uploaded in chunks and then cancelled, and a reload that keeps the session rather than asking for the password again |
 | 2 | The interface process is not the harness process | Same target: `(web-adapter-main ...)` is started as one process and spawns the harness as its child, speaking the protocol to it over the child's standard streams; the harness is the process the deployment document runs. `eutopia-ui-server` invariants hold the same claim at contract granularity: the adapter's connection is a port pair, and the state it serves is built from that pair, not from the harness's memory |
 | 3 | No feature reads the harness's internal state | The web wire carries every operation the interface performs: `session-list`, `session-attach`, `session-new`, `session-prompt`, `session-cancel`, `session-history`, `session-fork`, `session-rewind`, `session-models`, `session-select-model`, `config-describe`, `config-set`, `access-login`, and the five `attachment-*` methods. `protocol.md` §Client → server lists them; the interface calls no other path |
 
 The component suites carry the same conditions at contract granularity: `eutopia-protocol`
-83 assertions, `eutopia-ui-server` 12 + 28, `eutopia-webui` 131 unit tests, `eutopia-tools` 78,
-`eutopia-execution` 7 + 47 + 5, `eutopia-storage` 13, `eutopia-security` 30, `eutopia-extensions`
-9 + 37, and `eutopia` 16 + 107 + 19 + 13.
+83 assertions, `eutopia-ui-server` 30, `eutopia-webui` 143 unit tests, `eutopia-tools` 78,
+`eutopia-execution` 47 + 5, `eutopia-storage` 13, `eutopia-security` 30, `eutopia-extensions`
+9 + 37, and `eutopia` 16 + 107 + 19 + 13 + 16.
 
 **The interface is asserted as a surface, not only as rows.** `make check` in `eutopia-webui`
-runs three gates over the same build: the documents hold their stated rules (13 assertions),
+runs three gates over the same build: the documents hold their stated rules (14 assertions),
 `DESIGN.md` lints with zero errors, and the renderer builds from the frozen lock file. A
 contract sentence, an assertion and an implementation are three separate changes, and each
 gate is a different one of them.
