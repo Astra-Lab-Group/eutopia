@@ -93,9 +93,17 @@ harness 对外的唯一接口：客户端如何连接、一次会话如何推进
 单个 direct 客户端仍可使用标准流。跨连接的写入权由宿主管理。
 
 GUI 套接字上的 `hello` 只协商协议，不认证账户。操作会话或设置之前，`access-login` 接收
-`username` 和 `password`，返回 `admitted` 或 `unauthenticated` 错误。harness 将认证结果
-仅绑定到当前连接。新连接须重新登录。`config-set` 检查账户是否有权修改指定组件的指定字段；
-返回 `permission-denied` 时不改动文档。
+`username` 和 `password`，返回一个**会话令牌**，或 `unauthenticated` 错误。`config-set`
+检查账户是否有权修改指定组件的指定字段；返回 `permission-denied` 时不改动文档。
+
+**登录回答的是令牌，后续连接凭令牌续期。** `access-resume` 接收 `token`，返回 `admitted`；
+令牌已不再被 harness 认可时返回 `unauthenticated` 错误。认证结果仍然属于连接：未出示令牌的
+连接会被要求登录，与从前一致。令牌的意义在于让刷新不成为登出——浏览器标签页刷新就是一条新
+连接，没有令牌就只能重新要密码。
+
+**令牌由谁保管是接口的事。** harness 签发它，并回答它意味着什么；浏览器如何跨刷新保留它
+（用 cookie，以及该 cookie 的边界在哪里）属于 interface server，而非本文档。令牌是不透明的：
+其文本既不指称账户，也不编码权限，它能放行什么，取决于 harness 签发时记录的那个决定。
 
 **请求结算后，所有原接收方都撤下该请求。** `session-request-settled` 携带 `session` 和
 `request-id`（该接收方最初收到的线路标识）。它是通知，不是决策，也不进入历史记录。
@@ -132,6 +140,8 @@ GUI 套接字上的 `hello` 只协商协议，不认证账户。操作会话或�
 | 方向 | 方法 | 用途 |
 |:--|:--|:--|
 | 客户端 → 服务端 | `hello` | 开启一条连接：说版本、种类与能力；可重复以重新协商 |
+| 客户端 → 服务端 | `access-login` | 在本连接上认证账户；回答会话令牌 |
+| 客户端 → 服务端 | `access-resume` | 凭仍有效的令牌在本连接上续期认证 |
 | 服务端 → 客户端 | `capability-refresh` | 服务端的能力变了；以 `hello` 作答 |
 | 客户端 → 服务端 | `session-new` | 建立会话（并附着到它） |
 | 客户端 → 服务端 | `session-attach` | 订阅一个已存在会话的流 |

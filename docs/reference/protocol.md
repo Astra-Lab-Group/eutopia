@@ -107,10 +107,22 @@ uses the same XML framing as standard streams and has its own writer identity. S
 streams remain available to a single direct client. The host owns claims across connections.
 
 On the GUI socket, `hello` negotiates the wire, not an account. Before session or settings
-operations, `access-login` takes `username` and `password` and returns `admitted` or an
-`unauthenticated` error. The harness binds the decision to that connection only. A new
-connection requires a new login. `config-set` requires the account's permission for the
-specific component and field; `permission-denied` leaves the document unchanged.
+operations, `access-login` takes `username` and `password` and answers a **session token**, or
+an `unauthenticated` error. `config-set` requires the account's permission for the specific
+component and field; `permission-denied` leaves the document unchanged.
+
+**A login answers a token, and a later connection resumes with it.** `access-resume` takes
+`token` and answers `admitted`, or an `unauthenticated` error for a token the harness no
+longer honours. The decision still belongs to the connection: a connection that presented no
+token is asked to log in, exactly as before. The token is what makes a reload not a logout —
+a browser tab that reloads is a new connection, and without a token it would have to ask for
+the password again.
+
+**Who holds the token is the interface's.** The harness issues it and answers what it means;
+how a browser keeps it across a reload — a cookie, and where that cookie's boundary is — is
+the interface server's, not this document's. A token is opaque: its text names no account and
+encodes no permission, and what it admits is the decision the harness recorded when it issued
+it.
 
 **A settled request is withdrawn from every original recipient.** `session-request-settled`
 carries `session` and `request-id` (the recipient's original wire id). It is a notification,
@@ -154,6 +166,8 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 |:--|:--|:--|
 | Client → server | `hello` | Open a connection: state version, kind and capabilities; repeated to renegotiate |
 | Server → client | `capability-refresh` | The server's capabilities have changed; answer with `hello` |
+| Client → server | `access-login` | Admit an account on this connection; answers the session token — [Admission](#admission) |
+| Client → server | `access-resume` | Resume an account on this connection from a live session token |
 | Client → server | `session-new` | Open a session (and attach to it) |
 | Client → server | `session-attach` | Subscribe to an existing session's stream |
 | Client → server | `session-prompt` | Submit a task or append a message (with an input mode) |
