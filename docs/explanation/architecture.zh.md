@@ -140,6 +140,8 @@ flowchart TD
 | 组件 | 职责 |
 |:--|:--|
 | `eutopia-cordis` | 组合语义：上下文、效应、依赖、生命周期 |
+| `eutopia-composition` | 把一份实例文档变成若干行：展开 bundle、施加 patch、把名字解析成模块 |
+| `eutopia-assembly` | 把已解析的行交给内核，返回一个运行中的实例 |
 | `eutopia-loader` | 把一份实例文档读成一组已装载的组件 |
 | `eutopia-plugin-manager` | 运行期查询与替换组件 |
 | `eutopia-hmr` | 在不重启实例的前提下重新装载已改动的组件 |
@@ -383,7 +385,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 57 |
+| 组件 | 59 |
 | 仓库 | 16 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -391,7 +393,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-manager、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
+| `eutopia` | loader、composition、assembly、plugin-manager、hmr、config-manager、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、tool-subagent、tool-credential、skill |
 | `eutopia-execution` | subprocess、sandbox、permission、approval、jobs |

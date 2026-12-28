@@ -154,6 +154,8 @@ can be checked before the instance is loaded.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-cordis` | Composition semantics: context, effects, dependencies, lifecycle |
+| `eutopia-composition` | Turns an instance document into rows: expands bundles, applies the patch, resolves names to modules |
+| `eutopia-assembly` | Hands resolved rows to the kernel and returns a running instance |
 | `eutopia-loader` | Reads an instance document into a set of loaded components |
 | `eutopia-plugin-manager` | Inspects and replaces components at runtime |
 | `eutopia-hmr` | Reloads a changed component without restarting the instance |
@@ -433,7 +435,7 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 57 |
+| Components | 59 |
 | Repositories | 16 |
 
 **Every repository, and the components it holds.** A repository exports one package per
@@ -442,7 +444,7 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-manager, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
+| `eutopia` | loader, composition, assembly, plugin-manager, hmr, config-manager, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, tool-credential, skill |
 | `eutopia-execution` | subprocess, sandbox, permission, approval, jobs |
