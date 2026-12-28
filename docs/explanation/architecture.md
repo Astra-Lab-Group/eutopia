@@ -11,7 +11,8 @@ This document fixes the component-and-boundary level: which components exist,
 their responsibilities, the direction of dependency between them, and the rules
 that govern crossing a boundary. It states no component's internal contract —
 those live in the components' own repositories — and it does not state which
-components each release contains; that is in [Plan](../../PLAN.md).
+components each release contains; that is in
+[Plan](https://github.com/Astra-Lab-Group/eutopia/blob/master/PLAN.md).
 
 ## What Eutopia is
 
