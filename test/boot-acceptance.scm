@@ -64,10 +64,10 @@
       (display "(eutopia\n" port)
       (display "  (instance (name \"boot\") (role executor))\n" port)
       (display "  (components\n" port)
-      (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+      (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
       (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
       (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-      (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+      (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
       (display "               (config ((format scripted)\n" port)
       (display "                        (model \"scripted-model\")\n" port)
       (display "                        (endpoint \"memory://\")\n" port)
@@ -170,7 +170,7 @@
         (display "(eutopia\n" port)
         (display "  (instance (name \"no-llm\") (role executor))\n" port)
         (display "  (components\n" port)
-        (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+        (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
         (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))))\n" port)))
     (catch 'program-no-service
@@ -246,10 +246,10 @@
         (display "(eutopia\n" port)
         (display "  (instance (name \"env\") (role executor))\n" port)
         (display "  (components\n" port)
-        (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+        (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
         (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-        (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+        (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
         (display "               (config ((format scripted)\n" port)
         (display "                        (model \"scripted-model\")\n" port)
         (display "                        (endpoint \"memory://\")\n" port)
@@ -266,16 +266,16 @@
    "(eutopia\n"
    "  (instance (name \"tool\") (role executor))\n"
    "  (components\n"
-   "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n"
+   "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
    "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n"
-   "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n"
+   "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n"
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
    "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
    "    (component (id sandbox) (name eutopia-sandbox) (version \"0.2.0\"))\n"
-   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.2.0\")\n"
+   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.3.0\")\n"
    "      (inject tools sandbox))) \n"
    ")\n"))
 
@@ -366,15 +366,15 @@
           (display "(eutopia\n" port)
           (display "  (instance (name \"tel\") (role executor))\n" port)
           (display "  (components\n" port)
-          (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+          (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
           (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
           (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-          (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
           (display "               (config ((format scripted) (model \"scripted-model\")\n" port)
           (display "                        (endpoint \"memory://\") (window 200000))))\n" port)
           ;; The component the record goes to: named in the composition alongside what it
           ;; observes (telemetry.md §Composition).
-          (display "    (component (id telemetry) (name eutopia-telemetry) (version \"0.1.0\"))))\n" port)))
+          (display "    (component (id telemetry) (name eutopia-telemetry) (version \"0.1.1\"))))\n" port)))
       ;; The sink is the deployment's own: what arrived is a telemetry record, and the
       ;; component publishes the sink register for exactly this.
       (let* ((instance (assembly-load (list 'path path)))
@@ -408,10 +408,10 @@
           (display "(eutopia\n" port)
           (display "  (instance (name \"fork\") (role executor))\n" port)
           (display "  (components\n" port)
-          (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+          (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
           (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
           (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-          (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
           (display "               (config ((format scripted) (model \"m\")\n" port)
           (display "                        (endpoint \"memory://\") (window 200000))))))\n" port)))
       (llm-register-format! 'scripted

@@ -175,7 +175,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-session))
-(define (component-version) "0.1.0")
+(define (component-version) "0.2.0")
 
 (define (session-service)
   "What a consumer of this component may call. A record is a value the caller holds; the
