@@ -672,10 +672,14 @@ receive a copy of the whole session, which is a branch nobody asked for."
                            (cons 'entry (agent-handle-agent (cadr created)))
                            (cons 'live #t))))))
    (cons 'prompt
-         ;; input-modes.md: a prompt without a mode is `queue` — the ordinary way to send a
-         ;; message (a turn of its own, after the current one). `steer` and `interrupt` go to
-         ;; the loop's inbox: the running turn takes `steer` at its next step, or the run stops
-         ;; and the queued work is kept.
+         ;; input-modes.md: a prompt with no mode is the ordinary way to send a message — it
+         ;; starts a turn of its own. Every mode presupposes a turn (§Whether a turn is
+         ;; running decides what is available), so an explicit mode always goes to the loop's
+         ;; inbox rather than to `run`: `queue` waits there for the turn that is running and
+         ;; becomes its next turn, `steer` is taken at the running turn's next step, and
+         ;; `interrupt` stops the run and carries its message as the one that follows. Running
+         ;; a turn for an explicit `queue` would be a second turn on one session, which the
+         ;; claim refuses and the record cannot hold.
          (lambda (session text . rest)
            (let* ((given (and (pair? rest) (pair? (car rest)) (car rest)))
                   (mode (let ((m (and given (assq 'mode given)))) (and m (cdr m))))
@@ -693,7 +697,7 @@ receive a copy of the whole session, which is a branch nobody asked for."
                             text))
                   (entry (session-field session 'entry)))
              (and entry
-                  (if (and mode (not (eq? mode 'queue)))
+                  (if mode
                       (begin
                         ((service-ref loop 'submit!) entry mode text)
                         (store! session)
