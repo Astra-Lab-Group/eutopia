@@ -4,18 +4,19 @@
 
 SHELL := bash
 
-.PHONY: check docs impl pairing contract links privacy flow invariants acceptance
+.PHONY: check docs impl pairing contract links privacy flow invariants acceptance test site clean
 
 # Everything a change must satisfy before it can land. `impl` runs the assertions written
 # from the component contracts, which fail while a component is unimplemented: that is the
 # suite doing its job, not a broken build. `acceptance` then runs the components assembled:
 # the per-repository checks can each be green while the parts do not fit together, and that
 # is the failure this target exists to catch.
-check: docs impl acceptance
+check: docs test
 
 # The documents: pairing, the project rules they state, links, and privacy. Green whenever
 # the documents are consistent, independent of whether any component is implemented.
 docs: pairing contract links privacy
+test: impl acceptance
 
 # The component contracts, as executable assertions.
 impl: invariants
