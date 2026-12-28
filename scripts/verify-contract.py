@@ -109,6 +109,12 @@ def test_no_component_in_two_repositories() -> None:
 # A rejected name appears in a sentence that says the project is *not* called it, and such
 # a sentence may list several: "not `a`, `b` or `c`". The marker is found first, then every
 # code span up to the end of that sentence.
+#
+# A marker inside a table row reaches only that row. A table header cell such as
+# "Does not own" carries a marker with no name of its own, and the names it would
+# otherwise swallow belong to the rows beneath it — `assembly.md` names
+# `eutopia-composition` and `eutopia-assembly` as components, and a marker in the header
+# must not make them look rejected.
 REJECTION_MARKER = re.compile(r"(not|never|called|rejected)", re.I)
 CODE_SPAN = re.compile(r"`(eutopia-[a-z0-9-]+)`")
 
@@ -116,11 +122,48 @@ CODE_SPAN = re.compile(r"`(eutopia-[a-z0-9-]+)`")
 def rejected_names(text: str) -> set[str]:
     names: set[str] = set()
     for marker in REJECTION_MARKER.finditer(text):
-        end = text.find(".", marker.end())
-        if end == -1:
-            end = min(len(text), marker.end() + 240)
+        line_start = text.rfind("\n", 0, marker.start()) + 1
+        line_end = text.find("\n", marker.end())
+        if text.startswith("|", line_start):
+            # Inside a table row: the sentence is the row. `|` and a cell's own prose
+            # end there, so the row's own names are still taken.
+            end = line_end if line_end != -1 else len(text)
+        else:
+            end = text.find(".", marker.end())
+            if end == -1:
+                end = min(len(text), marker.end() + 240)
         names.update(CODE_SPAN.findall(text[marker.end():end]))
     return names
+
+
+def test_a_rejected_name_does_not_cross_a_table_row() -> None:
+    """A marker in a table row reaches only that row.
+
+    `rejected_names` exists for `naming.md`, which says the project is *not* called
+    `eutopia-scheme`, `astra-eutopia` or `eutopia-harness`, and for the acceptance table,
+    which names `eutopia-nothing` as the name nothing provides. Both are sentences, and
+    both are honoured.
+
+    What it must not do is swallow a *table*. `assembly.md` opens a table with the header
+    "Does not own"; that cell carries a marker with no name of its own, and the names it
+    would otherwise collect belong to the rows beneath it — `eutopia-composition` and
+    `eutopia-assembly` are components, and a marker in the header must not make them look
+    rejected. A document that names them while the tables do not must fail.
+    """
+    header_row = "| Stage | Component | Owns | Does not own |\n"
+    component_row = "| Compose | `eutopia-composition` | Bundles expand |\n"
+    prose = "The repository is called `eutopia`, not `eutopia-scheme`.\n"
+    acceptance = "| 2 | A name nothing provides fails | a document naming `eutopia-nothing` |\n"
+
+    check("a marker in a table header rejects no name of the rows beneath it",
+          rejected_names(header_row + component_row) == set(),
+          f"got {sorted(rejected_names(header_row + component_row))}")
+    check("a sentence that rejects a name still rejects it",
+          "eutopia-scheme" in rejected_names(prose),
+          "the naming.md sentence no longer rejects its names")
+    check("a table row that names a rejected name still rejects it",
+          "eutopia-nothing" in rejected_names(acceptance),
+          "the acceptance table no longer rejects eutopia-nothing")
 
 
 def test_documents_name_only_known_components() -> None:
