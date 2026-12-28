@@ -33,9 +33,9 @@ And the brake, which is a condition of its own:
 | 3 | No feature reads the harness's internal state | The web wire carries every operation the interface performs: `session-list`, `session-attach`, `session-new`, `session-prompt`, `session-cancel`, `session-history`, `session-fork`, `session-rewind`, `session-models`, `session-select-model`, `config-describe`, `config-set`, `access-login`, and the five `attachment-*` methods. `protocol.md` §Client → server lists them; the interface calls no other path |
 
 The component suites carry the same conditions at contract granularity: `eutopia-protocol`
-83 assertions, `eutopia-ui-server` 30, `eutopia-webui` 143 unit tests, `eutopia-tools` 78,
+84 assertions, `eutopia-ui-server` 30, `eutopia-webui` 143 unit tests, `eutopia-tools` 78,
 `eutopia-execution` 47 + 5, `eutopia-storage` 13, `eutopia-security` 30, `eutopia-extensions`
-9 + 37, and `eutopia` 16 + 108 + 19 + 13 + 16.
+9 + 37, and `eutopia` 16 + 109 + 19 + 13 + 16.
 
 **The interface is asserted as a surface, not only as rows.** `make check` in `eutopia-webui`
 runs three gates over the same build: the documents hold their stated rules (14 assertions),
