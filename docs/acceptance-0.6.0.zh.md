@@ -32,7 +32,7 @@
 | 3 | 没有功能读取 harness 的内部状态 | 界面做的每个操作都在线路上：`session-list`、`session-attach`、`session-new`、`session-prompt`、`session-cancel`、`session-close`、`session-history`、`session-trajectory`、`session-fork`、`session-rewind`、`session-models`、`session-select-model`、`session-pressure`、`session-usage`、`session-queue`、`session-jobs`、`project-list`、`project-create`、`project-move`、`skills-catalogue`、`mcp-servers`、`schedule-list`、`config-describe`、`config-set`、`access-login`、`access-resume`，以及六个 `attachment-*` 方法（`open`、`chunk`、`commit`、`get`、`status`、`abort`）。`protocol.md` §Client → server 列出它们；界面不走别的路径（待答请求的答复是携带其 id 的回复文档，不是方法——§Transport） |
 
 组件套件在契约粒度上携带同样的条件：`eutopia-protocol` 84 条断言、`eutopia-ui-server` 30 条、
-`eutopia-webui` 153 条单元测试、`eutopia-tools` 78 条、`eutopia-execution` 47 + 5 条、
+`eutopia-webui` 156 条单元测试、`eutopia-tools` 78 条、`eutopia-execution` 47 + 5 条、
 `eutopia-storage` 13 条、`eutopia-security` 30 条、`eutopia-extensions` 9 + 37 条，以及 `eutopia`
 16 + 109 + 19 + 13 + 16 条。
 

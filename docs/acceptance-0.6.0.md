@@ -33,7 +33,7 @@ And the brake, which is a condition of its own:
 | 3 | No feature reads the harness's internal state | The web wire carries every operation the interface performs: `session-list`, `session-attach`, `session-new`, `session-prompt`, `session-cancel`, `session-close`, `session-history`, `session-trajectory`, `session-fork`, `session-rewind`, `session-models`, `session-select-model`, `session-pressure`, `session-usage`, `session-queue`, `session-jobs`, `project-list`, `project-create`, `project-move`, `skills-catalogue`, `mcp-servers`, `schedule-list`, `config-describe`, `config-set`, `access-login`, `access-resume`, and the six `attachment-*` methods (`open`, `chunk`, `commit`, `get`, `status`, `abort`). `protocol.md` §Client → server lists them; the interface calls no other path (a pending request's answer is a reply document carrying its id, not a method — §Transport) |
 
 The component suites carry the same conditions at contract granularity: `eutopia-protocol`
-84 assertions, `eutopia-ui-server` 30, `eutopia-webui` 153 unit tests, `eutopia-tools` 78,
+84 assertions, `eutopia-ui-server` 30, `eutopia-webui` 156 unit tests, `eutopia-tools` 78,
 `eutopia-execution` 47 + 5, `eutopia-storage` 13, `eutopia-security` 30, `eutopia-extensions`
 9 + 37, and `eutopia` 16 + 109 + 19 + 13 + 16.
 
