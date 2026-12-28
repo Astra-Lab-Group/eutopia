@@ -183,6 +183,7 @@ fork or a rewind copies earlier entries with their identifiers unchanged.
 | Client → server | `skills-catalogue` | The skills the deployment offers |
 | Client → server | `mcp-servers` | The MCP servers the deployment declares |
 | Client → server | `schedule-list` | The schedules the deployment declares |
+| Client → server | `approval-preset` | The approval preset the deployment runs |
 | Client → server | `session-select-model` | Choose the model for one session |
 | Client → server | `session-pressure` | What the session's next request will carry, and the window it is measured against |
 | Client → server | `session-usage` | What the session's calls cost, as the providers counted |
@@ -665,6 +666,36 @@ second reading.
 **This reading is not the record, and nothing is written down by it.** A job's completion is
 announced in the session's stream as it happens; reading the list afterwards says what the
 registry still holds.
+
+## Approval
+
+**`approval-preset` answers the approval preset the deployment runs.**
+
+```
+approval-preset { }
+  → { preset? }
+```
+
+| Field | Meaning |
+|:--|:--|
+| `preset` | The preset in force: `manual`, `strict`, `smart-rules`, `smart-llm`, `smart-jev` or `yolo`. Absent when the deployment named none |
+
+**It is a property of the deployment, not of a session and not of a request** (approval.md
+§Presets: a preset is selected by configuration, and a request carries no mode of its own).
+It takes no `session` because there is nothing session-shaped about it: every session in the
+deployment runs under the same one, and asking per session would answer the same value each
+time.
+
+**A deployment that named no preset answers an empty object, not an error.** There is no
+preset in force, and a surface shows nothing rather than a name nobody chose — the same rule
+as any other figure here: a total with no source is a claim about the deployment that nobody
+made. What such a deployment does run is its own `sources` chain (approval.md §The chain);
+this reading answers which preset, never how the chain was built.
+
+**A surface shows it so a reader knows what will be asked before it is asked** (approval.md
+§Presets: "The surface may show which preset is in force"). It says nothing about any
+particular decision: which of the six is in force does not say what any one request will be
+answered with.
 
 ## Configuration
 

@@ -19,8 +19,8 @@
   en: 6219381db1ceebab
   zh: 05d4333dc9a84bdd
 /6/6:  # Protocol › Message classes
-  en: 6e38585b6092971e
-  zh: 808a8a671d8a66c5
+  en: d6096a09ac0e69b3
+  zh: 2022044cc3b82857
 /7/7:  # Protocol › Updates
   en: c2cde2ef39a028c9
   zh: 7309c059b96ba141
@@ -63,24 +63,27 @@
 /20/20:  # Protocol › Jobs
   en: 86358ae9c46d58e4
   zh: e54d9b39b22cd1b7
-/21/21:  # Protocol › Configuration
+/21/21:  # Protocol › Approval
+  en: 7b11d639e3421cb7
+  zh: e74f58afc2ea33af
+/22/22:  # Protocol › Configuration
   en: 7e4f6e4067feab37
   zh: a2b2314b96a4e223
-/22/22:  # Protocol › Attachments
+/23/23:  # Protocol › Attachments
   en: 5fa9a9659c163657
   zh: 27781091b94258b8
-/23/23:  # Protocol › Fork and rewind
+/24/24:  # Protocol › Fork and rewind
   en: f585d2a62152df18
   zh: 6eca70a7de5458b3
-/24/24:  # Protocol › Handshake
+/25/25:  # Protocol › Handshake
   en: 84ad4b486caa2558
   zh: ba06be02e3cc7ca6
-/25/25:  # Protocol › One task
+/26/26:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
-/26/26:  # Protocol › Errors
+/27/27:  # Protocol › Errors
   en: 6f5b79905bb2ba12
   zh: 34b16c3d97149c40
-/27/27:  # Protocol › Versioning
+/28/28:  # Protocol › Versioning
   en: 2b383b5c43de1b65
   zh: a458e16090d71c80

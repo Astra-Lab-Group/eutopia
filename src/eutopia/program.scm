@@ -894,6 +894,17 @@ receive a copy of the whole session, which is a branch nobody asked for."
              (if (not svc)
                  '()
                  (catch #t (lambda () ((service-ref svc 'schedules))) (lambda (k . a) '()))))))
+   (cons 'approval-preset
+         ;; protocol.md §Approval: the approval preset the deployment runs. The approval
+         ;; component reads it from its own configuration and answers it by name (approval.md
+         ;; §Presets: "The surface may show which preset is in force"); a deployment that
+         ;; named none has no preset in force, and that is an absence rather than an error.
+         (lambda ()
+           (let ((svc (and root (catch #t (lambda () (ctx-ref root 'eutopia-approval))
+                                   (lambda (k . a) #f)))))
+             (if (not svc)
+                 #f
+                 (catch #t (lambda () ((service-ref svc 'preset))) (lambda (k . a) #f))))))
    (cons 'mcp-connected
          ;; what the mcp component has actually registered against the registry right now — a
          ;; declared server whose connect has not run is not one this deployment has reached.
