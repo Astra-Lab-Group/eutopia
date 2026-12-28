@@ -27,7 +27,7 @@
 
 | # | 条件 | 证据 |
 |:--|:--|:--|
-| 1 | 每一项典型任务都能在浏览器里完成 | `eutopia-webui` 的 `make browser-check`：十八个场景经由**真实 Chromium** 走它的私有调试管道驱动，只有页面在和适配器说话——一次任务作答、一次取消、一次被拒的写入、两次批准与完全相同的历史、一个所属组不授予任何字段的调用者打开设置界面却写不了其中任何一项、两个标签页回答同一个请求、两个标签页取消同一轮、一轮运行中才接入的标签页、标签页断开、接收方断开、请求已定后到达的答复、网络断开与恢复、构建的版本事实、上下文压力读数、用量合计、队列里等着什么、一次分叉与一次回退，一次分块上传后被取消的附件，以及一次刷新保住了会话而非再次索要密码 |
+| 1 | 每一项典型任务都能在浏览器里完成 | `eutopia-webui` 的 `make browser-check`：十九个场景经由**真实 Chromium** 走它的私有调试管道驱动，只有页面在和适配器说话——一次任务作答、一次取消、一次被拒的写入、两次批准与完全相同的历史、一个所属组不授予任何字段的调用者打开设置界面却写不了其中任何一项、两个标签页回答同一个请求、两个标签页取消同一轮、一轮运行中才接入的标签页、标签页断开、接收方断开、请求已定后到达的答复、网络断开与恢复、构建的版本事实、上下文压力读数、用量合计、队列里等着什么、一次分叉与一次回退，一次分块上传后被取消的附件，一次刷新保住了会话而非再次索要密码，以及选定的模型与推理强度在一次刷新后仍在 |
 | 2 | 界面进程不是 harness 进程 | 同一目标：`(web-adapter-main ...)` 作为一个进程启动，把 harness 作为它的孩子拉起，经这个孩子的标准流对它讲协议；harness 就是部署文档所运行的那个进程。`eutopia-ui-server` 的不变量在契约粒度上持有同一主张：适配器的连接是一对端口，它服务的那份状态由这对端口构造，而不是从 harness 的内存里读 |
 | 3 | 没有功能读取 harness 的内部状态 | 界面做的每个操作都在线路上：`session-list`、`session-attach`、`session-new`、`session-prompt`、`session-cancel`、`session-close`、`session-history`、`session-trajectory`、`session-fork`、`session-rewind`、`session-models`、`session-select-model`、`session-pressure`、`session-usage`、`session-queue`、`session-jobs`、`project-list`、`project-create`、`project-move`、`skills-catalogue`、`mcp-servers`、`schedule-list`、`config-describe`、`config-set`、`access-login`、`access-resume`，以及六个 `attachment-*` 方法（`open`、`chunk`、`commit`、`get`、`status`、`abort`）。`protocol.md` §Client → server 列出它们；界面不走别的路径（待答请求的答复是携带其 id 的回复文档，不是方法——§Transport） |
 
