@@ -1810,7 +1810,7 @@
             (and (eq? (inbox agent) '())))))
       #f))
 
-(check-that "interrupt ends the turn and keeps what was queued"
+(check-that "interrupt ends the turn, keeps what was queued, and carries its own message"
   (if (need "eutopia-agent-loop" '(eutopia agent-loop) '(agent-loop-submit! agent-loop-stop))
       (let* ((mod (input-loop-mod))
              (configure! (module-ref mod 'agent-loop-configure!))
@@ -1821,12 +1821,54 @@
         (configure! (list 'provider (input-provider mod)))
         (start agent (list 'task "grow"))
         (submit! mod agent 'queue "waiting")
-        (let ((outcome (submit! mod agent 'interrupt "")))
+        (let ((outcome (submit! mod agent 'interrupt "do this instead")))
           (and (equal? outcome '(interrupted))
                ;; the run is stopped: the next step answers done cancelled
                (equal? ((module-ref mod 'agent-loop-step) agent) '(done cancelled))
-               (= 1 (length (inbox agent)))
+               ;; What was queued is still queued, and the interrupting message waits with
+               ;; it as the message that follows the stop (input-modes.md §The three
+               ;; behaviours, in order): the interrupt itself is not queued, its message is.
+               (= 2 (length (inbox agent)))
+               (member (cons 'queue "do this instead") (inbox agent))
                #t)))
+      #f))
+
+;; input-modes.md §The three behaviours, in order: the interrupting message "waits in the
+;; inbox, and the turn that was stopped sends it when it reports `done`". The provider here
+;; interrupts from inside the model call — that is another writer acting while the turn runs,
+;; which is the state the mode exists for — and it interrupts once, because a provider that
+;; interrupted every call would interrupt the message it had just sent. The message was sent
+;; only if the loop walked a second turn for it, which is what a second model call proves.
+;;
+;; The identity is fresh: `*runs*` and the inbox are module state keyed by id, and the id an
+;; earlier check used still holds whatever that check left behind — a message left by an
+;; earlier assertion would be taken here and read as a message this one carried.
+(check-that "the message an interrupt carries is sent by the turn that was stopped"
+  (if (need "eutopia-agent-loop" '(eutopia agent-loop)
+            '(agent-loop-configure! agent-loop-submit! agent-loop-inbox agent-loop-run))
+      (let* ((mod (input-loop-mod))
+             (configure! (module-ref mod 'agent-loop-configure!))
+             (run (module-ref mod 'agent-loop-run))
+             (inbox (module-ref mod 'agent-loop-inbox))
+             (llm (resolve-module '(eutopia llm)))
+             (record (loop-record))
+             (agent (list 'agent (list 'id 'fresh-interrupt-carried) (list 'session record)))
+             (calls 0))
+        (configure!
+         (list 'provider
+               (lambda (request)
+                 (set! calls (+ calls 1))
+                 (when (= calls 1)
+                   (submit! mod agent 'interrupt "do this instead"))
+                 ((module-ref llm 'llm-message)
+                  (list 'role 'assistant)
+                  (list 'content (list ((module-ref llm 'text-block) "fine")))))))
+        (run agent (list 'task "grow"))
+        (and ;; the carried message was taken, so nothing waits for a later start
+             (eq? (inbox agent) '())
+             ;; one call for the task, one for the message that followed the stop
+             (= 2 calls)
+             #t))
       #f))
 
 ;; protocol.md §Queue: the queue is the loop's state read as it stands, and the mode travels

@@ -45,10 +45,11 @@ running turn and instead waited for a later one has been delivered to the wrong 
 and writes it as an `input` entry, so the projection hands it to the model: a message that was
 not written down would be one the next call cannot see.
 
-**`interrupt` stops the running turn at once.** It is not a message and never enters the inbox:
-stopping cancels the turn, it does not empty the queue. What was queued is still queued, and
-the next turn will see it. The interrupting message itself is then sent, as the message that
-follows the stop.
+**`interrupt` stops the running turn at once.** The interrupt itself is not a message: it does
+not queue, and stopping cancels the turn rather than emptying the queue — what was queued
+before is still queued. The interrupting message is carried as the message that follows the
+stop: it waits in the inbox, and the turn that was stopped sends it when it reports `done`; a
+turn that had already ended leaves it for the next start.
 
 **`queue` is sent after the current turn ends, then after each turn that follows.** The loop
 takes one queued message when a turn reports `done`, starts a turn for it, and keeps walking —

@@ -241,10 +241,11 @@
 (define (agent-loop-submit! agent-entry mode text)
   "Put a message into AGENT_ENTRY's inbox under MODE.
 
-   MODE is one of `queue`, `steer`, `interrupt` (input-modes.md). `interrupt` is
-   not a message: it stops the running turn at once and keeps what was queued, so it takes
-   effect here and leaves the inbox as it was. The others are appended in arrival order and
-   the loop takes them at the point their mode names.
+   MODE is one of `queue`, `steer`, `interrupt` (input-modes.md). `interrupt` stops the
+   running turn at once and keeps what was queued: the interrupt itself is not a message
+   and is not queued, but the message it carries is appended as the message that follows
+   the stop, so the inbox holds one more entry than it did. The others are appended in
+   arrival order and the loop takes them at the point their mode names.
 
    A mode needs a running turn: `steer` steers one, `interrupt` interrupts one, `queue` follows
    one. With no turn running none of them is available and the message is refused, because a
@@ -256,6 +257,14 @@
      ((not (run-state identity))
       (error "agent-loop: no turn is running to" mode))
      ((eq? mode 'interrupt)
+      ;; input-modes.md §The three behaviours, in order: the interrupting message "waits in
+      ;; the inbox, and the turn that was stopped sends it when it reports `done`". It is
+      ;; appended before the stop so the turn being stopped — still walking, and reporting
+      ;; `done` at its next step — is the one that takes it; a turn that had already ended
+      ;; leaves it for the next start. It goes in as `queue` because that is the drain that
+      ;; takes it, and a message waiting to follow the stop is what a queued message is.
+      (set-inbox! identity (append (or (inbox-of identity) '())
+                                   (list (cons 'queue text))))
       (agent-loop-stop agent-entry)
       (list 'interrupted))
      ((memq mode '(queue steer))
