@@ -658,6 +658,35 @@
         (equal? (let ((p (assq 'window seen))) (and p (cdr p))) 1048576))
       #f))
 
+;; protocol.md §Models: "session-select-model sets one session's model ... A session-level
+;; choice overrides it for that session." The session's choice travels with the call, so a
+;; request-level model is what the format receives; a call that names none uses the
+;; configured model. Both halves are asserted, because "the configured one still applies"
+;; is what makes the override an override rather than a replacement.
+(check-that "a call's own model wins over the configured one, and a call without one uses the configured"
+  (if (need "eutopia-llm" '(eutopia llm)
+            '(llm-register-format! llm-build-provider llm-call llm-configure!))
+      (let* ((mod (resolve-module '(eutopia llm)))
+             (register! (module-ref mod 'llm-register-format!))
+             (build (module-ref mod 'llm-build-provider))
+             (call (module-ref mod 'llm-call))
+             (configure! (module-ref mod 'llm-configure!))
+             (seen '()))
+        (register! 'scripted-model
+                   (lambda (request)
+                     (set! seen (let ((p (assq 'model request))) (and p (cdr p))))
+                     (list 'reply)))
+        (configure! (build (list (list 'format 'scripted-model)
+                                 (list 'endpoint "https://example.invalid/v1")
+                                 (list 'model "configured-model"))))
+        (apply call (list (list 'messages '())))
+        (let ((configured seen))
+          (apply call (list (list 'messages '())
+                            (list 'model "chosen-model")))
+          (and (equal? configured "configured-model")
+               (equal? seen "chosen-model"))))
+      #f))
+
 ;; model.md: "when the configuration does not state one, this layer's own applies. No other
 ;; component has a default that could disagree with it."
 (check-that "an unconfigured window falls back to this layer's own default"

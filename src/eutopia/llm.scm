@@ -266,17 +266,23 @@ as `(key value)`, so the value is `cadr` of the pair."
           (auth-header (config-field config 'auth-header))
           (auth-query (config-field config 'auth-query)))
       (lambda (request)
-        (implementation
-         (append (list (cons 'endpoint endpoint)
-                       (cons 'model model)
-                       (cons 'credential (credential-value config load))
-                       ;; model.md §Providers: `auth` names the form, and the placement is the
-                       ;; entry's to name when the vendor differs. Both travel to the format,
-                       ;; which is the layer that writes a header.
-                       (cons 'auth auth)
-                       (cons 'auth-header auth-header)
-                       (cons 'auth-query auth-query))
-                 request))))))
+        (let* ((overrides (filter (lambda (p)
+                                    (and (pair? p)
+                                         (memq (car p) '(model reasoning))))
+                                  request))
+               (base (list (cons 'endpoint endpoint)
+                           (cons 'model model)
+                           (cons 'credential (credential-value config load))
+                           ;; model.md §Providers: `auth` names the form, and the placement is
+                           ;; the entry's to name when the vendor differs. Both travel to the
+                           ;; format, which is the layer that writes a header.
+                           (cons 'auth auth)
+                           (cons 'auth-header auth-header)
+                           (cons 'auth-query auth-query))))
+          ;; protocol.md §Models: a session's model is its own choice, and it wins over the
+          ;; deployment's configured model. The request's own fields come first so a lookup
+          ;; finds them, and the configuration's values stay behind as the default.
+          (implementation (append overrides base request)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Content blocks
@@ -466,10 +472,23 @@ as `(key value)`, so the value is `cadr` of the pair."
                  (result
                   (catch #t
                     (lambda ()
-                      (let ((request (list (cons 'messages msgs)
-                                           (cons 'tools tools-supplied)
-                                           (cons 'window (llm-window))
-                                           (cons 'on-event seen))))
+                      (let ((request (append
+                                      (list (cons 'messages msgs)
+                                            (cons 'tools tools-supplied)
+                                            (cons 'window (llm-window))
+                                            (cons 'on-event seen))
+                                      ;; protocol.md §Models: a session's model is the
+                                      ;; session's own choice, and it travels with the call
+                                      ;; so the deployment's configured model is what
+                                      ;; applies when nothing chose one. A request-level
+                                      ;; value wins over the configured one in the
+                                      ;; provider below.
+                                      (if (field fields 'model)
+                                          (list (cons 'model (field fields 'model)))
+                                          '())
+                                      (if (field fields 'reasoning)
+                                          (list (cons 'reasoning (field fields 'reasoning)))
+                                          '()))))
                         (let ((reply (provider request)))
                           (seen (list (cons 'event 'done)))
                           reply)))

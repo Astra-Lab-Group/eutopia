@@ -357,6 +357,13 @@ session-list { limit?, cursor? }  →  { items, cursor, has_more }
 | `lastActivity` | the record | The time of the most recent entry |
 | `title` | derived or set | A title for the list |
 | `project` | the affiliation | The project the session belongs to, or absent when it belongs to none |
+| `model` | the session's selection | The model the session is using: `{ provider, model, reasoning? }`, or absent when the session has made no choice and the deployment's default is in force |
+
+**The model in the list is the one in force for that session, not the deployment's.** A
+session-level choice overrides the deployment default for that session (see Models), and the
+list carries it so a surface can show which model a session is using without guessing; a
+session that has made no choice carries none, and the surface falls back to the deployment's
+default rather than claiming a model nothing named.
 
 **A title starts derived, may be generated, and is pinned once the user sets it.** The default
 is the first few words of the first task; a title-generating model may replace it; a title the
@@ -410,7 +417,9 @@ listed.
 own description (provider, window, reasoning efforts, label); the deployment's document names it.
 
 **`session-select-model { session, provider, model, reasoning? }` sets one session's model.**
-`reasoning` is optional; the deployment default is used when it is omitted.
+`reasoning` is optional; the deployment default is used when it is omitted. The choice is the
+session's own: it is recorded with the session's mapping and applies to the session's later
+turns, and it is what the session's `session-list` entry carries as `model`.
 
 **The default model is the deployment's** (its ipsitas document), and an interface updates it
 through `config-set` like any other configuration field. A session-level choice overrides it

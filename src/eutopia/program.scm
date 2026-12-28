@@ -679,6 +679,11 @@ receive a copy of the whole session, which is a branch nobody asked for."
          (lambda (session text . rest)
            (let* ((given (and (pair? rest) (pair? (car rest)) (car rest)))
                   (mode (let ((m (and given (assq 'mode given)))) (and m (cdr m))))
+                  ;; protocol.md §Models: the session's model choice travels with the turn
+                  ;; so the loop calls the model the session selected. A prompt with no
+                  ;; choice leaves the deployment's configured model in force.
+                  (model-choice (let ((m (and given (assq 'model given)))) (and m (cdr m))))
+                  (reasoning-choice (let ((r (and given (assq 'reasoning given)))) (and r (cdr r))))
                   (attachments (let ((a (and given (assq 'attachments given))))
                                  (and a (cdr a))))
                   ;; Keep the user text as the task's visible text, while carrying
@@ -697,7 +702,12 @@ receive a copy of the whole session, which is a branch nobody asked for."
                              (with-turn-stream session
                                (lambda ()
                                  (apply (service-ref loop 'run) entry
-                                      (list (list 'task task)))))))
+                                      (append
+                                       (list (list 'task task))
+                                       (if model-choice (list (list 'model model-choice)) '())
+                                       (if reasoning-choice
+                                           (list (list 'reasoning reasoning-choice))
+                                           '())))))))
                         (store! session)
                         ;; telemetry.md: a turn's outcome is recorded by the deployment's
                         ;; telemetry when it carries one. The record is the turn's, not the

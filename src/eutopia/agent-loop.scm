@@ -190,7 +190,15 @@
         (t (field fields 'task)))
     (when (not identity) (error "agent-loop: an agent has an id"))
     (when (not t) (error "agent-loop: a start needs a task"))
-    (set-run! identity (list (cons 'task t) (cons 'state 'running) (cons 'opened #f)))
+    (set-run! identity (append
+                        (list (cons 'task t) (cons 'state 'running) (cons 'opened #f))
+                        ;; protocol.md §Models: a session's model is the session's own
+                        ;; choice and travels with the run; a run started without one uses
+                        ;; the deployment's configured model.
+                        (let ((m (field fields 'model))
+                              (r (field fields 'reasoning)))
+                          (append (if m (list (cons 'model m)) '())
+                                  (if r (list (cons 'reasoning r)) '())))))
     ;; The task is the first entry of the record. Writing it here rather than on the first
     ;; turn means a run that is started and then resumed still has its task at the beginning.
     (record-task! (record-of (agent-value agent-entry 'session)) t)
@@ -441,23 +449,33 @@
              (admitted (if surface
                            ((surface-value surface 'admit) agent-entry signal)
                            '()))
-             (reply (llm-call (messages conversation)
-                              (tools (if surface
-                                         ((surface-value surface 'schemas) admitted)
-                                         '()))
-                              ;; agent.md §Usage: the provider reports, the session records.
-                              ;; The handler is always installed — not only while a stream is
-                              ;; listening — because the record keeps the count whether or not
-                              ;; anything is being shown. A `usage` event is written down as an
-                              ;; entry first, then handed to the sink when there is one.
-                              (on-event
-                               (lambda (event)
-                                 (let ((kind (if (and (list? event) (every pair? event))
-                                                 (assq-ref event 'event) (car event))))
-                                   (when (eq? kind 'usage)
-                                     (record-usage-entry! record event))
-                                   (when (current-event-sink)
-                                     ((current-event-sink) event))))))))
+             (model-choice (field (run-of identity) 'model))
+             (reasoning-choice (field (run-of identity) 'reasoning))
+             (reply (apply llm-call
+                           (append
+                            (list (messages conversation)
+                                  (tools (if surface
+                                             ((surface-value surface 'schemas) admitted)
+                                             '()))
+                                  ;; agent.md §Usage: the provider reports, the session
+                                  ;; records. The handler is always installed — not only
+                                  ;; while a stream is listening — because the record keeps
+                                  ;; the count whether or not anything is being shown. A
+                                  ;; `usage` event is written down as an entry first, then
+                                  ;; handed to the sink when there is one.
+                                  (on-event
+                                   (lambda (event)
+                                     (let ((kind (if (and (list? event) (every pair? event))
+                                                     (assq-ref event 'event) (car event))))
+                                       (when (eq? kind 'usage)
+                                         (record-usage-entry! record event))
+                                       (when (current-event-sink)
+                                         ((current-event-sink) event))))))
+                            ;; protocol.md §Models: the session's own model travels with
+                            ;; the call; a run with no choice leaves the deployment's
+                            ;; configured model in force.
+                            (if model-choice (list (list 'model model-choice)) '())
+                            (if reasoning-choice (list (list 'reasoning reasoning-choice)) '())))))
         (cond
          ((failure? reply)
           (if (and (eq? (failure-kind-of reply) 'context-too-long)
