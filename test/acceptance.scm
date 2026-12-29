@@ -644,6 +644,74 @@
       (and emitted?
            (not (and (pair? answer) (eq? (car answer) 'failed)))))))
 
+;; Usage accounting: the provider reports, the session records (model.md §Usage,
+;; session.md §Record entries).
+;;
+;; A `usage` event from the provider is written into the record as a `usage` entry. It is
+;; bookkeeping rather than conversation — the counts are kept whether or not a stream is
+;; listening, because the record is what a later reader sums.
+(check-that "a usage event from the provider is written into the record"
+  (let* ((record (open-record "task-usage"))
+         (box (make-recorder))
+         (provider (lambda (request)
+                     (record! box request)
+                     (let ((emit (assq 'on-event request)))
+                       (when emit
+                         ((cdr emit) (llm-usage (prompt 1200) (completion 340)
+                                                (cache-read 900)))))
+                     (text-reply "done")))
+         (agent-entry (make-agent 'a-usage record)))
+    (agent-loop-configure! (list 'provider provider))
+    (agent-loop-start agent-entry (task "say done"))
+    (agent-loop-step agent-entry)
+    (let* ((usages (filter (lambda (e) (eq? (entry-kind-of e) 'usage))
+                           (session-entries record)))
+           (content (and (pair? usages) (entry-content-of (car usages)))))
+      (and (= (length usages) 1)
+           (equal? (assq-ref content 'prompt) 1200)
+           (equal? (assq-ref content 'completion) 340)
+           (equal? (assq-ref content 'cache-read) 900)))))
+
+;; A provider that reports no cache count writes no `cache-read` — not zero. A zero would
+;; claim the provider counted zero cached tokens, which is a different fact from the provider
+;; not counting them (model.md §Usage).
+(check-that "a usage entry carries cache-read only when the provider reported one"
+  (let* ((record (open-record "task-usage-nocache"))
+         (box (make-recorder))
+         (provider (lambda (request)
+                     (record! box request)
+                     (let ((emit (assq 'on-event request)))
+                       (when emit
+                         ((cdr emit) (llm-usage (prompt 800) (completion 120)))))
+                     (text-reply "done")))
+         (agent-entry (make-agent 'a-nocache record)))
+    (agent-loop-configure! (list 'provider provider))
+    (agent-loop-start agent-entry (task "say done"))
+    (agent-loop-step agent-entry)
+    (let* ((usages (filter (lambda (e) (eq? (entry-kind-of e) 'usage))
+                           (session-entries record)))
+           (content (and (pair? usages) (entry-content-of (car usages)))))
+      (and (= (length usages) 1)
+           (equal? (assq-ref content 'prompt) 800)
+           (not (assq 'cache-read content))))))
+
+;; Usage accounting: the provider's number, carried through (model.md §Usage).
+;;
+;; `cache-read` is present only when the provider reported one. A provider that says nothing
+;; about the cache answers a usage event with no `cache-read` at all — a zero would claim the
+;; provider counted zero cached tokens, which is a different fact from the provider not
+;; counting them.
+(check-that "a usage event carries cache-read when the provider reported one"
+  (equal? (llm-usage (prompt 1200) (completion 340) (cache-read 900))
+          '((event . usage) (prompt . 1200) (completion . 340) (cache-read . 900))))
+
+(check-that "a usage event omits cache-read when the provider reported none"
+  (let ((usage (llm-usage (prompt 1200) (completion 340))))
+    (and (assq 'prompt usage)
+         (assq 'completion usage)
+         ;; no `cache-read` key at all — not `#f`, not 0
+         (not (assq 'cache-read usage)))))
+
 
 (format #t "~%passed: ~a  failed: ~a~%" *passed* *failed*)
 (when (getenv "EUTOPIA_ACCEPTANCE_VERBOSE")

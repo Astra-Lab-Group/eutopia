@@ -4,53 +4,86 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # Protocol
-  en: 03c9ab0d0277bdcb
+  en: c6742843e8dae3b2
   zh: 7e0c971a151bf4b6
 /2/2:  # Protocol › Scope
-  en: f812b2166e806192
-  zh: 35a8816fdf0c7928
+  en: 7ed1f04b90f04c30
+  zh: 5463d3e1cd216ac8
 /3/3:  # Protocol › The interface
   en: 9d1e4427f3c35417
   zh: 4c6b3fd09505fe5a
 /4/4:  # Protocol › Transport
-  en: 86eb8722b41eb1ab
-  zh: 6413276ead19df3e
+  en: 37a05e338de9ea6b
+  zh: 8da83e1faec5aed8
 /5/5:  # Protocol › Session
-  en: f31407d7feb272e9
-  zh: 5f0921c282703a38
+  en: 6219381db1ceebab
+  zh: 05d4333dc9a84bdd
 /6/6:  # Protocol › Message classes
-  en: e38882dc708dac58
-  zh: 1db76df5c88df48b
+  en: d6096a09ac0e69b3
+  zh: 2022044cc3b82857
 /7/7:  # Protocol › Updates
-  en: a3355f4dfe871d66
-  zh: 26184ec985087f03
+  en: c2cde2ef39a028c9
+  zh: 7309c059b96ba141
 /8/8:  # Protocol › Requests
-  en: 1cbbf866c9a7f9b1
-  zh: 8a964ce1e1b9b252
+  en: f6b97f840903f99a
+  zh: 481d3d4186b61d5a
 /9/9:  # Protocol › Attach and history
-  en: 3b5eaf3f544bad6f
-  zh: 804ef64d6a15d358
-/10/10:  # Protocol › Session list
-  en: bebda9d1dacf5bfe
-  zh: 0cd70a8dbb812a67
-/11/11:  # Protocol › Models
-  en: 5ad88c8574d38291
-  zh: 4378ac3d6ddfbbc5
-/12/12:  # Protocol › Configuration
-  en: 14f82a5aec8723f1
-  zh: 2f0a71d407bdf177
-/13/13:  # Protocol › Fork and rewind
-  en: bf7fc350e14bf571
-  zh: 317df824c331dbbf
-/14/14:  # Protocol › Capability discovery
-  en: d94f3e333227e22b
-  zh: 577ce686eacbd28c
-/15/15:  # Protocol › One task
+  en: 2c9a2bfd4d052836
+  zh: 460871dfcf1614f0
+/10/10:  # Protocol › Trajectory
+  en: 23aba407476f8cde
+  zh: 47aa26017e481ba6
+/11/11:  # Protocol › Session list
+  en: ff23603172c5be0d
+  zh: 48f3a9cfee3ec089
+/12/12:  # Protocol › Projects
+  en: 251b11e2fddf081e
+  zh: f9f547f16b6909c9
+/13/13:  # Protocol › Models
+  en: a39a22c765476de2
+  zh: be060a2ce3e956f5
+/14/14:  # Protocol › Skills
+  en: 0da72cd2916c3653
+  zh: 5a85605b6d1fe120
+/15/15:  # Protocol › MCP servers
+  en: b79d2043ab88584c
+  zh: 54406373ccae20da
+/16/16:  # Protocol › Schedules
+  en: 880db11a1fcc75e5
+  zh: ca03c1f812af43f9
+/17/17:  # Protocol › Context pressure
+  en: fc1776ce3b2f48a0
+  zh: da53b7425c7c9620
+/18/18:  # Protocol › Usage
+  en: 457d44afd026b143
+  zh: 46a594a24252aae2
+/19/19:  # Protocol › Queue
+  en: 576a4f4c7c1a30a1
+  zh: 40002acb25daab80
+/20/20:  # Protocol › Jobs
+  en: 86358ae9c46d58e4
+  zh: e54d9b39b22cd1b7
+/21/21:  # Protocol › Approval
+  en: 7b11d639e3421cb7
+  zh: e74f58afc2ea33af
+/22/22:  # Protocol › Configuration
+  en: 7e4f6e4067feab37
+  zh: a2b2314b96a4e223
+/23/23:  # Protocol › Attachments
+  en: 5fa9a9659c163657
+  zh: 27781091b94258b8
+/24/24:  # Protocol › Fork and rewind
+  en: f585d2a62152df18
+  zh: 6eca70a7de5458b3
+/25/25:  # Protocol › Handshake
+  en: 84ad4b486caa2558
+  zh: ba06be02e3cc7ca6
+/26/26:  # Protocol › One task
   en: 79cc2dc5dac11e32
   zh: 3c7e9e38658b6034
-/16/16:  # Protocol › Errors
-  en: 9dfa094f53450a72
-  zh: bcdb18f30c07a25c
-/17/17:  # Protocol › Versioning
-  en: 1df4b39fddc98889
-  zh: f541057b3f84e160
+/27/27:  # Protocol › Errors
+  en: 6f5b79905bb2ba12
+  zh: 34b16c3d97149c40
+/28/28:  # Protocol › Versioning
+  en: 2b383b5c43de1b65
+  zh: a458e16090d71c80

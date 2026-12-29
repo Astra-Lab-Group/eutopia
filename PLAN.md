@@ -146,9 +146,9 @@ assertion in `test/invariants.scm` passes; `make check` is green.
 | 11 | `system-prompt` | built |
 | 12 | `agent-instructions` | built |
 | 13 | `hmr` | built |
-| 14 | `config-editor` | built |
+| 14 | `config-manager` | built |
 
-`hmr` and `config-editor` are in the core's contract but not in 0.1.0's component list; they are
+`hmr` and `config-manager` are in the core's contract but not in 0.1.0's component list; they are
 built with this repository rather than left for a later release, because a repository is built
 once and completely.
 
@@ -374,7 +374,7 @@ engineering work.
 **Components.** `eutopia-tool-fs`, `eutopia-tool-search`, `eutopia-tool-web`,
 `eutopia-skill`, `eutopia-tool-todo`, `eutopia-approval`, `eutopia-tool-ask-user`,
 the protocol layer: `eutopia-protocol-host`, `eutopia-protocol-acp`,
-`eutopia-protocol-a2a`, `eutopia-acp-app`, `eutopia-access`, `eutopia-constellation`.
+`eutopia-protocol-a2a`, `eutopia-access`, `eutopia-constellation`.
 
 `eutopia-llm` is changed in this milestone, and the change is a defect: its contract states
 that a call yields a stream of events and one final message, and the implementation assembles
@@ -410,7 +410,7 @@ component suites in `eutopia-protocol` are the definition of done for 2–7.
 3. `protocol-acp` — JSON-RPC over stdio onto those operations: open, prompt,
    streamed reply, close.
 4. `skill` — load from the filesystem, inject on demand.
-5. `protocol-a2a`, `acp-app`, `constellation`.
+5. `protocol-a2a`, `constellation`.
 6. The bundle that declares the host, the adapter, the access row and the
    surface, and refuses to assemble without the access row.
 
@@ -451,7 +451,7 @@ Evidence is in [acceptance](docs/acceptance-0.4.0.md).
 
 **Delivered.** The seven extension components (`eutopia-ptc`, `eutopia-workflow`,
 `eutopia-mcp`, `eutopia-lsp`, `eutopia-schedule`, `eutopia-command`, `eutopia-telemetry`)
-are built and asserted in `eutopia-extensions`, and `eutopia-hmr` / `eutopia-config-editor`
+are built and asserted in `eutopia-extensions`, and `eutopia-hmr` / `eutopia-config-manager`
 take the component shape. The second gate — the ACP profile as a working surface — holds:
 `(profile acp)` assembles, an ACP client opens a session, sends a prompt, receives a
 streamed reply and closes; a connection serves more than one session and the same session
@@ -467,7 +467,7 @@ same home.
 capability, excluding the interface.
 
 **Components.** `eutopia-ptc`, `eutopia-workflow`, `eutopia-mcp`, `eutopia-telemetry`,
-`eutopia-command`, `eutopia-hmr`, `eutopia-config-editor`.
+`eutopia-command`, `eutopia-hmr`, `eutopia-config-manager`.
 
 **The execution layer is a backend set, and 0.1.0 already ships three.** `eutopia-sandbox`
 selects a backend by probing for its mechanism and checks a policy against the classes that
@@ -529,6 +529,17 @@ which is the claim this gate rests on.
 
 **Components.** `eutopia-ui-server`, `eutopia-webui`.
 
+**Delivered.** A browser drives the harness through the interface server, which is a process
+of its own: it spawns the harness as its child and speaks the protocol over a pipe, so the page
+and the harness never share memory. Seventeen scenarios run through a real Chromium — a task, a
+cancel, a refused write, two approvals over identical history, two tabs answering one request,
+two tabs cancelling one turn, an attach while a turn runs, a disconnect on either end, an answer
+after the request settled, a network loss and recovery, the build's version facts, the context
+pressure reading, the usage totals, what is queued, a fork and a rewind, and an attachment
+uploaded in chunks then cancelled. The protocol carries every operation the interface performs;
+no feature reads the harness's state. Evidence is in
+[acceptance](docs/acceptance-0.6.0.md).
+
 **Acceptance.** Every typical task from 0.1.0 through 0.5.0 can be done in a
 browser, and the interface process is not the harness process.
 
@@ -549,6 +560,189 @@ protocol, not a back door.
 - The interface server is Guile's `(web server)` with SSE push and POST methods,
   speaking JSON; the WebUI is TypeScript + React + Vite; the shell (0.7.0) is
   Electron or Tauri.
+- **The window has a top bar, two side rails and a centre.** The top bar carries,
+  left to right: the left-rail toggle, the tab strip of open sessions (the centre
+  takes the remaining width, so it spans the conversation's own width while either
+  rail is open), the auxiliary controls, and the right-rail toggle. The left rail
+  is: a fixed group of management entries at the top (components, MCP, skills,
+  scheduled jobs), the session list in the middle grouped by project and workspace
+  with a state dot per row, and settings at the foot. A collapsed rail keeps a
+  narrow icon strip rather than vanishing.
+- **A session has views, and the view is a registry entry.** The conversation is
+  one view; a trajectory ledger and an audit view are others, contributed rather
+  than hard-coded, and the view tab bar is hidden while fewer than two views are
+  available. A session page's tabs are a slot, not a fixed list.
+- **Around the composer is a stack of slots.** Above it: queued messages, running
+  background jobs, running subagents, the todo list, the goal. Below it: a status
+  bar with the session's live facts — subagent and executor counts and states,
+  context used and its window, cache hit rate, output token rate, approval mode.
+  The composer itself carries attachments on the left and reasoning effort, model
+  choice, the interrupt/steer/queue choice, and send/interrupt on the right.
+- **The right rail is a track for an edge-anchored panel** (files, terminal,
+  preview, a subagent's conversation), contributed through slots, and it yields
+  space before the centre does.
+- **Version and connection facts are visible on the main surface**, not buried in
+  settings: the harness version, the interface server version, the shell version
+  and the WebUI build. The WebUI build is shown only on hosts that have one (a
+  browser, a shell); the shell and harness versions are shown wherever a shell
+  exists. Compatibility is judged on harness against client, never on the server.
+- **Management pages are keyed pages of `main`**, declared through slots like
+  every other surface: components (the deployment's configuration, already
+  `config/describe`), MCP, skills, scheduled jobs. Pages may be declared before
+  the harness capability they manage exists; a page with nothing behind it says so
+  rather than inventing state.
+
+**Order of work (structure first, then fill it in).** 0.6.0 delivers every item
+above. Three batches:
+
+1. **Structure, plus whatever the data already supports**: the top bar (left-rail
+   toggle, tab strip, auxiliary controls, right-rail toggle), the left rail's three
+   parts (management entries, session list grouped by project with a state dot,
+   settings), the session's view tab bar, the composer's control group
+   (attachments, reasoning effort, model, interrupt/steer/queue, send/interrupt),
+   the right rail's skeleton, both slot columns above and below the composer with
+   their structure and placeholders, and the status bar's structure. Management
+   pages and the trajectory/audit views start as page skeletons, marked plainly
+   where nothing stands behind them.
+2. **Protocol, for the data structure needs**: `hello` carries the build's program
+   version (release, commit, dirty) injected by the build; `session/list` gains
+   project/workspace and `needs-input`; `session/update` gains activity kinds (job,
+   subagent, todo, goal); session metrics (context used and window, cache hit rate,
+   output rate, approval mode); the visibility of queued messages. Each one takes the
+   road: documents, then assertions, then implementation, then a destructive check.
+   **What the code actually carries, checked before writing the documents**: the
+   build's version is build-supplied and absent when nothing supplied it; `needs-input`
+   is explicitly *not* a protocol state (protocol.md §Session list makes it the
+   interface's derivation), so that item is a correction to this list, not a field to
+   add; a session record has no project or workspace, so grouping by one is a design
+   decision rather than a field to carry; `eutopia-jobs` has the service and no wire,
+   `todo` is an entry the projection must name, and `goal` and `subagent` exist as
+   components; of the four metrics only two have a source. The token meter's pressure
+   reading (surface tokens, window, fraction, next-request estimate) is computed and now
+   travels on the wire. Cache hit rate has a source as well — the provider reports it as
+   usage — and the chain that carries it is now wired end to end: the provider's `usage`
+   event is written into the record as a `usage` entry, `session-usage` sums those entries,
+   and the status bar shows the rate as the two numbers divided. Output rate and compaction
+   count have sources too, and now travel with the same reading: `session-usage` also answers
+   `compactions` (the record's `compact` entries counted) and `output-speed` (each call's
+   completion tokens over the time its entries span, averaged over the calls; absent when
+   there is no completed call to measure, rather than a zero). Approval mode was never a
+   missing source — it was a concept not yet built: `approval.md §Presets` now names the
+   presets (`manual`, `strict`, `smart-rules`, `smart-llm`, `smart-jev`, `yolo`), a
+   deployment selects one by configuration, and the `smart` presets differ by who is asked
+   rather than by how many are asked; `strict` restricts its rules source to refusing or
+   escalating, and the chain enforces that rather than merely recording it. `todo` is an entry the
+   projection names, and the tool that writes it lives in `eutopia-tools` —
+   `append-snapshot!` appends the whole list as one entry, and the projection reads it back
+   as the newest snapshot; the two were verified against each other directly, so this item
+   is a correction to an earlier reading rather than a gap. The agent loop's inbox carries
+   the queue: `session-queue` reads it, so a surface shows what is waiting instead of
+   reaching into the loop. The input modes themselves were also settled — a mode exists only
+   while a turn is running, an inbox belongs to the agent rather than to one run, and a
+   message left when a run ends is sent when the run is next started
+   (input-modes.md).
+   **The activity kinds in this list are also a correction, and only one of them stands.**
+   `goal` is not an activity kind: a goal's rounds are recorded as `note` entries, and
+   `goal.md` states why — the session's vocabulary is not extended for state a component owns.
+   `job` is not written into the session record at all, and `subagent` seeds entries rather
+   than writing its own kind. Only `todo` is an entry kind of its own, and it already
+   projects. So this item reduces to `todo`, which is done, plus a question for the three:
+   whether a surface should learn about a job, a subagent or a goal at all, and if so,
+   whether that belongs on the session's wire or on the capability's own.
+   **That question is now answered, and `job` is out of it.** A component whose state it owns
+   records that state under its own namespace — `plugin:` followed by slash-separated
+   lowercase segments — which the record keeps and the projection passes over
+   (session.md §Entries a component owns). `goal` writes `plugin:goals/status` and `subagent`
+   writes `plugin:subagents/live` and `plugin:subagents/reclaimed`, each into the session the
+   contract already names as owning it. `job` does not: `jobs.md` states that a job has
+   neither a session nor a record, and that recording what the work did is `eutopia-session`'s
+   business — so a job's state belongs to the jobs component alone, and a surface that wants
+   it asks the jobs component rather than the session. **That is now wired**: a job carries an
+   optional `session` owner — a label on the registry, not an entry in the record (jobs.md
+   §Listing) — `jobs-list` answers the jobs one session owns, newest first, and
+   `session-jobs` carries that roster on the wire. A job with no owner is listed by nobody: a
+   session's list is what it started, and a list that showed work the session did not start
+   could not be trusted to show what it did. The interface reads it through `conversation.status`
+   and draws no line for a session that owns no job.
+3. **Management surfaces and views filled in**: the components page takes
+   `config/describe` (it shows the roster and does not edit — editing is the settings
+   page's, which takes `config/set`); the trajectory ledger and audit view are
+   projected from the records; MCP, skills and scheduled jobs attach once the
+   harness has the capability behind them.
+
+**A brake for this section.** A page skeleton never shows a number or a state the
+protocol did not give, for the sake of looking complete; when nothing stands behind
+it, the page says so. Structure first is not state first.
+
+**Defects in delivered components, fixed as they are found rather than batched.** Two
+places carried a contract with no working producer behind it, each of which passed its
+assertions because those checked the shape and not the use: `eutopia-telemetry` exports
+`metric` and `event` without defining them (while defining `metric-construct` without
+exporting it); and no component in any repository ever emits a telemetry record. These
+belong to 0.5.0's delivery, not to this release's work.
+
+**The third, that `astra-guix` does not package the component, was not true.** The package
+carries all seven capability-layer components — its own description names them, and its
+pinned commit ships `src/eutopia/telemetry.scm` — so the component was always in the
+package and the row here was stale. It is kept out rather than rewritten as a defect, for
+the reason the count is kept: a claim in this table is checked against the package, and
+one that would be false is worse than none.
+
+**And the same defect is fixed rather than braked around, in 0.6.0.** A component that
+shipped with a contract and no working producer is not a reason to hide the feature in the
+interface; it is a defect in that component, and 0.6.0 finishes it. Each item is a fix to
+the component's own delivery, placed here because it is what makes the interface's
+management pages true rather than empty:
+
+| Component | What was missing | Where it is fixed |
+|:--|:--|:--|
+| `eutopia-telemetry` | `metric`/`event` exported but not defined, `metric-construct` defined but not exported, `fields` read the dotted form wrong, no emitter | the component, then the deployment that measures a turn |
+| approval sources | `rules`, `llm`, `jev` are named by the presets but have no deciding source behind them | `eutopia-execution` |
+| skills | `skills-catalogue` answers a deployment's provider; the harness had no provider wired | `eutopia` (the provider that reads a skills directory) |
+| `eutopia-mcp` | the config's `servers` was declared and never read; a one-element server list read back as a bare row | the component, then `mcp-servers` and its page |
+| `eutopia-schedule` | the config's `schedules` was declared and never read: schedule.md says a deployment names its schedules where it names its tools, and nothing could ask what it named | the component, then `schedule-list` and its page |
+
+**A runner is the shape of that fix, not a new scope.** What the interface shows has to be
+answered by something that actually runs: a provider that answers a catalogue, a source that
+decides an approval, an emitter that writes a telemetry record. Building the runner is what
+"the component is delivered" means, so it is a defect fix on 0.5.0's delivery, scheduled
+where the surface that reads it is filled in (batch 3 and after), not an addition to
+0.1.0–0.6.0's scope. **The brake is on inventing state, never on finishing a component**: a
+page says nothing when nothing answered it, and the answer is to make the thing answer, not
+to leave the page empty.
+
+**Message actions, settings and page switching — what the investigation found.**
+
+- The protocol already names every message action the interface needs: a fork branches at
+  a completed turn (`session/fork`), and a rewind forks and appends the new input
+  (`session/rewind`). Editing a message and resending is a rewind with the edited text;
+  regenerating is a rewind with the same text; branching is a fork. Copy and quoting are
+  the interface's own and carry no protocol concept.
+- Two protocol gaps stood between that set and a complete surface, and both are closed:
+  `at` named a `task` entry, so a fork or a rewind from an assistant message had no way to
+  say where it acts from — it may now name any entry of the record, and naming one the
+  record does not hold is refused rather than answered with a copy of everything; and
+  `session/rewind` required `text`, so there was no rewind that lands in place without
+  sending anything — `text` is optional now, and an absent or blank one appends nothing.
+- A settings page is navigated (sections, sub-pages, addressable section, horizontal strip
+  on a narrow viewport), and a field is saved explicitly: one `config/set`, then a re-read
+  of `config/describe`. It never shows "applied" — a change is written, and when the
+  deployment reloads is the deployment's.
+- Saving is staged and per section, the way DSH's settings form does it: edits are drafts
+  until one Save writes them, an invalid draft blocks the save rather than being dropped, a
+  failed save keeps the drafts, and leaving the page discards them. The per-field Save
+  button the current shell has is replaced by one Save per section.
+- Page switching has rules the current shell breaks: selecting a session must leave a
+  management page; what is displayed must be bound to the session it was loaded for, so an
+  in-flight attach shows no transcript rather than the previous one; a view belongs to a
+  session and a tab is a session plus its view; closing a tab is `session/close` and leaves
+  the record on disk; archived sessions are reachable through a control that shows them.
+- An unanswered approval or question stays visible while it is pending — anchored to the
+  conversation's edge — rather than only where it arrived in the stream.
+
+**A second brake.** None of the above may be built by reading harness state; each item is
+either the interface's own state, a protocol method that already exists, or a protocol
+change listed in batch 2.
 
 ## 0.7.0 — desktop interface
 
@@ -585,3 +779,21 @@ unsettled:
 - Whether observation segments are written per component or per instance.
 - Whether the 0.1.0 terminal tool needs a pseudo-terminal; where one is needed,
   setting it up is a sequence of system calls.
+- Whether a session record carries a project or a workspace, so `session/list` can
+  group by one. The record has no such field today and the projection's `project` is a
+  pure fold from a record to messages, not an affiliation — so grouping by project is a
+  design decision rather than a field to add. The alternatives are a field on the record
+  (written by whoever opens the session, which means a caller must decide it), a value
+  read from the deployment document (one project per instance, which makes grouping
+  pointless within an instance), or no grouping at all.
+- **A fourth alternative, and the one to look at first: a project is an entity of its own,
+  not a field on the session.** Hermes keeps `projects` (id, slug, name, description,
+  primary_path, board_slug, archived) beside `project_folders` (project_id, path, label,
+  is_primary), so a project names one primary working directory and *also* aggregates the
+  other directories its work spans — the session then belongs to a project by id rather
+  than carrying a string. `description` is where the intent of the affiliation is written,
+  which is what a file like `IDEA.md` would say. Grouping by project follows from the
+  relation instead of being a field the opener happens to set, and a session whose project
+  was archived still resolves. The cost is a second thing to manage: a project must be
+  created before a session can belong to it, which means a caller needs a way to say which
+  one — either an explicit choice at session creation or a default.

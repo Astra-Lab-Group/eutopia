@@ -28,32 +28,35 @@
   en: bf3cb539bebd87a1
   zh: 852302a26694768e
 /7/7:  # Session › Record entries
-  en: f5574f8b98f77c38
-  zh: 5927866b188614f6
-/8/8:  # Session › Projection
+  en: 3424fea5214125aa
+  zh: 114bbf607dc31507
+/8/8:  # Session › Entries a component owns
+  en: 54988e04e766ad18
+  zh: e73724846547ffec
+/9/9:  # Session › Projection
   en: 28a7964cceb03332
   zh: 47a979984319daf5
-/9/9:  # Session › Compaction
+/10/10:  # Session › Compaction
   en: 248aae5fe6c1ce76
   zh: 4568ccd23695c24c
-/10/10:  # Session › State
+/11/11:  # Session › State
   en: 5b06cb272101f446
   zh: 6f543236cc6d60dc
-/11/11:  # Session › Storage
+/12/12:  # Session › Storage
   en: 58e7ec2f6854c777
   zh: 72cb26d7a481fed7
-/12/12:  # Session › Privacy
+/13/13:  # Session › Privacy
   en: 71c45b0e4bd1cbc4
   zh: d051fffb0d4d0148
-/13/13:  # Session › Recovery
+/14/14:  # Session › Recovery
   en: a7041fd69eddaa28
   zh: 4877edb01ce4732f
-/14/14:  # Session › Relation to observations
+/15/15:  # Session › Relation to observations
   en: 51460e5985a867d4
   zh: 518b7564d7db18d8
-/15/15:  # Session › The four components
+/16/16:  # Session › The four components
   en: ca7193094d925f9a
   zh: bce8d89fd6e2808f
-/16/16:  # Session › What compaction preserves
+/17/17:  # Session › What compaction preserves
   en: 038d7ac92e130a61
   zh: 99985cd7e9e86127

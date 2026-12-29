@@ -12,7 +12,7 @@
   #:use-module (srfi srfi-13)
   #:use-module (ice-9 format)
   #:export (
-            component-provides component-version
+            component-provides component-version component-config
             llm-effect-body llm-service
             llm-call llm-configure! llm-window llm-models llm-register-format! llm-build-provider
             llm-resolved-formats
@@ -24,7 +24,8 @@
             closed-failure-kinds make-failure
             llm-usage
             ;; the keyword forms the contract is written in
-            messages tools window on-event role content id name arguments))
+            messages tools window on-event role content id name arguments
+            prompt completion cache-read))
 
 (define-syntax messages
   (syntax-rules () ((_ value) (list 'messages value))))
@@ -44,6 +45,14 @@
   (syntax-rules () ((_ value) (list 'name value))))
 (define-syntax arguments
   (syntax-rules () ((_ value) (list 'arguments value))))
+;; model.md §Usage writes a usage event as `(llm-usage (prompt …) (completion …) (cache-read …))`;
+;; these are the keywords that form is written in.
+(define-syntax prompt
+  (syntax-rules () ((_ value) (list 'prompt value))))
+(define-syntax completion
+  (syntax-rules () ((_ value) (list 'completion value))))
+(define-syntax cache-read
+  (syntax-rules () ((_ value) (list 'cache-read value))))
 
 (define (field fields key)
   "The value of KEY in the keyword fields, or #f. A caller may pass a plain value where a
@@ -257,17 +266,23 @@ as `(key value)`, so the value is `cadr` of the pair."
           (auth-header (config-field config 'auth-header))
           (auth-query (config-field config 'auth-query)))
       (lambda (request)
-        (implementation
-         (append (list (cons 'endpoint endpoint)
-                       (cons 'model model)
-                       (cons 'credential (credential-value config load))
-                       ;; model.md §Providers: `auth` names the form, and the placement is the
-                       ;; entry's to name when the vendor differs. Both travel to the format,
-                       ;; which is the layer that writes a header.
-                       (cons 'auth auth)
-                       (cons 'auth-header auth-header)
-                       (cons 'auth-query auth-query))
-                 request))))))
+        (let* ((overrides (filter (lambda (p)
+                                    (and (pair? p)
+                                         (memq (car p) '(model reasoning))))
+                                  request))
+               (base (list (cons 'endpoint endpoint)
+                           (cons 'model model)
+                           (cons 'credential (credential-value config load))
+                           ;; model.md §Providers: `auth` names the form, and the placement is
+                           ;; the entry's to name when the vendor differs. Both travel to the
+                           ;; format, which is the layer that writes a header.
+                           (cons 'auth auth)
+                           (cons 'auth-header auth-header)
+                           (cons 'auth-query auth-query))))
+          ;; protocol.md §Models: a session's model is its own choice, and it wins over the
+          ;; deployment's configured model. The request's own fields come first so a lookup
+          ;; finds them, and the configuration's values stay behind as the default.
+          (implementation (append overrides base request)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Content blocks
@@ -381,8 +396,20 @@ as `(key value)`, so the value is `cadr` of the pair."
 
 
 (define (llm-usage . fields)
-  (list (cons 'prompt (field fields 'prompt))
-        (cons 'completion (field fields 'completion))))
+  "A usage event: what the provider counted for this call.
+
+   `prompt` and `completion` are the tokens in and out. `cache-read` is the count the
+   provider served from its prompt cache, and it is present only when the provider reported
+   one: a provider that does not say answers no `cache-read` at all, because a zero and a
+   silent provider are different facts (model.md §Usage).
+
+   The event carries `event` like every other stream event does, so a reader can tell a
+   usage report from a message by its kind rather than by its fields."
+  (let ((cache (field fields 'cache-read)))
+    (append (list (cons 'event 'usage)
+                  (cons 'prompt (field fields 'prompt))
+                  (cons 'completion (field fields 'completion)))
+            (if cache (list (cons 'cache-read cache)) '()))))
 
 ;; ---------------------------------------------------------------------------
 ;; The call
@@ -445,10 +472,23 @@ as `(key value)`, so the value is `cadr` of the pair."
                  (result
                   (catch #t
                     (lambda ()
-                      (let ((request (list (cons 'messages msgs)
-                                           (cons 'tools tools-supplied)
-                                           (cons 'window (llm-window))
-                                           (cons 'on-event seen))))
+                      (let ((request (append
+                                      (list (cons 'messages msgs)
+                                            (cons 'tools tools-supplied)
+                                            (cons 'window (llm-window))
+                                            (cons 'on-event seen))
+                                      ;; protocol.md §Models: a session's model is the
+                                      ;; session's own choice, and it travels with the call
+                                      ;; so the deployment's configured model is what
+                                      ;; applies when nothing chose one. A request-level
+                                      ;; value wins over the configured one in the
+                                      ;; provider below.
+                                      (if (field fields 'model)
+                                          (list (cons 'model (field fields 'model)))
+                                          '())
+                                      (if (field fields 'reasoning)
+                                          (list (cons 'reasoning (field fields 'reasoning)))
+                                          '()))))
                         (let ((reply (provider request)))
                           (seen (list (cons 'event 'done)))
                           reply)))
@@ -469,7 +509,30 @@ as `(key value)`, so the value is `cadr` of the pair."
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-llm))
-(define (component-version) "0.2.0")
+(define (component-version) "0.3.0")
+
+;; What this component's configuration fields are, for a settings surface to draw
+;; (configuration.md §What a field accepts): a field's kind, and the values a choice admits.
+;; A field not named here is one the surface draws as text.
+(define (component-config)
+  (let* ((built-in '("auto" "chat-completion" "responses" "anthropic" "google"))
+         ;; A format is registered, not hard-coded (model.md §Providers): the deployment may
+         ;; register one of its own, and that name is as good a choice as the built-in four.
+         ;; The registry this load holds is read here, so a surface offers what is in use.
+         (registered (map (lambda (p) (if (symbol? (car p))
+                                          (symbol->string (car p))
+                                          (car p)))
+                          (current-formats)))
+         (choices (delete-duplicates (append built-in registered))))
+    `((format          ((type select) (choices ,@choices)))
+      (auth            ((type select) (choices ("api-key" "oauth"))))
+      (endpoint        ((type text)))
+      (model           ((type text)))
+      (window          ((type number)))
+      (credential      ((type credential)))
+      (formats         ((type list)))
+      (formats-module  ((type list)))
+      (models          ((type list))))))
 
 (define (llm-service load)
   "What a consumer of this component may call. The load carries the provider and the

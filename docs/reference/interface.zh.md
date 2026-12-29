@@ -42,6 +42,53 @@ harness 的状态。
 
 界面无法绕过协议。
 
+## 进程模型
+
+**三样东西，而且是不同的层。** 部署是一个逻辑智能体：一份实例文档的组件装配成一个 harness。
+会话是它的一次对话。界面是人看的那一面。
+
+| 层 | 是什么 | 跑在哪 | 几个 |
+|:--|:--|:--|:--|
+| **部署** | 一份实例文档：组件、角色、策略 | **一个 harness 进程**，常驻 | 一个 |
+| **会话** | 一次对话：一条记录加上架在它上面的 agent | 在 harness 之内 | 可同时多个 |
+| **界面服务端** | GUI 的 adapter：对 harness 是客户端，对浏览器是服务端 | **它自己的进程**，常驻 | 每个部署一个 |
+
+**常驻的是 harness 进程。** 启动器把它拉起来，文档的 `(serve NAME)` 子句说它暴露哪个
+协议面（`acp`、`direct` 或 `web`），它就常驻服务直到输入结束。它就是那个逻辑智能体：一个
+实例、一个家目录、一套组件。
+
+**会话是这个智能体的一次实践。** `session-new` 打开一个：harness 造一条记录和一个架在它
+上面的 agent（`eutopia-agent` 注册表的 `create`），每次 prompt 都是那个 agent 上的一轮。一个
+部署可以同时持有多个会话——「一个实例可以有不止一个 agent」——每个都是一次对话，有自己的
+历史、模型选择和工区约束。会话关闭后 harness 留着那条记录，后来的进程按它的标识符恢复。
+
+**界面服务端是独立的进程，而且它是 harness 的客户端。** 它对 harness 说 protocol-direct，
+就像 ACP 客户端说 protocol-acp、另一个智能体说 protocol-a2a 一样；它对看着它的浏览器说
+浏览器自己的协议（HTTP、SSE）。
+
+**进宿主的每一条路，adapter 都在 harness 里，调用方在外面。** protocol-acp、protocol-a2a
+和 protocol-direct 是 harness 的组件——`(serve …)` 子句命名的协议面——每一个的客户端都在进程外：
+protocol-acp 是 ACP 客户端，protocol-a2a 是另一个智能体，protocol-direct 是界面服务端。
+界面服务端是 protocol-direct 的*客户端*（命令行客户端和 TUI 是别的客户端），不是 adapter，也不是
+第二个协议面。GUI（浏览器、原生外壳、桌面封装）是界面服务端的客户端，从不直接对 harness 说话。
+
+**界面不是什么。** 界面服务端不是装进 harness 进程的一个组件。`(profile web)` 说的是两件
+不同的事：harness 的协议面（`(serve web)` 子句——harness 服务 protocol-direct）和作为 GUI
+adapter 的界面服务端。harness 不 import 界面服务端的代码，界面服务端也不伸手进 harness 的
+状态；两者之间只有协议。
+
+```
+  启动器  ──►  harness 进程（部署：一个逻辑智能体）              [常驻]
+                     ▲  protocol-acp      ▲ protocol-a2a    ▲ protocol-direct
+                     │                   │                 │
+               ACP 客户端              A2A 客户端       界面服务端进程   [常驻]
+              （一个 IDE）           （另一个智能体）   （GUI 的 adapter）
+                                                             ▲
+                                                             │  HTTP + SSE
+                                                             ▼
+                                                浏览器标签页 / 原生外壳 / 桌面封装
+```
+
 ## 两种形态
 
 | 形态 | 宿主 | 通信 |

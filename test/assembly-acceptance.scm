@@ -101,7 +101,7 @@
 (check-that "a composed row's effect body runs, and what it provides is reachable"
   (let* ((rows (composition-compose
                 (a-document (cons 'components
-                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.2.0")))))))
+                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.3.0")))))))
          (instance (assembly-start rows))
          (root (assembly-instance-root instance)))
     (let ((service (ctx-ref root 'eutopia-llm)))
@@ -117,7 +117,7 @@
 ;;; document alone produces a running harness" one action rather than three.
 ;;; ---------------------------------------------------------------------------
 
-;; The document this suite reads is the one boot-acceptance writes, and it names `scripted`.
+;; This suite owns its instance document, including the `scripted` provider.
 ;; Reading it without the format registered fails at the model layer, before assembly is
 ;; asked anything — a failure aimed at nothing.
 (define (scripted-format request)
@@ -129,14 +129,27 @@
 (llm-register-format! 'scripted scripted-format)
 
 (check-that "a document path alone produces a running instance"
-  ;; The same path boot-acceptance writes: TMPDIR-aware, so a session with TMPDIR set does
-  ;; not read a /tmp file that nobody wrote.
-  (let ((instance (assembly-load
-                   (path (string-append (or (getenv "TMPDIR") "/tmp")
-                                        "/eutopia-boot-acceptance.scm")))))
-    (and (assembly-instance? instance)
-         (pair? (assembly-instance-components instance))
-         (begin (assembly-stop instance) #t))))
+  (let ((file (string-append (or (getenv "TMPDIR") "/tmp")
+                             "/eutopia-assembly-" (number->string (getpid)) ".scm")))
+    (call-with-output-file file
+      (lambda (port)
+        (write '(eutopia
+                 (instance (name "assembly") (role executor))
+                 (components
+                  (component (id session) (name eutopia-session) (version "0.2.0"))
+                  (component (id agent) (name eutopia-agent) (version "0.1.0"))
+                  (component (id loop) (name eutopia-agent-loop) (version "0.2.0"))
+                  (component (id llm) (name eutopia-llm) (version "0.3.0")
+                             (config ((format scripted) (model "scripted-model")
+                                      (endpoint "memory://") (window 200000)))))) port)))
+    (dynamic-wind
+      (lambda () #t)
+      (lambda ()
+        (let ((instance (assembly-load (path file))))
+          (and (assembly-instance? instance)
+               (pair? (assembly-instance-components instance))
+               (begin (assembly-stop instance) #t))))
+      (lambda () (delete-file file)))))
 
 (check-that "a path with no document fails, and nothing starts"
   (eq? #t (catch #t
@@ -166,6 +179,38 @@
           (projection (ctx-ref root 'eutopia-session-projection)))
       (assembly-stop instance)
       (if (and session projection) #t #f))))
+
+;;; ---------------------------------------------------------------------------
+;;; A profile is a form of clauses: bundles, components it adds, servers it starts.
+;;; ---------------------------------------------------------------------------
+
+;;; assembly.md (Bundles and profiles are modules): a profile's form is a list of clauses.
+;;; The acp profile carries (serve acp), the web profile (serve web); a deployment's own
+;;; (serve NAME) adds to or replaces its profile's.
+(check-that "a profile's serve clause is the server the document starts"
+  (let ((servers (composition-servers-of
+                  (a-document (list 'profile 'acp)))))
+    (and (memq 'acp servers) #t)))
+
+(check-that "the web profile starts the interface server"
+  (let ((servers (composition-servers-of (a-document (list 'profile 'web)))))
+    (and (memq 'web servers) #t)))
+
+(check-that "the standard profile starts no server"
+  (let ((servers (composition-servers-of (a-document (list 'profile 'standard)))))
+    (null? servers)))
+
+(check-that "a deployment's serve clause adds to its profile's"
+  (let ((servers (composition-servers-of
+                  (a-document (list 'profile 'acp) (list 'serve 'direct)))))
+    (and (memq 'acp servers) (memq 'direct servers) #t)))
+
+(check-that "a profile whose form names a component clause carries that row"
+  ;; `base` is the four-row minimal form: its rows are the component clauses it writes,
+  ;; so the row is present and named the module the clause named.
+  (let* ((rows (composition-compose (a-document (list 'profile 'base))))
+         (ids (map composition-row-id rows)))
+    (and (memq 'session ids) (memq 'llm ids) (memq 'agent ids) #t)))
 
 (format #t "~%~a passed, ~a failed~%" passed failed)
 (exit (if (zero? failed) 0 1))
