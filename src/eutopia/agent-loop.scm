@@ -28,7 +28,7 @@
             component-provides component-version
             agent-loop-effect-body agent-loop-service
             agent-loop-start agent-loop-step agent-loop-run agent-loop-stop agent-loop-register-factory
-            agent-loop-configure! tools-of compaction-of current-event-sink
+            agent-loop-configure! tools-of compaction-of current-event-sink current-entry-sink
             agent-loop-submit! agent-loop-inbox agent-loop-drain! agent-loop-take!
             ;; The field reader a consumer of an agent needs: an agent is a list of fields,
             ;; and reading one by key is what a deployment does with what it was given.
@@ -190,7 +190,15 @@
         (t (field fields 'task)))
     (when (not identity) (error "agent-loop: an agent has an id"))
     (when (not t) (error "agent-loop: a start needs a task"))
-    (set-run! identity (list (cons 'task t) (cons 'state 'running) (cons 'opened #f)))
+    (set-run! identity (append
+                        (list (cons 'task t) (cons 'state 'running) (cons 'opened #f))
+                        ;; protocol.md §Models: a session's model is the session's own
+                        ;; choice and travels with the run; a run started without one uses
+                        ;; the deployment's configured model.
+                        (let ((m (field fields 'model))
+                              (r (field fields 'reasoning)))
+                          (append (if m (list (cons 'model m)) '())
+                                  (if r (list (cons 'reasoning r)) '())))))
     ;; The task is the first entry of the record. Writing it here rather than on the first
     ;; turn means a run that is started and then resumed still has its task at the beginning.
     (record-task! (record-of (agent-value agent-entry 'session)) t)
@@ -210,8 +218,8 @@
 ;; input-modes.md: ownership answers who may write; a mode answers what happens when they
 ;; do. A message submitted to a run lands in its inbox, and the loop takes it at the point
 ;; the mode names — a turn of its own (`queue`), the next step of the running turn
-;; (`steer`), the model's context without a turn (`inject`). `interrupt` is `agent-loop-stop`
-;; with the queued work kept: stopping cancels the turn, it does not empty the inbox.
+;; (`steer`). `interrupt` is `agent-loop-stop` with the queued work kept: stopping cancels the
+;; turn, it does not empty the inbox.
 ;;
 ;; An inbox is per run identity, and it is a list of (mode . text) pairs in arrival order.
 
@@ -233,17 +241,33 @@
 (define (agent-loop-submit! agent-entry mode text)
   "Put a message into AGENT_ENTRY's inbox under MODE.
 
-   MODE is one of `queue`, `steer`, `interrupt`, `inject` (input-modes.md). `interrupt` is
-   not a message: it stops the running turn at once and keeps what was queued, so it takes
-   effect here and leaves the inbox as it was. The others are appended in arrival order and
-   the loop takes them at the point their mode names."
+   MODE is one of `queue`, `steer`, `interrupt` (input-modes.md). `interrupt` stops the
+   running turn at once and keeps what was queued: the interrupt itself is not a message
+   and is not queued, but the message it carries is appended as the message that follows
+   the stop, so the inbox holds one more entry than it did. The others are appended in
+   arrival order and the loop takes them at the point their mode names.
+
+   A mode needs a running turn: `steer` steers one, `interrupt` interrupts one, `queue` follows
+   one. With no turn running none of them is available and the message is refused, because a
+   mode whose subject does not exist would otherwise sit in the inbox until some later, unrelated
+   turn took it (input-modes.md §Whether a turn is running decides what is available)."
   (let ((identity (agent-value agent-entry 'id)))
     (unless identity (error "agent-loop: an agent has an id"))
     (cond
+     ((not (run-state identity))
+      (error "agent-loop: no turn is running to" mode))
      ((eq? mode 'interrupt)
+      ;; input-modes.md §The three behaviours, in order: the interrupting message "waits in
+      ;; the inbox, and the turn that was stopped sends it when it reports `done`". It is
+      ;; appended before the stop so the turn being stopped — still walking, and reporting
+      ;; `done` at its next step — is the one that takes it; a turn that had already ended
+      ;; leaves it for the next start. It goes in as `queue` because that is the drain that
+      ;; takes it, and a message waiting to follow the stop is what a queued message is.
+      (set-inbox! identity (append (or (inbox-of identity) '())
+                                   (list (cons 'queue text))))
       (agent-loop-stop agent-entry)
       (list 'interrupted))
-     ((memq mode '(queue steer inject))
+     ((memq mode '(queue steer))
       (set-inbox! identity (append (or (inbox-of identity) '()) (list (cons mode text))))
       (list 'accepted mode))
      (else (error "agent-loop: not an input mode" mode)))))
@@ -382,6 +406,15 @@
 ;; output. With no binding the loop supplies nothing, and the model layer's default swallows it.
 (define current-event-sink (make-parameter #f))
 
+;; Record observers receive the allocated id only after the append succeeds. The hook is the
+;; record's own, not this module's: a tool that appends a snapshot writes through
+;; `session-append` too, so one observer sees every entry however it was written.
+(define current-entry-sink (make-parameter #f))
+(define (append-observed! record entry)
+  (parameterize ((current-append-observer (current-entry-sink)))
+    (session-append record entry))
+  entry)
+
 (define (run-one-turn agent-entry identity)
   (let* ((surface (config-value 'tools))
          (compaction (config-value 'compaction))
@@ -389,26 +422,26 @@
          (prompt-fn (config-value 'prompt))
          (turn-fn (config-value 'turn))
          (record (record-of (agent-value agent-entry 'session)))
-         (task-value (field (run-of identity) 'task)))
-    ;; input-modes.md: `steer` joins the turn that is running, `inject` is context for the
-    ;; model at the next step. Both become an `input` entry of the record, so the projection
-    ;; hands them to the model — the record is the only transcript, so a steered message that
-    ;; was not written down would be a message the next turn cannot see.
+         (task-value (field (run-of identity) 'task))
+         (task-text (let ((p (and (list? task-value) (assq 'text task-value))))
+                      (if p (cdr p) task-value))))
+    ;; input-modes.md: `steer` joins the turn that is running. It becomes an `input` entry of
+    ;; the record, so the projection hands it to the model — the record is the only transcript,
+    ;; so a steered message that was not written down would be a message the next turn cannot
+    ;; see.
     (for-each (lambda (text) (record-input! record text))
               (agent-loop-drain! agent-entry 'steer))
-    (for-each (lambda (text) (record-input! record text))
-              (agent-loop-drain! agent-entry 'inject))
     ;; agent.md §Compaction: "Compaction runs before the next model call." The meter
     ;; reports the fraction; at the threshold the loop compacts and then calls the model
     ;; with the smaller surface.
     (compact-if-due! record compaction policy 'pressure)
     (let call ((recovered? #f))
       (let* ((history (transcript-of agent-entry identity))
-             (system-text (and prompt-fn (prompt-fn agent-entry task-value)))
+             (system-text (and prompt-fn (prompt-fn agent-entry task-text)))
              ;; Text that follows the session goes after everything it could invalidate: a
              ;; prompt cache matches a prefix that runs through every earlier message, so a
              ;; part that changes mid-session belongs at the end, never in the prompt.
-             (turn-text (and turn-fn (turn-fn agent-entry task-value)))
+             (turn-text (and turn-fn (turn-fn agent-entry task-text)))
              (conversation (append
                             (if system-text
                                 (list (llm-message (role 'system)
@@ -425,13 +458,33 @@
              (admitted (if surface
                            ((surface-value surface 'admit) agent-entry signal)
                            '()))
-             (reply (llm-call (messages conversation)
-                              (tools (if surface
-                                         ((surface-value surface 'schemas) admitted)
-                                         '()))
-                              (if (current-event-sink)
-                                  (on-event (current-event-sink))
-                                  '()))))
+             (model-choice (field (run-of identity) 'model))
+             (reasoning-choice (field (run-of identity) 'reasoning))
+             (reply (apply llm-call
+                           (append
+                            (list (messages conversation)
+                                  (tools (if surface
+                                             ((surface-value surface 'schemas) admitted)
+                                             '()))
+                                  ;; agent.md §Usage: the provider reports, the session
+                                  ;; records. The handler is always installed — not only
+                                  ;; while a stream is listening — because the record keeps
+                                  ;; the count whether or not anything is being shown. A
+                                  ;; `usage` event is written down as an entry first, then
+                                  ;; handed to the sink when there is one.
+                                  (on-event
+                                   (lambda (event)
+                                     (let ((kind (if (and (list? event) (every pair? event))
+                                                     (assq-ref event 'event) (car event))))
+                                       (when (eq? kind 'usage)
+                                         (record-usage-entry! record event))
+                                       (when (current-event-sink)
+                                         ((current-event-sink) event))))))
+                            ;; protocol.md §Models: the session's own model travels with
+                            ;; the call; a run with no choice leaves the deployment's
+                            ;; configured model in force.
+                            (if model-choice (list (list 'model model-choice)) '())
+                            (if reasoning-choice (list (list 'reasoning reasoning-choice)) '())))))
         (cond
          ((failure? reply)
           (if (and (eq? (failure-kind-of reply) 'context-too-long)
@@ -522,22 +575,24 @@
   "CONTENT as a list of blocks. Already blocks stay as they are; anything else is text."
   (cond ((not content) (list (text-block "")))
         ((and (list? content) (every block? content) (pair? content)) content)
+        ((and (list? content) (assq 'text content))
+         (list (text-block (cdr (assq 'text content)))))
         ((string? content) (list (text-block content)))
         (else (list (text-block (format #f "~a" content))))))
 
 (define (record-conclusion! record text)
   "The task's answer, appended when the model asks for no further tool."
   (when record
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'conclusion)
                                    (content text)
                                    (producer 'model)))))
 
 (define (record-input! record text)
-  "A message a writer put into the conversation under a mode: steer or inject. It is a
-   `input` entry so the projection shows it to the model (input-modes.md)."
+  "A message a writer put into the conversation under `steer`. It is an `input` entry so the
+   projection shows it to the model (input-modes.md)."
   (when (and record text)
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'input)
                                    (content text)
                                    (producer 'user)))))
@@ -546,7 +601,7 @@
   "The task, once, at the start of the record. A resumed run reads it back rather than
    remembering it, so the first message of a conversation survives a restart."
   (when (and record task-value)
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'task)
                                    (content task-value)
                                    (producer 'user)))))
@@ -573,40 +628,60 @@
   "What the model said, before its calls run: the text and the calls are one turn, and a
    record that kept only the text would lose what the turn asked for."
   (when record
-    (session-append record
+    (append-observed! record
                     (session-entry (kind 'reply)
                                    (content (list (cons 'text text)
                                                   (cons 'calls (map call-fields calls))))
                                    (producer 'model)))))
 
+(define (record-usage-entry! record event)
+  "What the provider counted for the call, as a `usage` entry (session.md §Record entries).
+
+   The counts are the provider's own: `prompt` and `completion` always, `cache-read` only
+   when the provider reported one. A provider that says nothing about its cache writes no
+   `cache-read`, because a zero and a silent provider are different facts. The entry is
+   bookkeeping, not conversation — it is written for the record and never sent to a model."
+  (when record
+    (let* ((usage (if (and (list? event) (every pair? event))
+                      (filter pair? event)
+                      (cdr event)))
+           (counts (filter (lambda (f) (memq (car f) '(prompt completion cache-read))) usage)))
+      (when (pair? counts)
+        (append-observed! record
+                          (session-entry (kind 'usage)
+                                         (content counts)
+                                         (producer 'provider)))))))
+
 (define (run-calls! record surface calls identity)
   "Run every call the turn requested, then record each result. Results are recorded even when
    a call was refused: a refusal is an answer the model must see, or it will ask again."
   (when (and surface record)
-    (let* ((fields-list (map call-fields calls))
-           (settled ((surface-value surface 'run) fields-list record)))
-      ;; The answers come back in the order the calls were given, so a call is paired with its
-      ;; own answer: the identifier belongs to the call the model made, not to whatever the
-      ;; surface happened to echo back.
+    (let ((fields-list (map call-fields calls)))
+      ;; Approval can block dispatch. Record the calls first.
       (for-each
-       (lambda (fields answered)
-         ;; The call and its result are two entries, because a result that arrives is a fact
-         ;; about the world and the call is a request: keeping them apart is what lets a
-         ;; resumed run replay a call it never answered.
-         (session-append record
-                         (session-entry (kind 'tool-call)
-                                        (content (list (cons 'id (call-field fields 'id))
-                                                       (cons 'name (call-field fields 'name))))
-                                        (producer 'model)))
-         ;; session.md §Record entries: "A `tool-result` entry names the call it answers."
-         ;; The identifier is what lets a provider attach the result to its request.
-         (session-append record
-                         (session-entry (kind 'tool-result)
-                                        (content (list (cons 'id (call-field fields 'id))
-                                                       (cons 'name (call-field fields 'name))
-                                                       (cons 'text (call-report answered))))
-                                        (producer 'tool))))
-       fields-list settled))))
+       (lambda (fields)
+         (append-observed!
+          record (session-entry (kind 'tool-call)
+                                (content (map (lambda (key) (cons key (call-field fields key)))
+                                              '(id name arguments)))
+                                (producer 'model))))
+       fields-list)
+      (let ((settled ((surface-value surface 'run) fields-list record)))
+        (for-each
+         (lambda (fields answered)
+           (let* ((result (call-field answered 'result))
+                  (status (cond ((memq (call-field result 'error-id)
+                                       '(permission-refused approval-refused confinement-refused))
+                                 'refused)
+                                (else (or (call-field result 'status) 'error)))))
+             (append-observed!
+              record (session-entry (kind 'tool-result)
+                                    (content (list (cons 'id (call-field fields 'id))
+                                                   (cons 'name (call-field fields 'name))
+                                                   (cons 'status status)
+                                                   (cons 'text (call-report answered))))
+                                    (producer 'tool)))))
+         fields-list settled)))))
 
 (define (call-fields c)
   "A tool call block as the call form a tool surface accepts. The block is an opaque value;
@@ -713,8 +788,11 @@
         ;; agent.md §Where the provider comes from: the composition wires the model service's
         ;; call into the loop. It needs a way to say so, and that is what this is.
         (cons 'run agent-loop-run)
-        ;; input-modes.md: a message the writer sends under one of the four modes.
+        ;; input-modes.md: a message the writer sends under one of the modes.
         (cons 'submit! agent-loop-submit!)
+        ;; input-modes.md: what is waiting, oldest first — the loop's own state, read as it
+        ;; stands. A surface that shows a queue reads it here rather than reaching in.
+        (cons 'inbox agent-loop-inbox)
         (cons 'configure! agent-loop-configure!)
         ;; What a policy states for one of the three numbers, or this layer's default when
         ;; it does not state one. A deployment reading its own thresholds asks here.

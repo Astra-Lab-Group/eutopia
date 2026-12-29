@@ -1,0 +1,75 @@
+site_name: eutopia
+site_description: An eidolon of Astra Harness — a shadow, a phantom, a utopia in Guile Scheme.
+site_url: https://astra-lab-group.github.io/eutopia/
+repo_url: https://github.com/Astra-Lab-Group/eutopia
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Switch to dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Switch to light mode}
+  features: [navigation.sections, navigation.top, content.code.copy]
+
+nav:
+  - Home:
+      - English: index.md
+      - 中文: index.zh.md
+  - Reference:
+      - Agent: reference/agent.md
+      - Agent (中文): reference/agent.zh.md
+      - Assembly: reference/assembly.md
+      - Assembly (中文): reference/assembly.zh.md
+      - Configuration: reference/configuration.md
+      - Configuration (中文): reference/configuration.zh.md
+      - Credentials: reference/credentials.md
+      - Credentials (中文): reference/credentials.zh.md
+      - Delegation: reference/delegation.md
+      - Delegation (中文): reference/delegation.zh.md
+      - Input modes: reference/input-modes.md
+      - Input modes (中文): reference/input-modes.zh.md
+      - Instance: reference/instance.md
+      - Instance (中文): reference/instance.zh.md
+      - Interface: reference/interface.md
+      - Interface (中文): reference/interface.zh.md
+      - Isolation: reference/isolation.md
+      - Isolation (中文): reference/isolation.zh.md
+      - Judge: reference/judge.md
+      - Judge (中文): reference/judge.zh.md
+      - Model: reference/model.md
+      - Model (中文): reference/model.zh.md
+      - Program: reference/program.md
+      - Program (中文): reference/program.zh.md
+      - Protocol: reference/protocol.md
+      - Protocol (中文): reference/protocol.zh.md
+      - RSI: reference/rsi.md
+      - RSI (中文): reference/rsi.zh.md
+      - Session: reference/session.md
+      - Session (中文): reference/session.zh.md
+  - Explanation:
+      - Architecture: explanation/architecture.md
+      - Architecture (中文): explanation/architecture.zh.md
+      - Design rationale: explanation/design-rationale.md
+      - Design rationale (中文): explanation/design-rationale.zh.md
+      - Distribution: explanation/distribution.md
+      - Distribution (中文): explanation/distribution.zh.md
+      - Naming: explanation/naming.md
+      - Naming (中文): explanation/naming.zh.md
+  - How-to:
+      - Developing: howto/developing.md
+      - Developing (中文): howto/developing.zh.md
+      - Installing: howto/installing.md
+      - Installing (中文): howto/installing.zh.md
+  - Appendix:
+      - Terminology: appendix/terminology.md
+      - Terminology (中文): appendix/terminology.zh.md
+  - Acceptance:
+      - Acceptance 0.1.0: acceptance-0.1.0.md
+      - Acceptance 0.1.0 (中文): acceptance-0.1.0.zh.md
+      - Acceptance 0.4.0: acceptance-0.4.0.md
+      - Acceptance 0.4.0 (中文): acceptance-0.4.0.zh.md
+      - Acceptance 0.6.0: acceptance-0.6.0.md
+      - Acceptance 0.6.0 (中文): acceptance-0.6.0.zh.md

@@ -25,7 +25,7 @@ is **whether anything has happened yet**: three produce data, the fourth starts 
 | Assemble | `eutopia-assembly` | Resolved rows become running components through `eutopia-cordis` | Deciding what is in the rows |
 | Change | `eutopia-plugin-manager` | Changing the set of entries while the instance runs | Reading source, deciding when a change applies |
 | Watch | `eutopia-hmr` | Watching source and configuration, and reloading what changed | Where the change came from, or what the new entries should be |
-| Edit | `eutopia-config-editor` | Reading and writing an instance document as data | Applying anything it writes |
+| Edit | `eutopia-config-manager` | Reading and writing an instance document as data | Applying anything it writes |
 
 **`eutopia-composition` is pure and `eutopia-assembly` is not.** Composition takes a
 document value and returns rows; it opens no module and starts nothing, so a document can be
@@ -131,20 +131,29 @@ is a construction failure, and there is no empty profile to fall back to.
 
 ### Bundles and profiles are modules
 
-**A bundle is a module that exports its rows; a profile is a module that exports an ordered
-list of bundle names.**
+**A bundle is a module that exports its rows; a profile is a module that exports one value,
+`profile`: a form of clauses.**
 
 ```scheme
-;; (eutopia bundle base) — the shared core
-(define-module (eutopia bundle base) #:export (bundle-rows))
+;; (eutopia bundle eutopia) — the one core bundle
+(define-module (eutopia bundle eutopia) #:export (bundle-rows))
 (define bundle-rows
   '((component (id llm) (name eutopia-llm) (version "0.1.0") ...)
     (component (id terminal) (name eutopia-tool-terminal) ...)))
 
 ;; (eutopia profile acp) — a reusable assembly
-(define-module (eutopia profile acp) #:export (profile-bundles))
-(define profile-bundles '(base acp-app))
+(define-module (eutopia profile acp) #:export (profile))
+(define profile
+  '((bundle eutopia)       ;; the bundles the form stacks, in order
+    (component ...)         ;; a row this form adds or replaces by id, with config
+    (serve acp)))           ;; a resident server this form starts
 ```
+
+**A profile's form is layered.** A clause is a list whose head names what it does: `(bundle
+NAME)` stacks a bundle's rows, `(component ...)` adds a row or replaces one by id (the same
+merge rule a deployment's patch uses), `(serve NAME)` starts a resident server. Later clauses
+win where ids or server names collide, so a profile stands on the bundles it names the way a
+deployment stands on its profile.
 
 **Why a module rather than a separate file format.** `instance.md` states one evaluation rule
 for the whole document; a bundle in another syntax would be a second rule for the same kind
@@ -168,14 +177,25 @@ and adds what makes a form.
 
 | Profile | What it is for |
 |:--|:--|
-| `standard` | The bare form: the core bundle and nothing else |
-| `acp` | A deployment an orchestrating agent drives |
-| `web` | A deployment an interface drives: the core bundle plus the interface server |
-| `headless` | One task over the command line; the same core bundle |
+| `standard` | The bare form: the core bundle and no resident server |
+| `acp` | A deployment an orchestrating agent drives: the core bundle, and `(serve acp)` |
+| `web` | A deployment an interface drives: the core bundle, and `(serve web)` |
+| `headless` | One task over the command line: the core bundle and no server |
 
 **A profile that does not cut a component out of the core bundle carries the whole
 protocol surface.** ACP, A2A and access are core components, so `standard`, `acp`, `web`
 and `headless` all have them.
+
+**`serve` names a resident server the deployment starts.** A profile's `(serve NAME)`
+clause says which — `acp`, `direct` or `web` — and a deployment's own `(serve NAME)` clause
+adds to or replaces its profile's. `boot-serve` reads the declaration: a document with no
+serve clause is one-shot, and its entry is `boot`.
+
+**`(serve web)` names the interface's wire, not the interface server.** A `web` deployment
+is one a GUI drives: the harness serves **protocol-direct** on its standard input and
+output, and the interface server — a separate process, the GUI's adapter — spawns the
+harness and speaks that wire (interface.md §The process model). The document names the
+surface; which process holds the interface server is not the document's to say.
 
 **Removing a component from an inherited bundle is not an operation yet.** A profile lists
 bundles and a patch replaces a row by id; there is no "drop this row" step, and none is
@@ -270,13 +290,18 @@ provider's name, the component it was asked for and the pin it was asked to sati
 Every component in this harness has the same shape. A component's own document names the key
 it publishes and what its service carries, and states how it follows the shape below.
 
-**A component module exports exactly three things.**
+**A component module exports three things, and optionally a fourth.**
 
 | Export | What it is |
 |:--|:--|
 | `component-provides` | The component names this module provides, as a list of symbols |
 | `component-version` | The version this module is, as a string |
 | `<name>-effect-body` | The procedure the kernel calls as `(body instance-ctx config)` |
+| `component-config` | Optional: what this component's configuration fields are — a field's kind and, for a choice, the values it admits ([Configuration](configuration.md)) |
+
+**The fourth is a declaration for a settings surface, not a dependency.** A component that
+declares no `component-config` answers nothing about its fields, and a surface draws them as
+text rather than guessing.
 
 **A service is read with one procedure, shared by every consumer.** `service-ref` lives in
 `(eutopia service)`; a component does not export a reader of its own, and a module that did
@@ -412,8 +437,13 @@ components.
 
 ## Editing a document
 
-**`eutopia-config-editor` reads and writes the document; it applies nothing.** Writing is a
+**`eutopia-config-manager` reads and writes the document; it applies nothing.** Writing is a
 production of a new document, and the loader and the kernel decide what that means.
+
+**It is the one place runtime configuration is read or written.** A component is configured
+by the value the assembly hands it; a reader that needs the document as it stands
+(the protocol's `config/describe`, a settings surface, a component that answers its field)
+asks the manager, and nobody opens the document itself.
 
 **A write is atomic and whole.** The document is a single value; a partially written one is
 not a document. An edit producing an invalid document is refused before it is written.

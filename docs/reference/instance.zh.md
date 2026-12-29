@@ -56,17 +56,20 @@
 |:--|:--|:--|
 | 组件 | `components` 里的一行 | 是 |
 | 组合包（bundle） | 一组可复用的行 | 是 |
-| 配置（profile） | 一个有序的组合包列表 | 是 |
+| 配置（profile） | 一张可复用的子句表单 | 是 |
 | **ipsitas（自身性）** | 本文档里的 `(instance ...)` | **否** |
 | 覆盖（patch） | 本文档里的 `(patch ...)` | **否** |
 
 **一个组合包是一组属于彼此的行**：一个共享核心、一个入口面、一个发行版自己的增量。组合包是
-一个文件，而一个配置点名它所层叠的组合包。
+一个文件，而一个配置是一个文件：它点名所层叠的组合包，并补上让自身成为一种形态的东西——
+更多的组件，或它拉起的服务端。（配置也是一个模块；它的表单写法见 assembly.md §bundle 与
+profile 是模块。）
 
 ```scheme
-;; acp.profile.scm —— 可复用
-(profile acp
-  (bundles base acp-app astra-harness))
+;; eutopia/profile/acp.scm —— 可复用
+(define profile
+  '((bundle eutopia)     ;; 这张表单叠加的 bundle
+    (serve acp)))        ;; 它拉起的常驻服务端
 ```
 
 ```scheme

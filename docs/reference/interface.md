@@ -46,6 +46,63 @@ client or a third-party ACP client.
 
 An interface cannot bypass the protocol.
 
+## The process model
+
+**Three things, and they are different layers.** A deployment is one logical agent: an
+instance document's components assembled into one harness. A session is one conversation
+with it. The interface is what a person looks at.
+
+| Layer | What it is | Where it runs | How many |
+|:--|:--|:--|:--|
+| **Deployment** | One instance document: the components, the role, the policy | **One harness process**, resident | One |
+| **Session** | One conversation: a record and the agent over it | Inside the harness | Many at once |
+| **Interface server** | The GUI's adapter: a client of the harness, a server to the browser | **Its own process**, resident | One per deployment |
+
+**The harness process is the resident thing.** The launcher starts it, the document's
+`(serve NAME)` clause says which protocol surface it exposes (`acp`, `direct` or `web`),
+and it stays up serving until its input ends. It is the logical agent: one instance, one
+home directory, one set of components.
+
+**A session is one practical instance of that agent.** `session-new` opens one: the
+harness makes a record and an agent over it (`eutopia-agent`'s registry `create`), and
+every prompt is a turn on that agent. A deployment may hold many sessions at once —
+"an instance may have more than one agent" — and each is a conversation with its own
+history, model choice and workspace confinement. A session is closed and the harness
+keeps the record; a later process resumes it by its identifier.
+
+**The interface server is a separate process, and it is a client of the harness.** It
+speaks protocol-direct to the harness the same way an ACP client speaks protocol-acp or
+another agent speaks protocol-a2a, and it speaks a browser's own protocol (HTTP, SSE) to
+the tab that is looking at it.
+
+**Each way into the host has its adapter inside the harness; the caller is outside.**
+Protocol-acp, protocol-a2a and protocol-direct are components of the harness — the
+protocol surfaces a `(serve …)` clause names — and each has its client outside the
+process: an ACP client for protocol-acp, another agent for protocol-a2a, the interface
+server for protocol-direct. The interface server is the protocol-direct *client* (the
+command-line client and a TUI are others), not an adapter and not a second protocol
+surface. A GUI (the browser, a native shell, a desktop wrapper) is a client of the
+interface server and never speaks to the harness directly.
+
+**Which one the interface is not.** The interface server is not a component loaded into
+the harness process. `(profile web)` names two different things: the harness's protocol
+surface (the `(serve web)` clause — the harness serves protocol-direct) and the interface
+server as the GUI's adapter. The harness does not import the interface server's code and
+the interface server does not reach into the harness's state; the one thing between them
+is the protocol.
+
+```
+  launcher  ──►  harness process (deployment: one logical agent)   [resident]
+                     ▲  protocol-acp      ▲ protocol-a2a    ▲ protocol-direct
+                     │                   │                 │
+               ACP client            A2A client      interface server process  [resident]
+              (an IDE)             (another agent)    (the GUI's adapter)
+                                                             ▲
+                                                             │  HTTP + SSE
+                                                             ▼
+                                                browser tab / native shell / desktop
+```
+
 ## Two form factors
 
 | Form | Host | Communication |

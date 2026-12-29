@@ -11,7 +11,8 @@ This document fixes the component-and-boundary level: which components exist,
 their responsibilities, the direction of dependency between them, and the rules
 that govern crossing a boundary. It states no component's internal contract —
 those live in the components' own repositories — and it does not state which
-components each release contains; that is in [Plan](../../PLAN.md).
+components each release contains; that is in
+[Plan](https://github.com/Astra-Lab-Group/eutopia/blob/master/PLAN.md).
 
 ## What Eutopia is
 
@@ -154,10 +155,12 @@ can be checked before the instance is loaded.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-cordis` | Composition semantics: context, effects, dependencies, lifecycle |
+| `eutopia-composition` | Turns an instance document into rows: expands bundles, applies the patch, resolves names to modules |
+| `eutopia-assembly` | Hands resolved rows to the kernel and returns a running instance |
 | `eutopia-loader` | Reads an instance document into a set of loaded components |
 | `eutopia-plugin-manager` | Inspects and replaces components at runtime |
 | `eutopia-hmr` | Reloads a changed component without restarting the instance |
-| `eutopia-config-editor` | Reads and writes the instance document while running |
+| `eutopia-config-manager` | Reads and writes the instance document while running |
 
 **An instance document is a program.** Loading it is evaluating it. There is
 therefore no pair of errors called "configuration validation failed" and "load
@@ -419,7 +422,6 @@ it adds no row.
 | Component | Responsibility |
 |:--|:--|
 | `eutopia-cli` | One task, one run, one output |
-| `eutopia-acp-app` | The process an ACP client starts; it hosts `eutopia-protocol-acp` |
 | `eutopia-ui-server` | Turns protocol messages into interface state, and pushes streaming updates |
 | `eutopia-webui` | The interface itself: what the user sees and what the user does |
 | `eutopia-desktop` | A window carrying the client |
@@ -434,7 +436,7 @@ that change, release and retire together.
 
 | Count | Value |
 |:--|--:|
-| Components | 58 |
+| Components | 59 |
 | Repositories | 16 |
 
 **Every repository, and the components it holds.** A repository exports one package per
@@ -443,14 +445,14 @@ repository is only where its source lives.
 
 | Repository | Components |
 |:--|:--|
-| `eutopia` | loader, plugin-manager, hmr, config-editor, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
+| `eutopia` | loader, composition, assembly, plugin-manager, hmr, config-manager, agent, agent-loop, system-prompt, agent-instructions, session, session-persistence, session-projection, session-query, llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools, tool-terminal, tool-fs, tool-search, tool-web, tool-todo, tool-ask-user, tool-subagent, tool-credential, skill |
 | `eutopia-execution` | subprocess, sandbox, permission, approval, jobs |
 | `eutopia-context` | compaction, token-meter |
 | `eutopia-delegation` | subagent, constellation |
 | `eutopia-storage` | storage, spill, attachment, workspace |
-| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, protocol-direct, acp-app |
+| `eutopia-protocol` | protocol-host, protocol-acp, protocol-a2a, protocol-direct |
 | `eutopia-extensions` | ptc, workflow, mcp, lsp, schedule, command, telemetry |
 | `eutopia-security` | access, keyring |
 | `eutopia-rsi` | rsi |

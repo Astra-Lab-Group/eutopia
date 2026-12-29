@@ -121,7 +121,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-session-projection))
-(define (component-version) "0.1.0")
+(define (component-version) "0.2.0")
 
 (define (session-projection-service)
   "What a consumer of this component may call. Projection is a pure fold, so the service is

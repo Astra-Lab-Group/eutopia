@@ -165,12 +165,32 @@ quantisation, or its licence — substitutes it without changing the query contr
 | Kind | Content |
 |:--|:--|
 | `task` | A task submitted by the user |
+| `input` | A message that joined a running turn (steer) rather than starting one |
 | `reply` | A model reply, possibly carrying tool calls |
 | `tool-call` | One tool call and its arguments |
 | `tool-result` | That call's result or error |
+| `todo` | A snapshot of the model's task list, replaced whole by the next one |
 | `note` | A system-injected statement (environment facts, reminders) |
+| `usage` | What the provider counted for the call it follows: tokens in, tokens out, and the cache read when the provider reported one |
 | `conclusion` | The task's final answer |
 | `compact` | A compaction: the summary, and the surface positions it replaces |
+| `plugin:`* | State a component owns — recorded under its own namespace, never projected |
+
+\* Not a kind of its own: `plugin:` names a namespace of kinds, each written by the component
+that owns the state and read back by it alone. See [Entries a component owns](#entries-a-component-owns).
+
+**A `todo` entry carries the whole list, and the newest one is the list.** There is no partial
+update to replay: a fold over the snapshots ends at the last one, which is what makes a list
+that survives a restart the same list the model last wrote.
+
+**A `usage` entry records a provider's count and is never inferred.** It follows the call it
+belongs to, carries `prompt` and `completion` always, and carries `cache-read` only when the
+provider reported one — a provider that says nothing about its cache writes no `cache-read`,
+because a zero and a silent provider are different facts. The entry is bookkeeping rather than
+conversation: like a `note` it is written for the record, and it is not sent to a model as a
+message. What a surface shows of it is a fold over every `usage` entry — the totals a reader
+cares about are the sums, not any one call's numbers — so a caller reading the record gets the
+same totals whether it reads one entry or all of them.
 
 **A `tool-result` entry names the call it answers.** Its content carries the call's identifier,
 the tool's name, and the text the surface reported:
@@ -202,6 +222,33 @@ projection where the positions were.
 
 A position is a count of surface entries, not a record identifier. The record keeps the
 entries that the range held; only the surface stops showing them.
+
+## Entries a component owns
+
+**A component whose state belongs to it, not to the session, records it under its own
+namespace rather than extending the session's vocabulary.** A background job, a running
+subagent and a goal are each owned by the component that runs them; naming them as session
+kinds would make the session's vocabulary answer for state it does not hold.
+
+**Such an entry is named `plugin:` followed by slash-separated lowercase segments** — for
+example `plugin:jobs/running`, `plugin:subagents/active`, `plugin:goals/round`. The namespace
+is closed: a name that does not follow the grammar is refused at write time rather than being
+accepted as a kind the projection would then have to guess at.
+
+**An entry under `plugin:` is recorded and not projected.** It is written to the record like
+any other entry — it survives a restart, and fork and resume carry it — but the projection
+passes over it, so it never reaches the model's surface. A reader that does not recognise the
+name keeps the entry and skips it: the record is a log, and a log that a later reader cannot
+interpret still holds what was written.
+
+**The component that wrote it is the one that reads it back.** The record keeps the entry; the
+component that owns the state interprets its content. Nothing else may, because nothing else
+knows what the payload means.
+
+**A component that loses its state does not damage the record.** The entry is the component's
+to interpret, and a format migration may drop it: the rest of the log reads the same either
+way. What the session owns — its messages, its tool calls, its conclusions — is what the
+session's vocabulary names.
 
 ## Projection
 

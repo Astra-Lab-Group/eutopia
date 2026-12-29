@@ -64,10 +64,10 @@
       (display "(eutopia\n" port)
       (display "  (instance (name \"boot\") (role executor))\n" port)
       (display "  (components\n" port)
-      (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+      (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
       (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
       (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-      (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+      (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
       (display "               (config ((format scripted)\n" port)
       (display "                        (model \"scripted-model\")\n" port)
       (display "                        (endpoint \"memory://\")\n" port)
@@ -170,7 +170,7 @@
         (display "(eutopia\n" port)
         (display "  (instance (name \"no-llm\") (role executor))\n" port)
         (display "  (components\n" port)
-        (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+        (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
         (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))))\n" port)))
     (catch 'program-no-service
@@ -246,10 +246,10 @@
         (display "(eutopia\n" port)
         (display "  (instance (name \"env\") (role executor))\n" port)
         (display "  (components\n" port)
-        (display "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n" port)
+        (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
         (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-        (display "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n" port)
+        (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
         (display "               (config ((format scripted)\n" port)
         (display "                        (model \"scripted-model\")\n" port)
         (display "                        (endpoint \"memory://\")\n" port)
@@ -266,16 +266,16 @@
    "(eutopia\n"
    "  (instance (name \"tool\") (role executor))\n"
    "  (components\n"
-   "    (component (id session) (name eutopia-session) (version \"0.1.0\"))\n"
+   "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
    "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n"
-   "    (component (id llm) (name eutopia-llm) (version \"0.2.0\")\n"
+   "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n"
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
    "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
    "    (component (id sandbox) (name eutopia-sandbox) (version \"0.2.0\"))\n"
-   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.2.0\")\n"
+   "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.3.0\")\n"
    "      (inject tools sandbox))) \n"
    ")\n"))
 
@@ -349,6 +349,104 @@
         (and (pair? admitted)
              (memq 'terminal (map (lambda (spec) (assq-ref spec 'name)) admitted))
              #t)))))
+
+;; telemetry.md §Composition: "`telemetry` is named in the composition alongside what it
+;; observes". A deployment that carries it records a turn; a record nobody emits is not a
+;; component that was delivered. This drives the product's own session source and reads what
+;; arrived at a sink — the shape the component publishes, through the wiring the program does.
+(check-that "a turn is recorded by the deployment's telemetry, through the product's own path"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-tel-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/tel.scm")))
+      (mkdir temp)
+      (call-with-output-file path
+        (lambda (port)
+          (display "(eutopia\n" port)
+          (display "  (instance (name \"tel\") (role executor))\n" port)
+          (display "  (components\n" port)
+          (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
+          (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+          (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
+          (display "               (config ((format scripted) (model \"scripted-model\")\n" port)
+          (display "                        (endpoint \"memory://\") (window 200000))))\n" port)
+          ;; The component the record goes to: named in the composition alongside what it
+          ;; observes (telemetry.md §Composition).
+          (display "    (component (id telemetry) (name eutopia-telemetry) (version \"0.1.1\"))))\n" port)))
+      ;; The sink is the deployment's own: what arrived is a telemetry record, and the
+      ;; component publishes the sink register for exactly this.
+      (let* ((instance (assembly-load (list 'path path)))
+             (root (assembly-instance-root instance))
+             (tel (ctx-ref root 'eutopia-telemetry))
+             (seen '()))
+        ((service-ref tel 'sink) (lambda (r) (set! seen (cons r seen))))
+        (let* ((sessions (boot-sessions path))
+               (sop (lambda (k) (cdr (assq k sessions))))
+               (s ((sop 'open))))
+          ((sop 'prompt) s "hello")
+          ;; the record is the turn's: named `turn`, carrying the session and its state
+          (and (= (length seen) 1)
+               (let ((record (car seen)))
+                 (and (eq? (cadr (assq 'name (cdr record))) 'turn)
+                      (let ((fields (cadr (assq 'fields (cdr record)))))
+                        (equal? (cdr (assq 'state fields)) 'concluded))))))))))
+
+;; protocol.md §Fork and rewind: `at` names the entry the caller acts from and may name any
+;; entry; naming one the record does not hold is refused rather than answered with a copy of
+;; everything. `text` is optional: a rewind with none appends nothing.
+(check-that "a fork names a real entry, a rewind with no text appends nothing"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-fork-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/fork.scm")))
+      (mkdir temp)
+      (call-with-output-file path
+        (lambda (port)
+          (display "(eutopia\n" port)
+          (display "  (instance (name \"fork\") (role executor))\n" port)
+          (display "  (components\n" port)
+          (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
+          (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
+          (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
+          (display "               (config ((format scripted) (model \"m\")\n" port)
+          (display "                        (endpoint \"memory://\") (window 200000))))))\n" port)))
+      (llm-register-format! 'scripted
+                            (lambda (request)
+                              (llm-message (list 'role 'assistant)
+                                           (list 'content (list (text-block "answered"))))))
+      (let* ((sessions (boot-sessions path))
+             (op (lambda (k) (cdr (assq k sessions))))
+             (s ((op 'open))))
+        ((op 'prompt) s "first")
+        ((op 'prompt) s "second")
+        (let* ((page ((op 'history) s #f 100 'oldest))
+               (items (vector->list (cdr (assq 'items page))))
+               (n (length items))
+               (at (cdr (assq 'message-id (list-ref items (- n 2)))))
+               (branched ((op 'fork) s at))
+               (b ((op 'resume) branched))
+               (bp ((op 'history) b #f 100 'oldest))
+               (bitems (vector->list (cdr (assq 'items bp))))
+               (rewound ((op 'rewind) s at #f))
+               (a ((op 'resume) rewound))
+               (rp ((op 'history) a #f 100 'oldest))
+               (ritems (vector->list (cdr (assq 'items rp)))))
+          (and (= n 6)
+               ;; acting from the second user input keeps the first turn and drops the rest
+               (< (length bitems) n)
+               ;; a rewind with no text appends nothing: the branch is shorter, not shorter
+               ;; plus an empty message the model would answer
+               (< (length ritems) n)
+               ;; naming an entry the record does not hold is refused
+               (catch #t
+                 (lambda ()
+                   ((op 'fork) s "no-such-entry")
+                   #f)
+                 (lambda (key . args) (eq? key 'no-such-entry)))))))))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

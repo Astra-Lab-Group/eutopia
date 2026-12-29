@@ -1,11 +1,11 @@
-;;; (eutopia profile acp) — the reusable assembly an ACP deployment starts from.
+;;; (eutopia profile acp) - a deployment an orchestrating agent drives.
 ;;;
-;;; assembly.md §Bundles and profiles are modules: a profile is an ordered list of bundle
-;;; names. `base` and `core` are the harness; `acp-app` is what makes it reachable over ACP.
-;;; A deployment adds its own identity and patched configuration, never another copy of these
-;;; rows.
+;;; The core bundle already carries the harness and the protocol surface; this form adds the
+;;; server it is driven through: an ACP server, resident for the life of the deployment.
 
 (define-module (eutopia profile acp)
-  #:export (profile-bundles))
+  #:export (profile))
 
-(define profile-bundles '(base core tools acp-app))
+(define profile
+  '((bundle eutopia)
+    (serve acp)))

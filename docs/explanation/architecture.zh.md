@@ -8,7 +8,8 @@ Eutopia 由哪些部分组成，每一部分负责什么，以及什么可以跨
 
 本文固定到「组件与边界」这一层：有哪些组件、它们的职责、它们之间的依赖方向，
 以及跨越边界时必须遵守的规则。它不陈述任何组件内部的契约——那是各组件自己的
-文档；也不陈述每个版本包含哪些组件——那在[计划](../../PLAN.zh.md)里。
+文档；也不陈述每个版本包含哪些组件——那在
+[计划](https://github.com/Astra-Lab-Group/eutopia/blob/master/PLAN.zh.md)里。
 
 ## Eutopia 是什么
 
@@ -140,10 +141,12 @@ flowchart TD
 | 组件 | 职责 |
 |:--|:--|
 | `eutopia-cordis` | 组合语义：上下文、效应、依赖、生命周期 |
+| `eutopia-composition` | 把一份实例文档变成若干行：展开 bundle、施加 patch、把名字解析成模块 |
+| `eutopia-assembly` | 把已解析的行交给内核，返回一个运行中的实例 |
 | `eutopia-loader` | 把一份实例文档读成一组已装载的组件 |
 | `eutopia-plugin-manager` | 运行期查询与替换组件 |
 | `eutopia-hmr` | 在不重启实例的前提下重新装载已改动的组件 |
-| `eutopia-config-editor` | 在运行中读写实例文档 |
+| `eutopia-config-manager` | 在运行中读写实例文档 |
 
 **实例文档是程序。** 装载它等于求值它。因此不存在「配置校验失败」与「装载失败」
 两种错误——只有构造失败一种，而它发生在任何组件启动之前。
@@ -370,7 +373,6 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 | 组件 | 职责 |
 |:--|:--|
 | `eutopia-cli` | 一个任务、一次运行、一份输出 |
-| `eutopia-acp-app` | 一个 ACP 客户端启动的进程；它承载 `eutopia-protocol-acp` |
 | `eutopia-ui-server` | 把协议消息转成界面状态，并推送流式更新 |
 | `eutopia-webui` | 界面本身：用户看到什么、用户做什么 |
 | `eutopia-desktop` | 承载客户端的窗口 |
@@ -384,7 +386,7 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 计数 | 值 |
 |:--|--:|
-| 组件 | 58 |
+| 组件 | 59 |
 | 仓库 | 16 |
 
 **每一个仓库，以及它承载的组件。** 一个仓库为其中每个组件导出一个包，因此组件各自被安装、
@@ -392,14 +394,14 @@ channel pin 到达运行中的系统，从不由改进层写入它不拥有的�
 
 | 仓库 | 组件 |
 |:--|:--|
-| `eutopia` | loader、plugin-manager、hmr、config-editor、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
+| `eutopia` | loader、composition、assembly、plugin-manager、hmr、config-manager、agent、agent-loop、system-prompt、agent-instructions、session、session-persistence、session-projection、session-query、llm |
 | `eutopia-cordis` | cordis |
 | `eutopia-tools` | tools、tool-terminal、tool-fs、tool-search、tool-web、tool-todo、tool-ask-user、tool-subagent、tool-credential、skill |
 | `eutopia-execution` | subprocess、sandbox、permission、approval、jobs |
 | `eutopia-context` | compaction、token-meter |
 | `eutopia-delegation` | subagent、constellation |
 | `eutopia-storage` | storage、spill、attachment、workspace |
-| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、protocol-direct、acp-app |
+| `eutopia-protocol` | protocol-host、protocol-acp、protocol-a2a、protocol-direct |
 | `eutopia-extensions` | ptc、workflow、mcp、lsp、schedule、command、telemetry |
 | `eutopia-security` | access、keyring |
 | `eutopia-rsi` | rsi |
