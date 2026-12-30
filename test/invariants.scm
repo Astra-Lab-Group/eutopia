@@ -13,6 +13,7 @@
              (eutopia service)
              (eutopia home)
              (ice-9 format)
+             (ice-9 rdelim)
              (ice-9 receive))
 
 (define passed 0)
@@ -134,9 +135,9 @@
              ;; made this assertion pass or fail with the weather.
              (_fixture (with-output-to-file "/tmp/eutopia-missing-provider.scm"
                          (lambda ()
-                           (write '((instance (name probe) (role executor))
-                                    (components
-                                     (component (id llm)
+                           (write '(ipsitas (name probe) (role executor)
+                                     (components
+                                      (component (id llm)
                                                 (name eutopia-llm)
                                                 (version "0.1.0")
                                                 (inject ghost))))))))
@@ -175,7 +176,7 @@
              (write* (module-ref ed 'config-manager-write))
              (set* (module-ref ed 'config-manager-set))
              (p "/tmp/eutopia-invariants-instance.scm")
-             (doc '(eutopia (instance (name "t") (role executor))
+             (doc '(ipsitas (name "t") (role executor)
                             (components (component (id llm) (name eutopia-llm)))))
              (changed (set* doc (list 'key 'policy) (list 'value '((x 1))))))
         (when (file-exists? p) (delete-file p))
@@ -203,7 +204,7 @@
              (service (module-ref ed 'config-manager-service))
              (write* (module-ref ed 'config-manager-write))
              (p "/tmp/eutopia-invariants-doc-path.scm")
-             (doc '(eutopia (instance (name "t") (role executor))
+             (doc '(ipsitas (name "t") (role executor)
                             (components (component (id llm) (name eutopia-llm)))))
              (ctx (root-context)))
         (when (file-exists? p) (delete-file p))
@@ -215,8 +216,7 @@
           ;; a read naming no path answers the deployment's document
           (and (equal? back doc)
                ;; a write naming no path lands on the same document
-               (begin ((service-ref svc 'write)
-                       (cons 'eutopia (cdr doc)))
+               (begin ((service-ref svc 'write) doc)
                       (equal? ((service-ref svc 'read)) doc)))))
       #f))
 
@@ -1433,7 +1433,7 @@
   (component-contract-holds? '(eutopia assembly)))
 
 (check-that "a document naming components directly composes to those rows"
-  (let* ((doc (list (list 'instance (list 'name "probe") (list 'role 'executor))
+  (let* ((doc (list (list 'name "probe") (list 'role 'executor)
                     (cons 'components
                           (list (list 'component (list 'id 'llm)
                                       (list 'name 'eutopia-llm)
@@ -1447,7 +1447,7 @@
 (check-that "a profile expands to its bundles' rows, in the order the bundles are listed"
   (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-name (module-ref (resolve-module '(eutopia composition)) 'composition-row-name))
-         (rows (compose (list (list 'instance (list 'name "probe") (list 'role 'executor))
+         (rows (compose (list (list 'name "probe") (list 'role 'executor)
                               (list 'profile 'base)))))
     (and (pair? rows)
          ;; The base bundle's first row is the session, which every deployment needs.
@@ -1459,7 +1459,7 @@
          (row-config (module-ref (resolve-module '(eutopia composition)) 'composition-row-config))
          ;; The base bundle's llm row carries no config. The patch adds one; the row it
          ;; lands on is the bundle's, so the field proves the patch reached it.
-         (doc (list (list 'instance (list 'name "probe") (list 'role 'executor))
+         (doc (list (list 'name "probe") (list 'role 'executor)
                     (list 'profile 'base)
                     (cons 'patch (list (list 'component
                                              (list 'id 'llm)
@@ -1473,7 +1473,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component (list 'id 'x)
                                               (list 'name 'eutopia-does-not-exist)
@@ -1496,7 +1496,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor)))))
+                      (list (list 'name "probe") (list 'role 'executor))))
                    (lambda (key . args) key))))
     (eq? outcome 'composition-no-components)))
 
@@ -1504,7 +1504,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component (list 'id 'llm)
                                               (list 'name 'eutopia-llm)
@@ -1516,7 +1516,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components (list (list 'component (list 'id 'a)
                                                          (list 'name 'eutopia-session)
                                                          (list 'version "0.1.0"))))
@@ -1555,7 +1555,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'llm)
@@ -1568,7 +1568,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'llm)
@@ -1581,7 +1581,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'llm)
@@ -1595,7 +1595,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'nope)
@@ -1639,7 +1639,7 @@
   (catch #t
     (lambda ()
       ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-       (list (list 'instance (list 'name "probe") (list 'role 'executor))
+       (list (list 'name "probe") (list 'role 'executor)
              (cons 'components
                    (list (list 'component (list 'id 'llm)
                                (list 'name 'eutopia-llm) pin))))))
@@ -1669,7 +1669,7 @@
   (let ((payload (catch 'composition-missing
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component (list 'id 'nope)
                                               (list 'name 'eutopia-nothing)
@@ -1689,7 +1689,7 @@
 ;;; module name does not follow the rule resolves through the distribution's statement.
 (check-that "a component whose module is named differently resolves through the distribution"
   (let ((rows ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-               (list (list 'instance (list 'name "probe") (list 'role 'executor))
+               (list (list 'name "probe") (list 'role 'executor)
                      (cons 'components
                            (list (list 'component (list 'id 'sandbox)
                                        (list 'name 'eutopia-sandbox)
@@ -2058,6 +2058,54 @@
              (not (update 4 compact))
              (not (update 5 owned))))
       #f))
+
+;; instance.md §Top-level structure: every example in the reference is a document the
+;; loader reads. The document and the implementation disagreed once — the example nested
+;; the deployment's fields under `instance` while the tables put them at the top level —
+;; and no assertion caught it, because the suite built its documents in code rather than
+;; running the example. This one runs the document.
+(define (doc-ipsitas-blocks path)
+  "The ```scheme blocks in PATH, each as a list of lines."
+  (let ((lines (call-with-input-file path
+                 (lambda (port)
+                   (let loop ((acc '()))
+                     (let ((line (read-line port)))
+                       (if (eof-object? line) (reverse acc) (loop (cons line acc)))))))))
+    (let loop ((rest lines) (in-block #f) (current '()) (blocks '()))
+      (cond
+       ((null? rest)
+        (reverse (if (pair? current) (cons (reverse current) blocks) blocks)))
+       ((and (not in-block) (string-prefix? "```scheme" (string-trim (car rest))))
+        (loop (cdr rest) #t '() blocks))
+       ((and in-block (string-prefix? "```" (string-trim (car rest))))
+        (loop (cdr rest) #f '() (cons (reverse current) blocks)))
+       (in-block
+        (loop (cdr rest) #t (cons (car rest) current) blocks))
+       (else (loop (cdr rest) #f current blocks))))))
+
+(define (read-form-from-lines lines)
+  "The first datum in LINES, read with the ordinary reader."
+  (call-with-input-string (string-join lines "\n") read))
+
+(check-that "every ipsitas example in instance.md is a document the loader reads"
+  (let* ((blocks (doc-ipsitas-blocks "docs/reference/instance.md"))
+         (documents (filter (lambda (form)
+                              (and (pair? form) (eq? (car form) 'ipsitas)))
+                            (map (lambda (block)
+                                   (catch #t
+                                     (lambda () (read-form-from-lines block))
+                                     (lambda (key . args) #f)))
+                                 blocks)))
+         (normalise (module-ref (resolve-module '(eutopia loader)) 'loader-normalise)))
+    (and (pair? documents)
+         ;; each example reads as an ipsitas and keeps its own name at the top level
+         (every (lambda (doc)
+                  (let ((fields (normalise doc)))
+                    (and (pair? fields)
+                         (pair? (assq 'name fields))
+                         (pair? (assq 'role fields)))))
+                documents)
+         #t)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
