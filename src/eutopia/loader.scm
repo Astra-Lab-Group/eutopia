@@ -147,7 +147,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-loader))
-(define (component-version) "0.1.0")
+(define (component-version) "0.1.1")
 
 (define (loader-service)
   "What a consumer of this component may call."
