@@ -148,11 +148,16 @@
                  (cons 'tool_calls (array (map tool-call->wire calls))))))))
 
 (define (tool->wire tool)
-  (list (cons 'type "function")
-        (cons 'function
-              (list (cons 'name (symbol->string (car tool)))
-                    (cons 'description (field (cdr tool) 'description))
-                    (cons 'parameters (field (cdr tool) 'parameters))))))
+  ;; A declaration is an alist — what a surface's `schemas` publishes: name, description and
+  ;; parameters. The wire carries exactly those three; the rest of a declaration (result,
+  ;; when, timeout-ms, execute) is the registry's own and is not a wire field. The name is
+  ;; read through `field`, not `(car tool)`: a declaration is keyed, not a pair.
+  (let ((name (field tool 'name)))
+    (list (cons 'type "function")
+          (cons 'function
+                (list (cons 'name (if (symbol? name) (symbol->string name) name))
+                      (cons 'description (or (field tool 'description) ""))
+                      (cons 'parameters (or (field tool 'parameters) '())))))))
 
 ;; guile-json reads an object from an alist and an array from a vector, and it infers neither.
 ;; The request is written as a readable alist, so where an array is meant it is wrapped and this
@@ -244,11 +249,35 @@
 ;; A parsed delta carries a piece of one choice: part of a text, or part of a tool call. This
 ;; module is what knows the wire, so it is what turns a delta into an event of the harness's
 ;; own vocabulary; the caller that renders tokens as they arrive sees these, not the wire.
+;;
+;; A provider ends the stream with a chunk that carries the counts it made for the call and no
+;; choice at all (`"choices": []`, `"usage": {...}`). The counts are reported, never inferred
+;; (model.md §Usage): a chunk with no usage field says nothing, and says it as no event rather
+;; than as a zero. `prompt` and `completion` are the wire's `prompt_tokens` and
+;; `completion_tokens`; `cache-read` is only present when the provider reported a cache count —
+;; `cached_tokens` inside `prompt_tokens_details` (the OpenAI-compatible shape), or
+;; `prompt_cache_hit_tokens` (the DeepSeek-shaped one).
+(define (usage-event delta)
+  "The usage event DELTA carries, or #f when it carries no count."
+  (let ((usage (field delta 'usage)))
+    (and (pair? usage)
+         (let* ((in (field usage 'prompt_tokens))
+                (out (field usage 'completion_tokens))
+                (details (field usage 'prompt_tokens_details))
+                (cached (or (and (pair? details) (field details 'cached_tokens))
+                            (field usage 'prompt_cache_hit_tokens))))
+           (and (number? in) (number? out)
+                (llm-usage (list 'prompt in) (list 'completion out)
+                           (if (number? cached) (list 'cache-read cached) '())))))))
+
 (define (delta-event delta)
   "The harness event DELTA carries, or #f when it carries nothing to show."
   (let* ((choices (as-list (field delta 'choices)))
-         (piece (and (pair? choices) (field (field (car choices) 'delta) 'content))))
-    (and (string? piece) (not (string-null? piece)) (list 'text piece))))
+         (piece (and (pair? choices) (field (field (car choices) 'delta) 'content)))
+         (usage (and (not (pair? choices)) (usage-event delta))))
+    (cond ((string? piece) (and (not (string-null? piece)) (list 'text piece)))
+          (usage usage)
+          (else #f))))
 
 (define* (read-stream port #:optional (emit #f))
   "The deltas the endpoint sent, in order, as parsed values. EMIT, when given, is called with
@@ -283,20 +312,25 @@ show text while the model is still producing it."
                       (list 'arguments '())))
                    (reverse calls))))))
      (else
-      (let* ((choices (as-list (field (car rest) 'choices)))
-             (delta (field (car choices) 'delta))
-             (piece (json-string (field delta 'content)))
-             (call-deltas (as-list (field delta 'tool_calls))))
-        (loop (cdr rest)
-              (string-append text piece)
-              (fold (lambda (tc acc)
-                      (let* ((fn (field tc 'function))
-                             (name (field fn 'name))
-                             (id (field tc 'id)))
-                        (cond ((and id name) (cons (cons id name) acc))
-                              (else acc))))
-                    calls
-                    call-deltas)))))))
+      (let ((choices (as-list (field (car rest) 'choices))))
+        ;; A provider may end the stream with a usage chunk whose `choices` is empty — the
+        ;; token counts ride on that chunk, and `(car choices)` there is `(car '())`. Skip a
+        ;; chunk that carries no choice; the same guard delta-event already makes.
+        (if (null? choices)
+            (loop (cdr rest) text calls)
+            (let* ((delta (field (car choices) 'delta))
+                   (piece (json-string (field delta 'content)))
+                   (call-deltas (as-list (field delta 'tool_calls))))
+              (loop (cdr rest)
+                    (string-append text piece)
+                    (fold (lambda (tc acc)
+                            (let* ((fn (field tc 'function))
+                                   (name (field fn 'name))
+                                   (id (field tc 'id)))
+                              (cond ((and id name) (cons (cons id name) acc))
+                                    (else acc))))
+                          calls
+                          call-deltas)))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; The format, and the HTTP call around it
