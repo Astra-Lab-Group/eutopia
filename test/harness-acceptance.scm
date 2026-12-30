@@ -61,8 +61,8 @@
 
 (call-with-output-file document-path
   (lambda (port)
-    (display "(eutopia\n" port)
-    (display "  (instance (name \"harness-acceptance\") (role executor))\n" port)
+    (display "(ipsitas\n" port)
+    (display "  (name \"harness-acceptance\") (role executor)\n" port)
     (display "  (profile standard)\n" port)
     (display "  (patch\n" port)
     (display "    (component (id llm)\n" port)

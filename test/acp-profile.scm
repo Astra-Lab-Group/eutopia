@@ -61,8 +61,8 @@
 
 (call-with-output-file document-path
   (lambda (port)
-    (write '(eutopia
-             (instance (name "acceptance-0.5.0") (role executor))
+    (write '(ipsitas
+             (name "acceptance-0.5.0") (role executor)
              (profile acp)
              (patch (component (id llm)
                                (config ((format acp-scripted)
@@ -155,12 +155,12 @@
 
 (check-that "the document names no component row besides its own facts"
   (let ((doc (call-with-input-file document-path read)))
-    ;; (eutopia (instance ...) (profile acp) (patch ...)) — the patch names only the
-    ;; model's configuration; every other row arrives from the profile.
+    ;; (ipsitas (name ...) (role ...) (profile acp) (patch ...)) — the patch names only
+    ;; the model's configuration; every other row arrives from the profile.
     (let ((fields (cdr doc)))
       (and (memq 'profile (map car (filter pair? fields)))
            (every (lambda (f)
-                    (memq (car f) '(instance profile patch)))
+                    (memq (car f) '(name role persona profile patch)))
                   (filter pair? fields))
            #t))))
 

@@ -25,10 +25,9 @@ Loading it is evaluating it. Every constructor in the document is an ordinary Sc
 expression; there is no second evaluation rule.
 
 ```scheme
-(eutopia
-  (instance
-    (name "sl00-executor")
-    (role executor))
+(ipsitas
+  (name "sl00-executor")
+  (role executor)
 
   (components
     (component
@@ -60,8 +59,13 @@ assembled, who this deployment is, and how this deployment differs from the stan
 | Component | One row in `components` | Yes |
 | Bundle | A reusable group of rows | Yes |
 | Profile | A reusable form of clauses | Yes |
-| **Ipsitas** | `(instance ...)` in this document | **No** |
+| **Ipsitas** | The document itself | **No** |
 | Patch | `(patch ...)` in this document | **No** |
+
+**The document is the ipsitas**: its root form is `(ipsitas ...)`, and the name, role and
+persona that say who this deployment is are its own fields, beside the profile and the
+patch. A profile is reused by every deployment that serves the same surface; the ipsitas
+belongs to one.
 
 **A bundle is a set of rows that belong together**: a shared core, an entry surface, a
 distribution's own additions. A bundle is a file, and a profile is a file that names bundles
@@ -77,7 +81,7 @@ too; the form is spelled out in assembly.md §Bundles and profiles are modules.)
 
 ```scheme
 ;; eunomia.scm — one deployment
-(instance
+(ipsitas
   (name "eunomia")
   (role orchestrator)
   (persona "...")
@@ -87,7 +91,7 @@ too; the form is spelled out in assembly.md §Bundles and profiles are modules.)
       (config (personaPrefix "...")))))
 ```
 
-**Ipsitas and patch live in the instance document and nowhere else, because they are
+**Ipsitas and patch live in the ipsitas document and nowhere else, because they are
 facts about this deployment rather than about how components are assembled.** A profile
 named `acp` is used by every deployment that serves ACP; the name `eunomia` belongs to one.
 
@@ -105,22 +109,35 @@ is part of what the deployment is.
 
 | Form | Required | Meaning |
 |:--|:--|:--|
-| `instance` | Yes | The deployment's ipsitas and role |
+| `ipsitas` | Yes | The root: this deployment itself |
+| `name` | Yes | Instance name |
+| `role` | Yes | `orchestrator` / `guardian` / `executor` |
+| `persona` | No | The text that states who this deployment is, for its prompt |
 | `components` | Yes, or `profile` | Which components to assemble; at least one |
 | `profile` | Yes, or `components` | The reusable assembly this deployment starts from |
 | `patch` | No | How this deployment differs from its profile |
 | `policy` | No | Thresholds and other tunable parameters |
 | `judge` | No | The judge process's address and credential scope; omitted means improvement is disabled |
 
+**One file is one ipsitas.** The root form is `(ipsitas ...)` and everything a deployment
+decides — who it is, what profile it starts from, what it patches, its policy — is a field
+of that form. There is no `instance` sub-form: `name`, `role` and `persona` are the
+ipsitas's own fields.
+
+**A document whose root is `eutopia` or that nests an `instance` sub-form is refused.**
+The loader names the root it found and what to write instead; it does not guess. A
+deployment document written for the earlier shape is one edit: rename the root to
+`ipsitas` and move the `instance` fields up beside the profile and the patch.
+
 **`components` and `profile` are alternatives.** A deployment that writes its rows directly
 declares no profile; one that starts from a profile writes a patch over it. Writing both is
 a construction error: the two describe the same thing, and a document that says it twice can
 disagree with itself.
 
-**A missing `instance` or `components` is a construction error.** The loader performs
+**A missing `name`, `role` or `components` is a construction error.** The loader performs
 no syntactic pre-check; the constructors fail when a required field is absent.
 
-## `instance`
+## `name`, `role` and `persona`
 
 | Field | Required | Meaning |
 |:--|:--|:--|
@@ -129,6 +146,10 @@ no syntactic pre-check; the constructors fail when a required field is absent.
 | `persona` | No | The text that states who this deployment is, for its prompt |
 
 **Loading fails when `role` is absent.** There is no default role.
+
+**`persona` reaches the prompt.** It is the section the `system-prompt` component
+assembles first, and a deployment that writes none simply has no such section; the
+component's own `personaPrefix` field, when configured, is placed beside it.
 
 `name` should be unique within a deployment. The loader does not enforce it, but two
 instances sharing a `name` write to the same observation directory and produce
