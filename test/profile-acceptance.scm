@@ -28,7 +28,7 @@
 
 (define (compose-profile name)
   ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-   (list (list 'instance (list 'name "profile-probe") (list 'role 'executor))
+   (list (list 'name "profile-probe") (list 'role 'executor)
          (list 'profile name))))
 
 (define (row-names rows)

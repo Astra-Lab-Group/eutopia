@@ -100,8 +100,8 @@
 
 (call-with-output-file tool-document-path
   (lambda (port)
-    (write `(eutopia
-             (instance (name "direct-tool-acceptance") (role executor))
+    (write `(ipsitas
+            (name "direct-tool-acceptance") (role executor)
              (profile web)
              (patch
               (component (id llm)
@@ -113,8 +113,8 @@
 
 (call-with-output-file document-path
   (lambda (port)
-    (write '(eutopia
-             (instance (name "direct-acceptance") (role executor))
+    (write '(ipsitas
+            (name "direct-acceptance") (role executor)
              (profile acp)
              (patch (component (id access) (config ((marker "private-fixture"))))
                     (component (id llm)

@@ -22,10 +22,9 @@
 求值规则。
 
 ```scheme
-(eutopia
-  (instance
-    (name "sl00-executor")
-    (role executor))
+(ipsitas
+  (name "sl00-executor")
+  (role executor)
 
   (components
     (component
@@ -57,7 +56,7 @@
 | 组件 | `components` 里的一行 | 是 |
 | 组合包（bundle） | 一组可复用的行 | 是 |
 | 配置（profile） | 一张可复用的子句表单 | 是 |
-| **ipsitas（自身性）** | 本文档里的 `(instance ...)` | **否** |
+| **ipsitas（自身性）** | 文档本身 | **否** |
 | 覆盖（patch） | 本文档里的 `(patch ...)` | **否** |
 
 **一个组合包是一组属于彼此的行**：一个共享核心、一个入口面、一个发行版自己的增量。组合包是
@@ -73,8 +72,8 @@ profile 是模块。）
 ```
 
 ```scheme
-;; eunomia.scm —— 一个部署
-(instance
+;; eunomia.scm — 一份部署
+(ipsitas
   (name "eunomia")
   (role orchestrator)
   (persona "...")
@@ -99,18 +98,32 @@ profile 是模块。）
 
 | 形式 | 必需 | 含义 |
 |:--|:--|:--|
-| `instance` | 是 | 这个部署的 ipsitas 与角色 |
+| `ipsitas` | 是 | 根：这个部署本身 |
+| `name` | 是 | 实例名 |
+| `role` | 是 | `orchestrator` / `guardian` / `executor` |
+| `persona` | 否 | 陈述这个部署是谁的那段文本，供其提示使用 |
 | `components` | 是，或 `profile` | 装配哪些组件；至少一项 |
 | `profile` | 是，或 `components` | 这个部署所起始的可复用装配 |
 | `patch` | 否 | 这个部署与其配置的差异 |
 | `policy` | 否 | 阈值与其他可调参数 |
 | `judge` | 否 | 判官进程的地址与凭据范围；缺省表示不启用改进 |
 
+**一份文件就是一个 ipsitas。** 根形式是 `(ipsitas ...)`，一个部署所决定的一切——它是谁、
+它从哪个配置起始、它覆盖了什么、它的策略——都是这个形式的字段。不存在 `instance` 子形式：
+`name`、`role` 与 `persona` 就是 ipsitas 自己的字段。
+
+**根是 `eutopia`、或嵌着 `instance` 子形式的文档会被拒绝。** 装载器会说清它找到的根以及
+应当写成什么，而不是去猜。按旧形式写的部署文档只需一次编辑：把根改名为 `ipsitas`，并把
+`instance` 里的字段提到与配置、覆盖并列的位置。
+
 **`components` 与 `profile` 是二选一。** 直接写出自己那些行的部署不声明配置；从某个配置起始的
 部署在其上写一份覆盖。两者都写是一个构造错误：它们描述同一件事，而一份把同一件事说两遍的
 文档会与自己产生分歧。
 
-## `instance`
+**缺少 `name`、`role` 或 `components` 是构造错误。** 装载器不做语法预检；必需字段缺席时，
+构造子会失败。
+
+## `name`、`role` 与 `persona`
 
 | 字段 | 必需 | 含义 |
 |:--|:--|:--|
@@ -119,6 +132,9 @@ profile 是模块。）
 | `persona` | 否 | 陈述这个部署是谁的那段文本，供其提示使用 |
 
 **`role` 缺失时装载失败。** 不存在默认角色。
+
+**`persona` 会到达提示。** 它是 `system-prompt` 组件最先装配的那一节；一个不写它的部署
+就没有这一节，而组件自己的 `personaPrefix` 字段（若配置了）与它并列放置。
 
 `name` 在一个部署内应当唯一；装载器不强制，但同一个 `name` 的两个实例写同一个观测
 目录会产生互不兼容的分段。

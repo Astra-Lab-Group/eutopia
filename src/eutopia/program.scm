@@ -111,8 +111,19 @@ declaration that cannot be read is not the same as one that was never made."
                                 (cdr (assq 'summary entry))))
                       entries))))))
 
-(define (assembling-prompt prompt norma skills)
+(define (assembling-prompt prompt norma skills persona)
+  "The prompt a turn reads: the deployment's persona first, then whatever contributes text.
+
+   instance.md §name, role and persona: `persona` is \"the text that states who this
+   deployment is, for its prompt\". It is the document's own field, so the program reads it
+   and contributes it here rather than a component inventing a second source; a deployment
+   that writes none has no such section and the prompt is what the rest contributes."
   (lambda (agent-entry task)
+    (when (and persona (not (string-null? persona)))
+      ((service-ref prompt 'section)
+       (list 'name 'persona)
+       (list 'position 10)
+       (list 'text persona)))
     (let ((catalogue (and skills (skills-section-text skills))))
       (when catalogue
         ((service-ref prompt 'section)
@@ -159,18 +170,16 @@ declaration that cannot be read is not the same as one that was never made."
 ;; The instance's name, and the directory its data lives in
 ;; ---------------------------------------------------------------------------
 ;;
-;; instance.md §instance: `name` is required. A document that does not write one is still
-;; given a name here, so a deployment someone downloaded starts: "default", and when that
-;; directory already belongs to someone else, "default-1", "default-2" — and the name is
-;; written back to the document so the deployment keeps it.
+;; instance.md §name, role and persona: `name` is required. A document that does not write
+;; one is still given a name here, so a deployment someone downloaded starts: "default",
+;; and when that directory already belongs to someone else, "default-1", "default-2" — and
+;; the name is written back to the document so the deployment keeps it.
 
 (define (document-instance-name doc)
-  "The name the `instance` field declares, or #f.
-   DOC is a normalised document: `(instance (name \"x\") (role y)) ...`."
-  (let ((inst (assq 'instance doc)))
-    (and inst
-         (let ((n (assq 'name (cdr inst))))
-           (and n (cadr n))))))
+  "The `name` the document declares, or #f.
+   DOC is a normalised document: `((name \"x\") (role y) ...)`."
+  (let ((n (assq 'name doc)))
+    (and n (cadr n))))
 
 (define (instance-name-of path)
   "The name the document at PATH declares, or #f when it declares none (or is unreadable)."
@@ -191,15 +200,11 @@ declaration that cannot be read is not the same as one that was never made."
           name))))
 
 (define (write-name-back path name)
-  "Write (instance (name NAME) ...) into the document at PATH, keeping what else it says."
+  "Write (name NAME) into the document at PATH, keeping what else it says."
   (let* ((doc (loader-read (list 'path path)))
-         (inst (assq 'instance doc))
-         (rest (cdr inst))
-         (new-inst (cons 'instance (cons (list 'name name)
-                                         (remove (lambda (x) (and (pair? x) (eq? (car x) 'name)))
-                                                 rest)))))
-    (config-manager-write (cons 'eutopia (cons new-inst (remove (lambda (x) (eq? x inst)) doc)))
-                         (list 'path path))))
+         (kept (remove (lambda (x) (and (pair? x) (eq? (car x) 'name))) doc)))
+    (config-manager-write (cons 'ipsitas (cons (list 'name name) kept))
+                          (list 'path path))))
 
 (define (resolved-instance-name path)
   "The deployment's name: what the document declares, or the default this deployment takes
@@ -242,12 +247,20 @@ declaration that cannot be read is not the same as one that was never made."
                    (lambda (key . args) #f)))
           (skills (catch #t
                     (lambda () (ctx-ref root 'eutopia-skill))
-                    (lambda (key . args) #f))))
+                    (lambda (key . args) #f)))
+          ;; instruction.md: `persona` is a field of the document (name, role and persona
+          ;; in instance.md §Top-level structure). It is read beside the assembled services
+          ;; because it is the deployment's own statement, not a component's service.
+          (persona (catch #t
+                     (lambda ()
+                       (let ((d (document-value (loader-read (list 'path path)) 'persona)))
+                         (and d (cadr d))))
+                     (lambda (key . args) #f))))
       ((service-ref loop 'configure!)
        (list 'provider ((service-ref llm 'provider)))
        (list 'window ((service-ref llm 'window)))
        (list 'tools (and tools ((service-ref tools 'surface) 'all)))
-       (list 'prompt (and prompt (assembling-prompt prompt norma skills)))
+       (list 'prompt (and prompt (assembling-prompt prompt norma skills persona)))
        (list 'turn (and norma (turn-text-of norma)))
        (list 'compaction (compaction-surface root))))
     ;; The wired program, as a value: the loop's services, the wired loop, and the context —
@@ -471,7 +484,7 @@ receive a copy of the whole session, which is a branch nobody asked for."
   ;; reads the document value `loader-read` answers, which is the same list without it
   ;; (loader.scm §loader-normalise). Composing the raw form is an error, and a describe
   ;; that failed on it would answer no schema for every component.
-  (let* ((normalised (if (and (pair? doc) (eq? (car doc) 'eutopia)) (cdr doc) doc))
+  (let* ((normalised (if (and (pair? doc) (eq? (car doc) 'ipsitas)) (cdr doc) doc))
          (rows (catch #t (lambda () (composition-compose normalised)) (lambda (k . a) '())))
          (want (name-text id))
          (row (find (lambda (r) (equal? (name-text (composition-row-id r)) want)) rows)))

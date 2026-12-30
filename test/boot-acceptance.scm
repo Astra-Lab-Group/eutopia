@@ -61,8 +61,8 @@
 (define (write-document!)
   (call-with-output-file document-path
     (lambda (port)
-      (display "(eutopia\n" port)
-      (display "  (instance (name \"boot\") (role executor))\n" port)
+      (display "(ipsitas\n" port)
+      (display "  (name \"boot\") (role executor)\n" port)
       (display "  (components\n" port)
       (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
       (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
@@ -151,8 +151,8 @@
   (lambda ()
    (call-with-output-file no-module-path
     (lambda (port)
-      (display "(eutopia\n" port)
-      (display "  (instance (name \"broken\") (role executor))\n" port)
+      (display "(ipsitas\n" port)
+      (display "  (name \"broken\") (role executor)\n" port)
       (display "  (components\n" port)
       (display "    (component (id x) (name eutopia-nobody-provides-this) (version \"0.1.0\"))))\n" port)))
   (catch 'composition-missing
@@ -167,8 +167,8 @@
   (lambda ()
     (call-with-output-file no-llm-path
       (lambda (port)
-        (display "(eutopia\n" port)
-        (display "  (instance (name \"no-llm\") (role executor))\n" port)
+        (display "(ipsitas\n" port)
+        (display "  (name \"no-llm\") (role executor)\n" port)
         (display "  (components\n" port)
         (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
@@ -243,8 +243,8 @@
     (setenv "EUTOPIA_TEST_KEY" "resolved-secret")
     (call-with-output-file env-document-path
       (lambda (port)
-        (display "(eutopia\n" port)
-        (display "  (instance (name \"env\") (role executor))\n" port)
+        (display "(ipsitas\n" port)
+        (display "  (name \"env\") (role executor)\n" port)
         (display "  (components\n" port)
         (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
@@ -263,8 +263,8 @@
 ;; could only be given a surface the program built by hand.
 (define *with-tools*
   (string-append
-   "(eutopia\n"
-   "  (instance (name \"tool\") (role executor))\n"
+   "(ipsitas\n"
+   "  (name \"tool\") (role executor)\n"
    "  (components\n"
    "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
@@ -363,8 +363,8 @@
       (mkdir temp)
       (call-with-output-file path
         (lambda (port)
-          (display "(eutopia\n" port)
-          (display "  (instance (name \"tel\") (role executor))\n" port)
+          (display "(ipsitas\n" port)
+          (display "  (name \"tel\") (role executor)\n" port)
           (display "  (components\n" port)
           (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
           (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
@@ -405,8 +405,8 @@
       (mkdir temp)
       (call-with-output-file path
         (lambda (port)
-          (display "(eutopia\n" port)
-          (display "  (instance (name \"fork\") (role executor))\n" port)
+          (display "(ipsitas\n" port)
+          (display "  (name \"fork\") (role executor)\n" port)
           (display "  (components\n" port)
           (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
           (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)

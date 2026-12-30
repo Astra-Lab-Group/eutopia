@@ -11,7 +11,7 @@
   #:use-module (ice-9 format)
   ;; The component contract. The operations are reached through the key, not by import:
   ;; sections belong to a load, and a module-level list would make two loads one prompt.
-  #:export (component-provides component-version
+  #:export (component-provides component-version component-config
             system-prompt-effect-body system-prompt-service
             ;; keyword forms
             name position text agent task))
@@ -81,7 +81,15 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-system-prompt))
-(define (component-version) "0.1.0")
+(define (component-version) "0.1.1")
+
+(define (component-config)
+  "What this component's configuration fields are (configuration.md §What a field accepts).
+
+   `personaPrefix` is the text this component places before the deployment's own `persona`
+   (instance.md §name, role and persona): a deployment whose identity is stated in the
+   document writes `persona`, and one that wants a fixed preamble beside it writes this."
+  '((personaPrefix ((type text)))))
 
 (define (system-prompt-service load)
   "What a consumer of this component may call. The load holds the sections, so a consumer
@@ -101,6 +109,19 @@
               (lambda fields
                 (in-load (lambda () (apply system-prompt-assemble fields)))))))
 
+(define (config-field config key)
+  (let ((p (and (list? config) (assq key config))))
+    (and p (cadr p))))
+
 (define (system-prompt-effect-body ctx config)
-  "The component's effect body. Sections are created here, so two loads are two prompts."
-  (ctx-provide ctx 'eutopia-system-prompt (system-prompt-service (vector '()))))
+  "The component's effect body. Sections are created here, so two loads are two prompts.
+
+   `personaPrefix` is read here and added as the leading section: the field is declared by
+   `component-config` and this is its only consumer (configuration.md §What a field accepts)."
+  (let ((load (vector '())))
+    (let ((prefix (config-field config 'personaPrefix)))
+      (when (and prefix (string? prefix) (not (string-null? prefix)))
+        (parameterize ((current-load-param load))
+          (system-prompt-section (list 'name 'personaPrefix) (list 'position 5)
+                                 (list 'text prefix)))))
+    (ctx-provide ctx 'eutopia-system-prompt (system-prompt-service load))))
