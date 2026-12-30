@@ -111,8 +111,19 @@ declaration that cannot be read is not the same as one that was never made."
                                 (cdr (assq 'summary entry))))
                       entries))))))
 
-(define (assembling-prompt prompt norma skills)
+(define (assembling-prompt prompt norma skills persona)
+  "The prompt a turn reads: the deployment's persona first, then whatever contributes text.
+
+   instance.md §name, role and persona: `persona` is \"the text that states who this
+   deployment is, for its prompt\". It is the document's own field, so the program reads it
+   and contributes it here rather than a component inventing a second source; a deployment
+   that writes none has no such section and the prompt is what the rest contributes."
   (lambda (agent-entry task)
+    (when (and persona (not (string-null? persona)))
+      ((service-ref prompt 'section)
+       (list 'name 'persona)
+       (list 'position 10)
+       (list 'text persona)))
     (let ((catalogue (and skills (skills-section-text skills))))
       (when catalogue
         ((service-ref prompt 'section)
@@ -236,12 +247,20 @@ declaration that cannot be read is not the same as one that was never made."
                    (lambda (key . args) #f)))
           (skills (catch #t
                     (lambda () (ctx-ref root 'eutopia-skill))
-                    (lambda (key . args) #f))))
+                    (lambda (key . args) #f)))
+          ;; instruction.md: `persona` is a field of the document (name, role and persona
+          ;; in instance.md §Top-level structure). It is read beside the assembled services
+          ;; because it is the deployment's own statement, not a component's service.
+          (persona (catch #t
+                     (lambda ()
+                       (let ((d (document-value (loader-read (list 'path path)) 'persona)))
+                         (and d (cadr d))))
+                     (lambda (key . args) #f))))
       ((service-ref loop 'configure!)
        (list 'provider ((service-ref llm 'provider)))
        (list 'window ((service-ref llm 'window)))
        (list 'tools (and tools ((service-ref tools 'surface) 'all)))
-       (list 'prompt (and prompt (assembling-prompt prompt norma skills)))
+       (list 'prompt (and prompt (assembling-prompt prompt norma skills persona)))
        (list 'turn (and norma (turn-text-of norma)))
        (list 'compaction (compaction-surface root))))
     ;; The wired program, as a value: the loop's services, the wired loop, and the context —
