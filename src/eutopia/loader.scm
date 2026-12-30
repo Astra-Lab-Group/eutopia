@@ -51,12 +51,35 @@
           (error "loader: the document at " p " is not readable"))
          (else (loader-normalise doc)))))))
 
-;; A document is `(eutopia (instance ...) (components (component ...) ...) ...)`. The reader
-;; keeps it as data; `loader-normalise` is the only place that knows the shape.
+;; A document is `(ipsitas (name ...) (role ...) (profile ...) (patch ...) ...)`. The
+;; reader keeps it as data; `loader-normalise` is the only place that knows the shape.
+;;
+;; One file is one ipsitas: the root is the deployment itself, and `name`, `role` and
+;; `persona` are its own fields beside the profile and the patch (instance.md §Top-level
+;; structure). A document written for the earlier shape — root `eutopia`, the deployment's
+;; fields nested in an `instance` sub-form — is refused with what to write instead.
 (define (loader-normalise doc)
-  (if (and (pair? doc) (eq? (car doc) 'eutopia))
-      (cdr doc)
-      doc))
+  (cond
+   ((and (pair? doc) (eq? (car doc) 'ipsitas))
+    (let ((fields (cdr doc)))
+      ;; A document in the earlier shape nests the deployment's fields in an `instance'
+      ;; sub-form. Reading it as if the sub-form were absent would start an instance
+      ;; nobody declared, so it is refused rather than half-read.
+      (if (assq 'instance fields)
+          (throw 'document-root
+                 "the document nests its fields in an `instance' sub-form; a deployment "
+                 "document names `name', `role' and `persona' at its top level "
+                 "(instance.md §Top-level structure)")
+          fields)))
+   ((and (pair? doc) (eq? (car doc) 'eutopia))
+    (throw 'document-root
+           (string-append
+            "the document's root is `eutopia', and a deployment document's root is `ipsitas': "
+            "rename the root and put the `instance' fields (name, role, persona) beside "
+            "the profile and the patch (instance.md §Top-level structure)")))
+   (else
+    (throw 'document-root
+           "the document's root is not `ipsitas' (instance.md §Top-level structure)"))))
 
 ;; ---------------------------------------------------------------------------
 ;; Resolving

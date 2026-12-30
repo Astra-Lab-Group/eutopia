@@ -48,8 +48,8 @@
 ;; One document: the 0.4.0 set, with the dependency edges the kernel orders it by.
 (define document-text
   (string-append
-   "(eutopia\n"
-   "  (instance (name \"acceptance-0.4.0\") (role executor))\n"
+   "(ipsitas\n"
+   "  (name \"acceptance-0.4.0\") (role executor)\n"
    "  (components\n"
    "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n"
    "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n"

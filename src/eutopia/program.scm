@@ -159,18 +159,16 @@ declaration that cannot be read is not the same as one that was never made."
 ;; The instance's name, and the directory its data lives in
 ;; ---------------------------------------------------------------------------
 ;;
-;; instance.md §instance: `name` is required. A document that does not write one is still
-;; given a name here, so a deployment someone downloaded starts: "default", and when that
-;; directory already belongs to someone else, "default-1", "default-2" — and the name is
-;; written back to the document so the deployment keeps it.
+;; instance.md §name, role and persona: `name` is required. A document that does not write
+;; one is still given a name here, so a deployment someone downloaded starts: "default",
+;; and when that directory already belongs to someone else, "default-1", "default-2" — and
+;; the name is written back to the document so the deployment keeps it.
 
 (define (document-instance-name doc)
-  "The name the `instance` field declares, or #f.
-   DOC is a normalised document: `(instance (name \"x\") (role y)) ...`."
-  (let ((inst (assq 'instance doc)))
-    (and inst
-         (let ((n (assq 'name (cdr inst))))
-           (and n (cadr n))))))
+  "The `name` the document declares, or #f.
+   DOC is a normalised document: `((name \"x\") (role y) ...)`."
+  (let ((n (assq 'name doc)))
+    (and n (cadr n))))
 
 (define (instance-name-of path)
   "The name the document at PATH declares, or #f when it declares none (or is unreadable)."
@@ -191,15 +189,11 @@ declaration that cannot be read is not the same as one that was never made."
           name))))
 
 (define (write-name-back path name)
-  "Write (instance (name NAME) ...) into the document at PATH, keeping what else it says."
+  "Write (name NAME) into the document at PATH, keeping what else it says."
   (let* ((doc (loader-read (list 'path path)))
-         (inst (assq 'instance doc))
-         (rest (cdr inst))
-         (new-inst (cons 'instance (cons (list 'name name)
-                                         (remove (lambda (x) (and (pair? x) (eq? (car x) 'name)))
-                                                 rest)))))
-    (config-manager-write (cons 'eutopia (cons new-inst (remove (lambda (x) (eq? x inst)) doc)))
-                         (list 'path path))))
+         (kept (remove (lambda (x) (and (pair? x) (eq? (car x) 'name))) doc)))
+    (config-manager-write (cons 'ipsitas (cons (list 'name name) kept))
+                          (list 'path path))))
 
 (define (resolved-instance-name path)
   "The deployment's name: what the document declares, or the default this deployment takes
@@ -471,7 +465,7 @@ receive a copy of the whole session, which is a branch nobody asked for."
   ;; reads the document value `loader-read` answers, which is the same list without it
   ;; (loader.scm §loader-normalise). Composing the raw form is an error, and a describe
   ;; that failed on it would answer no schema for every component.
-  (let* ((normalised (if (and (pair? doc) (eq? (car doc) 'eutopia)) (cdr doc) doc))
+  (let* ((normalised (if (and (pair? doc) (eq? (car doc) 'ipsitas)) (cdr doc) doc))
          (rows (catch #t (lambda () (composition-compose normalised)) (lambda (k . a) '())))
          (want (name-text id))
          (row (find (lambda (r) (equal? (name-text (composition-row-id r)) want)) rows)))

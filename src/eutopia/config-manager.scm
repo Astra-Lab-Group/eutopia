@@ -66,15 +66,15 @@
   "Read one field out of the document. Absence is #f, not an error: a document may not carry
    the field, and a caller deciding a default is a caller's business."
   (let ((k (field fields 'key)))
-    (let ((p (assq k (if (and (pair? doc) (eq? (car doc) 'eutopia)) (cdr doc) doc))))
+    (let ((p (assq k (if (and (pair? doc) (eq? (car doc) 'ipsitas)) (cdr doc) doc))))
       (and p (cdr p)))))
 
 (define (config-manager-set doc . fields)
   "Return a new document with one field set. The value is the caller's; this component does
    not know the shape of any component's config."
   (let ((k (field fields 'key)) (v (field fields 'value)))
-    (if (and (pair? doc) (eq? (car doc) 'eutopia))
-        (cons 'eutopia (set-field (cdr doc) k v))
+    (if (and (pair? doc) (eq? (car doc) 'ipsitas))
+        (cons 'ipsitas (set-field (cdr doc) k v))
         (set-field doc k v))))
 
 (define (set-field items k v)
