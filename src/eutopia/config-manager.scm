@@ -89,7 +89,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-config-manager))
-(define (component-version) "0.1.0")
+(define (component-version) "0.1.1")
 
 (define (config-manager-service . rest)
   "What a consumer of this component may call.

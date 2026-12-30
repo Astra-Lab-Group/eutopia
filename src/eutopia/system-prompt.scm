@@ -81,7 +81,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-system-prompt))
-(define (component-version) "0.1.0")
+(define (component-version) "0.1.1")
 
 (define (component-config)
   "What this component's configuration fields are (configuration.md §What a field accepts).
