@@ -50,8 +50,8 @@ guix describe          # astra-guix 必须带着一个 commit 出现
 能回答一个任务的最小实例。它命名五个组件：记录、注册表、循环、模型、外壳。
 
 ```scheme
-(eutopia
-  (instance (name "local") (role executor))
+(ipsitas
+  (name "local") (role executor)
   (components
     (component (id session) (name eutopia-session)    (version "0.1.0"))
     (component (id agent)   (name eutopia-agent)      (version "0.1.0"))
