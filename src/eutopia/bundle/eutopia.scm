@@ -114,7 +114,7 @@
                (version "0.1.0"))
 (component (id tools)
                (name eutopia-tools)
-               (version "0.1.1"))
+               (version "0.1.2"))
     (component (id tool-fs)
                (name eutopia-tool-fs)
                (version "0.1.1")

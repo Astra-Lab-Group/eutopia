@@ -148,11 +148,16 @@
                  (cons 'tool_calls (array (map tool-call->wire calls))))))))
 
 (define (tool->wire tool)
-  (list (cons 'type "function")
-        (cons 'function
-              (list (cons 'name (symbol->string (car tool)))
-                    (cons 'description (field (cdr tool) 'description))
-                    (cons 'parameters (field (cdr tool) 'parameters))))))
+  ;; A declaration is an alist — what a surface's `schemas` publishes: name, description and
+  ;; parameters. The wire carries exactly those three; the rest of a declaration (result,
+  ;; when, timeout-ms, execute) is the registry's own and is not a wire field. The name is
+  ;; read through `field`, not `(car tool)`: a declaration is keyed, not a pair.
+  (let ((name (field tool 'name)))
+    (list (cons 'type "function")
+          (cons 'function
+                (list (cons 'name (if (symbol? name) (symbol->string name) name))
+                      (cons 'description (or (field tool 'description) ""))
+                      (cons 'parameters (or (field tool 'parameters) '())))))))
 
 ;; guile-json reads an object from an alist and an array from a vector, and it infers neither.
 ;; The request is written as a readable alist, so where an array is meant it is wrapped and this

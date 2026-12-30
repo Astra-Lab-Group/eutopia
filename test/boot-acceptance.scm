@@ -273,7 +273,7 @@
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
-   "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
+   "    (component (id tools) (name eutopia-tools) (version \"0.1.2\"))\n"
    "    (component (id sandbox) (name eutopia-sandbox) (version \"0.2.0\"))\n"
    "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.3.0\")\n"
    "      (inject tools sandbox))) \n"
@@ -348,6 +348,50 @@
              (admitted ((cdr (assq 'admit surface)) #f #f)))
         (and (pair? admitted)
              (memq 'terminal (map (lambda (spec) (assq-ref spec 'name)) admitted))
+             #t)))))
+
+;; registry.md §Which tools this step admits: "What the model is shown is what it may call."
+;; A schema the surface publishes is what `tool->wire` turns into the request, so the two
+;; shapes have to be the same one. The mismatch this guards against: the surface emitted a
+;; registry entry `(id name . spec)` shape (name = `(name . terminal)`) while `tool->wire`
+;; read `(car tool)` as a symbol — neither the declaration nor the wire. A real request built
+;; from a real surface is the only check that catches it, because a scripted provider never
+;; goes through `tool->wire`.
+(check-that "a real tools surface's schemas serialise into a chat-completion request"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-tools-wire-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/with-tools.scm")))
+      (mkdir temp)
+      (call-with-output-file path (lambda (port) (display *with-tools* port)))
+      (let* ((instance (assembly-load (list 'path path)))
+             (root (assembly-instance-root instance))
+             (tools (ctx-ref root 'eutopia-tools))
+             (surface ((service-ref tools 'surface) 'all))
+             (admitted ((cdr (assq 'admit surface)) #f #f))
+             (schemas ((cdr (assq 'schemas surface)) admitted))
+             (formats (resolve-module '(eutopia llm formats)))
+             (build (module-ref formats 'chat-completion-request))
+             (request (build (list (cons 'endpoint "https://e.invalid/v1")
+                                   (cons 'model "m")
+                                   (cons 'credential "k")
+                                   (cons 'messages '())
+                                   (cons 'tools schemas))))
+             (body (cdr (assq 'body request)))
+             (wire (module-ref formats 'to-json))
+             (wire-body (wire body))
+             (tools-out (cdr (assoc "tools" wire-body)))
+             (first (and (vector? tools-out) (> (vector-length tools-out) 0)
+                         (vector-ref tools-out 0)))
+             (fn (and first (cdr (assoc "function" first)))))
+        ;; Every schema's name is a symbol the surface publishes, and the wire carries it as
+        ;; a string — not a pair, which is what the mismatch produced.
+        (and (pair? schemas)
+             (every (lambda (s) (symbol? (cdr (assq 'name s)))) schemas)
+             (equal? (cdr (assoc "type" first)) "function")
+             (string? (cdr (assoc "name" fn)))
+             (string? (cdr (assoc "description" fn)))
              #t)))))
 
 ;; telemetry.md §Composition: "`telemetry` is named in the composition alongside what it
