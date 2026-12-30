@@ -1437,7 +1437,7 @@
                     (cons 'components
                           (list (list 'component (list 'id 'llm)
                                       (list 'name 'eutopia-llm)
-                                      (list 'version "0.3.0"))))))
+                                      (list 'version "0.3.1"))))))
          (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
          (rows (compose doc)))
@@ -1541,6 +1541,35 @@
                "data: [DONE]\n\n"))
          (deltas (read-stream (open-input-string sse))))
     (equal? (map delta-event deltas) '((text "Hel") (text "lo")))))
+
+;; model.md §Streaming: every OpenAI-compatible stream carries `"content": null` (the first
+;; chunk and the keepalives), and guile-json reads JSON `null` into the symbol `null` — which
+;; is truthy in Scheme, so an `(or (field delta 'content) "")` keeps it and the `string-append`
+;; that assembles the text dies with `(string null)`. The whole streaming path — the default —
+;; was unusable against such an endpoint. The null field is empty, not a crash.
+(check-that "a stream whose delta carries content: null assembles, with the null empty"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":null,\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n"
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"pong\"},\"finish_reason\":null}]}\n\n"
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":null},\"finish_reason\":\"stop\"}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse)))))
+    (equal? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg))
+            '("pong"))))
+
+;; The other three shapes carry the same class of field: a text part that is `null` must read
+;; as empty rather than reach `string-append` as a symbol.
+(check-that "a responses reply whose text part is null reads as empty"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-reply (module-ref fmt 'responses-reply))
+         (msg (read-reply '((output . (((type . "message")
+                                        (content . (((type . "output_text") (text . null)))))))))))
+    (null? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg)))))
 
 
 ;;; ---------------------------------------------------------------------------
