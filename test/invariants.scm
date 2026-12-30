@@ -1561,6 +1561,44 @@
     (equal? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg))
             '("pong"))))
 
+;; model.md §Streaming: a provider may end the stream with a usage chunk whose `choices` is
+;; empty (`"choices": []`) — the token counts ride on it. `delta-event` already guards the
+;; empty list, `assemble-deltas` did not: `(car choices)` on the usage chunk is `(car '())`.
+;; The chunk carries no choice and is skipped, and the text before it still assembles.
+(check-that "a stream's trailing usage chunk with empty choices assembles, not crashes"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"pong\"},\"finish_reason\":null}]}\n\n"
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":null},\"finish_reason\":\"stop\"}]}\n\n"
+               "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"m\",\"choices\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2}}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse)))))
+    (equal? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg))
+            '("pong"))))
+
+;; model.md §Usage: the counts a provider reports are reported, never inferred. The usage chunk
+;; is the only place an OpenAI-compatible stream carries them, and it has no choice at all
+;; (`"choices": []`). The event carries the counts the wire reported — prompt and completion
+;; always, `cache-read` only when a cache count was in the chunk — and a chunk with no usage
+;; field says nothing rather than zero.
+(check-that "a usage chunk's counts become a usage event, cache-read only when reported"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (read-stream (module-ref fmt 'read-stream))
+         (delta-event (module-ref fmt 'delta-event))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n"
+               "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"prompt_tokens_details\":{\"cached_tokens\":7}}}\n\n"
+               "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1}}\n\n"
+               "data: [DONE]\n\n"))
+         (events (filter-map delta-event (read-stream (open-input-string sse)))))
+    (equal? events
+            '((text "hi")
+              ((event . usage) (prompt . 11) (completion . 2) (cache-read . 7))
+              ((event . usage) (prompt . 5) (completion . 1))))))
+
 ;; The other three shapes carry the same class of field: a text part that is `null` must read
 ;; as empty rather than reach `string-append` as a symbol.
 (check-that "a responses reply whose text part is null reads as empty"
