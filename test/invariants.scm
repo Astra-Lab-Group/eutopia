@@ -13,6 +13,7 @@
              (eutopia service)
              (eutopia home)
              (ice-9 format)
+             (ice-9 rdelim)
              (ice-9 receive))
 
 (define passed 0)
@@ -2057,6 +2058,54 @@
              (not (update 4 compact))
              (not (update 5 owned))))
       #f))
+
+;; instance.md §Top-level structure: every example in the reference is a document the
+;; loader reads. The document and the implementation disagreed once — the example nested
+;; the deployment's fields under `instance` while the tables put them at the top level —
+;; and no assertion caught it, because the suite built its documents in code rather than
+;; running the example. This one runs the document.
+(define (doc-ipsitas-blocks path)
+  "The ```scheme blocks in PATH, each as a list of lines."
+  (let ((lines (call-with-input-file path
+                 (lambda (port)
+                   (let loop ((acc '()))
+                     (let ((line (read-line port)))
+                       (if (eof-object? line) (reverse acc) (loop (cons line acc)))))))))
+    (let loop ((rest lines) (in-block #f) (current '()) (blocks '()))
+      (cond
+       ((null? rest)
+        (reverse (if (pair? current) (cons (reverse current) blocks) blocks)))
+       ((and (not in-block) (string-prefix? "```scheme" (string-trim (car rest))))
+        (loop (cdr rest) #t '() blocks))
+       ((and in-block (string-prefix? "```" (string-trim (car rest))))
+        (loop (cdr rest) #f '() (cons (reverse current) blocks)))
+       (in-block
+        (loop (cdr rest) #t (cons (car rest) current) blocks))
+       (else (loop (cdr rest) #f current blocks))))))
+
+(define (read-form-from-lines lines)
+  "The first datum in LINES, read with the ordinary reader."
+  (call-with-input-string (string-join lines "\n") read))
+
+(check-that "every ipsitas example in instance.md is a document the loader reads"
+  (let* ((blocks (doc-ipsitas-blocks "docs/reference/instance.md"))
+         (documents (filter (lambda (form)
+                              (and (pair? form) (eq? (car form) 'ipsitas)))
+                            (map (lambda (block)
+                                   (catch #t
+                                     (lambda () (read-form-from-lines block))
+                                     (lambda (key . args) #f)))
+                                 blocks)))
+         (normalise (module-ref (resolve-module '(eutopia loader)) 'loader-normalise)))
+    (and (pair? documents)
+         ;; each example reads as an ipsitas and keeps its own name at the top level
+         (every (lambda (doc)
+                  (let ((fields (normalise doc)))
+                    (and (pair? fields)
+                         (pair? (assq 'name fields))
+                         (pair? (assq 'role fields)))))
+                documents)
+         #t)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
