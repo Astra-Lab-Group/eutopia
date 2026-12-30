@@ -62,6 +62,18 @@
                        alist))))
     (and p (cdr p))))
 
+;; guile-json reads JSON `null` into the symbol `null`, not #f — and a symbol is truthy in
+;; Scheme, so `(or (field delta 'content) "")` keeps it and the next `string-append` dies with
+;; `(string null)`. Every OpenAI-compatible stream carries `"content": null` (the first chunk
+;; and the keepalives), so this is the common case, not an edge. A field that is meant to be a
+;; string is read through here.
+(define (json-string value)
+  "VALUE as a string: a JSON null (the symbol `null') and #f are empty."
+  (cond ((string? value) value)
+        ((eq? value 'null) "")
+        ((eq? value #f) "")
+        (else (format #f "~a" value))))
+
 ;; model.md §Providers: `chat-completion` fixes the path `/chat/completions`, sends messages
 ;; with roles, and carries the credential in an `Authorization` header. Which path to send to is
 ;; part of what the format fixes, so the entry's endpoint travels here rather than being
@@ -273,7 +285,7 @@ show text while the model is still producing it."
      (else
       (let* ((choices (as-list (field (car rest) 'choices)))
              (delta (field (car choices) 'delta))
-             (piece (or (field delta 'content) ""))
+             (piece (json-string (field delta 'content)))
              (call-deltas (as-list (field delta 'tool_calls))))
         (loop (cdr rest)
               (string-append text piece)
@@ -424,8 +436,9 @@ show text while the model is still producing it."
   (let* ((output (as-list (field wire 'output)))
          (texts (apply append
                        (map (lambda (item)
-                              (map (lambda (part) (or (field part 'text) ""))
-                                   (as-list (field item 'content))))
+                              (filter (lambda (s) (not (string-null? s)))
+                                      (map (lambda (part) (json-string (field part 'text)))
+                                           (as-list (field item 'content)))))
                             (filter (lambda (i) (equal? (field i 'type) "message")) output)))))
     (llm-message (list 'role 'assistant)
                  (list 'content (if (null? texts) '()
@@ -497,7 +510,8 @@ show text while the model is still producing it."
 (define (anthropic-reply wire)
   (let* ((blocks (as-list (field wire 'content)))
          (texts (filter-map (lambda (b) (and (equal? (field b 'type) "text")
-                                             (field b 'text)))
+                                             (let ((s (json-string (field b 'text))))
+                                               (and (not (string-null? s)) s))))
                             blocks))
          (calls (filter-map (lambda (b)
                               (and (equal? (field b 'type) "tool_use")
@@ -576,7 +590,9 @@ show text while the model is still producing it."
   (let* ((candidates (as-list (field wire 'candidates)))
          (content (and (pair? candidates) (field (car candidates) 'content)))
          (parts (as-list (and content (field content 'parts))))
-         (texts (filter-map (lambda (p) (field p 'text)) parts))
+         (texts (filter-map (lambda (p) (let ((s (json-string (field p 'text))))
+                                          (and (not (string-null? s)) s)))
+                            parts))
          (calls (filter-map (lambda (p)
                               (let ((fc (field p 'functionCall)))
                                 (and fc
