@@ -1579,6 +1579,84 @@
     (equal? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg))
             '("pong"))))
 
+;; model.md §Streaming: a streamed tool call arrives in pieces — the first delta carries the
+;; call's index, id and the function's name; `function.arguments` is a JSON *string* split
+;; across deltas and must be concatenated by index and parsed. Hard-coding the arguments to
+;; `'()` (or dropping a delta that carries only more of the string) leaves the loop with a
+;; call whose arguments are empty: the terminal tool reads `command` out of the alist and
+;; gets `#f`, and the run fails with nothing to say.
+(check-that "a streamed tool call's arguments are accumulated by index and parsed"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"command\\\":\\\"ls\\\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse))))
+         (calls (filter-map (module-ref llm 'block-tool-call)
+                            ((module-ref llm 'message-content) msg)))
+         (call (and (pair? calls) (car calls))))
+    (equal? (list (assq-ref call 'id) (assq-ref call 'name) (assq-ref call 'arguments))
+            '("call_1" terminal ((command . "ls"))))))
+
+;; A call with no arguments at all stays empty rather than inventing one, and two calls in one
+;; stream keep their own ids, names and argument strings.
+(check-that "two streamed calls keep their own arguments, and a call with none stays empty"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"{\\\"command\\\":\\\"ls\\\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"c2\",\"type\":\"function\",\"function\":{\"name\":\"todo\"}}]}}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse))))
+         (calls (filter-map (module-ref llm 'block-tool-call)
+                            ((module-ref llm 'message-content) msg))))
+    (equal? (map (lambda (c) (list (assq-ref c 'id) (assq-ref c 'name) (assq-ref c 'arguments)))
+                 calls)
+            '(("c1" terminal ((command . "ls"))) ("c2" todo ())))))
+
+;; model.md §One vocabulary: a tool call's arguments are "an association list of argument
+;; names to values" (agent-loop's `call-arguments-of`), and every tool reads one with `assq`
+;; on a symbol — `(assq 'command arguments)` in the terminal tool. guile-json answers **string**
+;; keys, so a reader that hands the parsed object straight through leaves the executor with a
+;; call whose every field lookup misses: the terminal tool gets `command` = #f and the run
+;; fails with nothing to say. The keys are symbols by the time the loop sees them, on the
+;; streaming path and the non-streaming reader alike, and a nested object or array keeps its
+;; shape (object → alist, array → list).
+(check-that "a tool call's argument keys are symbols on both readers, nested values kept"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-reply (module-ref fmt 'chat-completion-reply))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (streamed (string-append
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"files\",\"arguments\":\"{\\\"path\\\":\\\"/tmp/x\\\",\\\"replacements\\\":[{\\\"old\\\":\\\"a\\\",\\\"new\\\":\\\"b\\\"}]}\"}}]}}]}\n\n"
+                    "data: [DONE]\n\n"))
+         (non-streamed '((choices . (((message . ((tool_calls . (((id . "c1")
+                                                             (function . ((name . "files")
+                                                                          (arguments . "{\"path\":\"/tmp/x\",\"replacements\":[{\"old\":\"a\",\"new\":\"b\"}]}")))))))))))))
+         (calls-of (lambda (msg)
+                     (filter-map (module-ref llm 'block-tool-call)
+                                 ((module-ref llm 'message-content) msg))))
+         (args-of (lambda (calls) (assq-ref (car calls) 'arguments)))
+         (streamed-args (args-of (calls-of (assemble-deltas (read-stream (open-input-string streamed))))))
+         (non-streamed-args (args-of (calls-of (read-reply non-streamed)))))
+    (and (equal? streamed-args non-streamed-args)
+         (equal? (assq 'path streamed-args) (cons 'path "/tmp/x"))
+         ;; A nested object's keys are symbols too, and an array is a list of alists.
+         (let ((reps (assq 'replacements streamed-args)))
+           (and (pair? reps)
+                (list? (cdr reps))
+                (equal? (assq 'old (car (cdr reps))) (cons 'old "a"))
+                (equal? (assq 'new (car (cdr reps))) (cons 'new "b")))))))
+
 ;; model.md §Usage: the counts a provider reports are reported, never inferred. The usage chunk
 ;; is the only place an OpenAI-compatible stream carries them, and it has no choice at all
 ;; (`"choices": []`). The event carries the counts the wire reported — prompt and completion
