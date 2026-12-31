@@ -92,8 +92,8 @@
     (call-with-output-file doc
       (lambda (port)
         (display (string-append
-                  "(eutopia\n"
-                  "  (instance (name \"sandbox-acceptance\") (role executor))\n"
+                  "(ipsitas\n"
+                  "  (name \"sandbox-acceptance\") (role executor)\n"
                   "  (profile standard)\n"
                   "  (patch\n"
                   "    (component (id llm)\n"

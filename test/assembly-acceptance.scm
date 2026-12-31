@@ -34,10 +34,10 @@
   (append (list 'component (list 'id id) (list 'name name))
           rest))
 
-;;; instance.md: a missing `instance` is a construction error. Every document here names the
-;;; deployment it describes, so the fixtures do too.
+;;; instance.md §Top-level structure: a missing `name` is a construction error. Every
+;;; document here names the deployment it describes, so the fixtures do too.
 (define (a-document . forms)
-  (cons (list 'instance (list 'name "probe") (list 'role 'executor)) forms))
+  (append (list (list 'name "probe") (list 'role 'executor)) forms))
 
 ;;; ---------------------------------------------------------------------------
 ;;; A document names a profile, and the profile names bundles.
@@ -101,7 +101,7 @@
 (check-that "a composed row's effect body runs, and what it provides is reachable"
   (let* ((rows (composition-compose
                 (a-document (cons 'components
-                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.3.0")))))))
+                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.3.3")))))))
          (instance (assembly-start rows))
          (root (assembly-instance-root instance)))
     (let ((service (ctx-ref root 'eutopia-llm)))
@@ -133,13 +133,13 @@
                              "/eutopia-assembly-" (number->string (getpid)) ".scm")))
     (call-with-output-file file
       (lambda (port)
-        (write '(eutopia
-                 (instance (name "assembly") (role executor))
+        (write '(ipsitas
+                (name "assembly") (role executor)
                  (components
                   (component (id session) (name eutopia-session) (version "0.2.0"))
                   (component (id agent) (name eutopia-agent) (version "0.1.0"))
                   (component (id loop) (name eutopia-agent-loop) (version "0.2.0"))
-                  (component (id llm) (name eutopia-llm) (version "0.3.0")
+                  (component (id llm) (name eutopia-llm) (version "0.3.3")
                              (config ((format scripted) (model "scripted-model")
                                       (endpoint "memory://") (window 200000)))))) port)))
     (dynamic-wind

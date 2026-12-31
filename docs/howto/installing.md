@@ -54,8 +54,8 @@ The smallest instance that answers a task. It names five components: the record,
 the loop, the model, and the shell.
 
 ```scheme
-(eutopia
-  (instance (name "local") (role executor))
+(ipsitas
+  (name "local") (role executor)
   (components
     (component (id session) (name eutopia-session)    (version "0.1.0"))
     (component (id agent)   (name eutopia-agent)      (version "0.1.0"))

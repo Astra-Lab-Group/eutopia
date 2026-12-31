@@ -290,8 +290,8 @@
                  (read-vocabulary-file vocabulary))
     (call-with-output-file document
       (lambda (port)
-        (write '(eutopia
-                 (instance (name "probe") (role executor))
+        (write '(ipsitas
+                (name "probe") (role executor)
                  (profile standard)
                  (patch (component (id llm)
                                    (config ((format scripted)
@@ -603,8 +603,8 @@
     (setenv "NORMA_PRINCIPLES" principles)
     (call-with-output-file document
       (lambda (port)
-        (write '(eutopia
-                 (instance (name "probe") (role executor))
+        (write '(ipsitas
+                (name "probe") (role executor)
                  (profile standard)
                  (patch (component (id llm)
                                    (config ((format scripted)
