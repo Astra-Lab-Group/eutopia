@@ -54,9 +54,15 @@ complete document is one message.
 | Item | Value |
 |:--|:--|
 | Transport | Standard streams, a Unix stream socket or a WebSocket |
-| Encoding | XML, one complete document per message (SXML in Scheme) |
+| Encoding | XML, one complete document per message (SXML in Scheme), in UTF-8 |
 | Direction | Bidirectional; the server may also issue requests |
 | Standard error | Diagnostics, not part of the protocol |
+
+**The wire is UTF-8.** A document carries the text as written — a message from a Chinese
+reader, an emoji, an accented letter — and XML's own metacharacters are escaped rather than
+breaking the document. A process whose environment names no locale must still write UTF-8:
+Guile takes a port's encoding from the locale at the moment the port is opened, and a process
+on `ANSI_X3.4-1968` turns every character above U+007F into `?` before anything reads it back.
 
 **Attributes are the envelope; elements are the content.** The only attribute a message
 carries is `id` — which reply answers which request — and the namespace declaration on the

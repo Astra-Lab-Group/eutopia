@@ -198,6 +198,38 @@
         ((list? value) value)
         (else '())))
 
+;; The accumulated argument string as the association list the model produced.
+;;
+;; `json-string->scm` answers **string** keys (`(("command" . "ls"))`), and every tool reads its
+;; arguments with `assq` on a symbol (`(assq 'command arguments)`), so a call whose keys stayed
+;; strings reaches the executor with every field it looks up absent — the terminal tool reads
+;; `command` and gets `#f`. The keys are symbols here, the shape registry.md writes:
+;; `(arguments ((command . "echo hi")))`. A nested object is converted the same way, and an
+;; array (a vector from the reader) becomes a list, because a tool reading `replacements` or
+;; `choices` expects the list shape the rest of the harness uses.
+;;
+;; A call whose arguments never arrived parses to the empty list, which is what a tool with no
+;; required arguments takes; a string that is not JSON is passed as it came, which is what the
+;; non-streaming reader does with `json-string->scm` too.
+(define (arguments-of text)
+  (if (or (not (string? text)) (string-null? text))
+      '()
+      (catch #t
+        (lambda () (arguments-keys->symbols (json-string->scm text)))
+        (lambda (key . args) text))))
+
+(define (arguments-keys->symbols value)
+  "VALUE as the harness reads it: object keys are symbols, arrays are lists."
+  (cond ((vector? value) (map arguments-keys->symbols (vector->list value)))
+        ((and (pair? value) (list? value)
+              (every (lambda (e) (and (pair? e) (string? (car e)))) value))
+         (map (lambda (p) (cons (string->symbol (car p))
+                                (arguments-keys->symbols (cdr p))))
+              value))
+        ((pair? value) (cons (arguments-keys->symbols (car value))
+                             (arguments-keys->symbols (cdr value))))
+        (else value)))
+
 ;; ---------------------------------------------------------------------------
 ;; The reply
 ;; ---------------------------------------------------------------------------
@@ -222,7 +254,7 @@
                      (tool-call-block
                       (list 'id (field call 'id))
                       (list 'name (string->symbol (field fn 'name)))
-                      (list 'arguments (json-string->scm (field fn 'arguments))))))
+                      (list 'arguments (arguments-of (field fn 'arguments))))))
                  (as-list calls)))))))
 
 ;; ---------------------------------------------------------------------------
@@ -296,6 +328,14 @@ show text while the model is still producing it."
 ;; A delta carries a piece of one choice: part of a text, or part of a tool call named by its
 ;; index. Assembling them is this module's work so the loop is given one message rather than a
 ;; sequence it would have to understand.
+;;
+;; A streamed tool call arrives in pieces: the first delta carries the call's `index`, its
+;; `id` and the function's `name`; the arguments are a JSON *string* that is split across
+;; deltas and must be concatenated by index before it is parsed. A delta that only carries
+;; more arguments has no `id` and no `name` — dropping it (or hard-coding the arguments to
+;; `'()`) leaves the loop with a call whose arguments are empty, and a tool that reads its
+;; arguments then fails with nothing to say. The argument string is parsed once, at the end,
+;; the way the non-streaming reader does (`json-string->scm`), so both paths agree.
 (define (assemble-deltas deltas)
   (let loop ((rest deltas) (text "") (calls '()))
     (cond
@@ -306,10 +346,14 @@ show text while the model is still producing it."
              (append
               (if (string-null? text) '() (list (text-block text)))
               (map (lambda (c)
-                     (tool-call-block
-                      (list 'id (car c))
-                      (list 'name (string->symbol (cdr c)))
-                      (list 'arguments '())))
+                     ;; The accumulator's tuple is `(index id name args)`.
+                     (let ((id (cadr c))
+                           (name (caddr c))
+                           (args (cadddr c)))
+                       (tool-call-block
+                        (list 'id id)
+                        (list 'name (string->symbol name))
+                        (list 'arguments (arguments-of args)))))
                    (reverse calls))))))
      (else
       (let ((choices (as-list (field (car rest) 'choices))))
@@ -324,11 +368,29 @@ show text while the model is still producing it."
               (loop (cdr rest)
                     (string-append text piece)
                     (fold (lambda (tc acc)
-                            (let* ((fn (field tc 'function))
+                            ;; One call accumulates under its index: `(index id name args)`.
+                            ;; A delta may carry only some of the fields — a later one may
+                            ;; bring more of `arguments` and nothing else.
+                            (let* ((index (field tc 'index))
+                                   (fn (field tc 'function))
                                    (name (field fn 'name))
-                                   (id (field tc 'id)))
-                              (cond ((and id name) (cons (cons id name) acc))
-                                    (else acc))))
+                                   (id (field tc 'id))
+                                   (args (field fn 'arguments))
+                                   (at (or (and (number? index) index) 0))
+                                   (found (assoc at acc))
+                                   (prev-id (and found (cadr found)))
+                                   (prev-name (and found (caddr found)))
+                                   (prev-args (and found (cadddr found))))
+                              (if (or id name (string? args))
+                                  (cons (list at
+                                              (or id prev-id)
+                                              (or name prev-name)
+                                              (string-append (or prev-args "")
+                                                             (json-string args)))
+                                        (filter (lambda (e) (not (and (number? (car e))
+                                                                      (= (car e) at))))
+                                                acc))
+                                  acc)))
                           calls
                           call-deltas)))))))))
 
@@ -552,7 +614,7 @@ show text while the model is still producing it."
                                    (tool-call-block
                                     (list 'id (field b 'id))
                                     (list 'name (string->symbol (field b 'name)))
-                                    (list 'arguments (field b 'input)))))
+                                    (list 'arguments (arguments-keys->symbols (field b 'input))))))
                             blocks)))
     (llm-message (list 'role 'assistant)
                  (list 'content (append
@@ -633,7 +695,7 @@ show text while the model is still producing it."
                                      (tool-call-block
                                       (list 'id (or (field fc 'name) "call"))
                                       (list 'name (string->symbol (field fc 'name)))
-                                      (list 'arguments (field fc 'args))))))
+                                      (list 'arguments (arguments-keys->symbols (field fc 'args)))))))
                             parts)))
     (llm-message (list 'role 'assistant)
                  (list 'content (append
