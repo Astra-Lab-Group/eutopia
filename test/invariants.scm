@@ -13,6 +13,7 @@
              (eutopia service)
              (eutopia home)
              (ice-9 format)
+             (ice-9 rdelim)
              (ice-9 receive))
 
 (define passed 0)
@@ -134,9 +135,9 @@
              ;; made this assertion pass or fail with the weather.
              (_fixture (with-output-to-file "/tmp/eutopia-missing-provider.scm"
                          (lambda ()
-                           (write '((instance (name probe) (role executor))
-                                    (components
-                                     (component (id llm)
+                           (write '(ipsitas (name probe) (role executor)
+                                     (components
+                                      (component (id llm)
                                                 (name eutopia-llm)
                                                 (version "0.1.0")
                                                 (inject ghost))))))))
@@ -175,7 +176,7 @@
              (write* (module-ref ed 'config-manager-write))
              (set* (module-ref ed 'config-manager-set))
              (p "/tmp/eutopia-invariants-instance.scm")
-             (doc '(eutopia (instance (name "t") (role executor))
+             (doc '(ipsitas (name "t") (role executor)
                             (components (component (id llm) (name eutopia-llm)))))
              (changed (set* doc (list 'key 'policy) (list 'value '((x 1))))))
         (when (file-exists? p) (delete-file p))
@@ -203,7 +204,7 @@
              (service (module-ref ed 'config-manager-service))
              (write* (module-ref ed 'config-manager-write))
              (p "/tmp/eutopia-invariants-doc-path.scm")
-             (doc '(eutopia (instance (name "t") (role executor))
+             (doc '(ipsitas (name "t") (role executor)
                             (components (component (id llm) (name eutopia-llm)))))
              (ctx (root-context)))
         (when (file-exists? p) (delete-file p))
@@ -215,8 +216,7 @@
           ;; a read naming no path answers the deployment's document
           (and (equal? back doc)
                ;; a write naming no path lands on the same document
-               (begin ((service-ref svc 'write)
-                       (cons 'eutopia (cdr doc)))
+               (begin ((service-ref svc 'write) doc)
                       (equal? ((service-ref svc 'read)) doc)))))
       #f))
 
@@ -1433,11 +1433,11 @@
   (component-contract-holds? '(eutopia assembly)))
 
 (check-that "a document naming components directly composes to those rows"
-  (let* ((doc (list (list 'instance (list 'name "probe") (list 'role 'executor))
+  (let* ((doc (list (list 'name "probe") (list 'role 'executor)
                     (cons 'components
                           (list (list 'component (list 'id 'llm)
                                       (list 'name 'eutopia-llm)
-                                      (list 'version "0.3.0"))))))
+                                      (list 'version "0.3.3"))))))
          (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
          (rows (compose doc)))
@@ -1447,7 +1447,7 @@
 (check-that "a profile expands to its bundles' rows, in the order the bundles are listed"
   (let* ((compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-name (module-ref (resolve-module '(eutopia composition)) 'composition-row-name))
-         (rows (compose (list (list 'instance (list 'name "probe") (list 'role 'executor))
+         (rows (compose (list (list 'name "probe") (list 'role 'executor)
                               (list 'profile 'base)))))
     (and (pair? rows)
          ;; The base bundle's first row is the session, which every deployment needs.
@@ -1459,7 +1459,7 @@
          (row-config (module-ref (resolve-module '(eutopia composition)) 'composition-row-config))
          ;; The base bundle's llm row carries no config. The patch adds one; the row it
          ;; lands on is the bundle's, so the field proves the patch reached it.
-         (doc (list (list 'instance (list 'name "probe") (list 'role 'executor))
+         (doc (list (list 'name "probe") (list 'role 'executor)
                     (list 'profile 'base)
                     (cons 'patch (list (list 'component
                                              (list 'id 'llm)
@@ -1473,7 +1473,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component (list 'id 'x)
                                               (list 'name 'eutopia-does-not-exist)
@@ -1496,7 +1496,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor)))))
+                      (list (list 'name "probe") (list 'role 'executor))))
                    (lambda (key . args) key))))
     (eq? outcome 'composition-no-components)))
 
@@ -1504,7 +1504,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component (list 'id 'llm)
                                               (list 'name 'eutopia-llm)
@@ -1516,7 +1516,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components (list (list 'component (list 'id 'a)
                                                          (list 'name 'eutopia-session)
                                                          (list 'version "0.1.0"))))
@@ -1542,6 +1542,151 @@
          (deltas (read-stream (open-input-string sse))))
     (equal? (map delta-event deltas) '((text "Hel") (text "lo")))))
 
+;; model.md §Streaming: every OpenAI-compatible stream carries `"content": null` (the first
+;; chunk and the keepalives), and guile-json reads JSON `null` into the symbol `null` — which
+;; is truthy in Scheme, so an `(or (field delta 'content) "")` keeps it and the `string-append`
+;; that assembles the text dies with `(string null)`. The whole streaming path — the default —
+;; was unusable against such an endpoint. The null field is empty, not a crash.
+(check-that "a stream whose delta carries content: null assembles, with the null empty"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":null,\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n"
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"pong\"},\"finish_reason\":null}]}\n\n"
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":null},\"finish_reason\":\"stop\"}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse)))))
+    (equal? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg))
+            '("pong"))))
+
+;; model.md §Streaming: a provider may end the stream with a usage chunk whose `choices` is
+;; empty (`"choices": []`) — the token counts ride on it. `delta-event` already guards the
+;; empty list, `assemble-deltas` did not: `(car choices)` on the usage chunk is `(car '())`.
+;; The chunk carries no choice and is skipped, and the text before it still assembles.
+(check-that "a stream's trailing usage chunk with empty choices assembles, not crashes"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"pong\"},\"finish_reason\":null}]}\n\n"
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":null},\"finish_reason\":\"stop\"}]}\n\n"
+               "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"m\",\"choices\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2}}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse)))))
+    (equal? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg))
+            '("pong"))))
+
+;; model.md §Streaming: a streamed tool call arrives in pieces — the first delta carries the
+;; call's index, id and the function's name; `function.arguments` is a JSON *string* split
+;; across deltas and must be concatenated by index and parsed. Hard-coding the arguments to
+;; `'()` (or dropping a delta that carries only more of the string) leaves the loop with a
+;; call whose arguments are empty: the terminal tool reads `command` out of the alist and
+;; gets `#f`, and the run fails with nothing to say.
+(check-that "a streamed tool call's arguments are accumulated by index and parsed"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"command\\\":\\\"ls\\\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse))))
+         (calls (filter-map (module-ref llm 'block-tool-call)
+                            ((module-ref llm 'message-content) msg)))
+         (call (and (pair? calls) (car calls))))
+    (equal? (list (assq-ref call 'id) (assq-ref call 'name) (assq-ref call 'arguments))
+            '("call_1" terminal ((command . "ls"))))))
+
+;; A call with no arguments at all stays empty rather than inventing one, and two calls in one
+;; stream keep their own ids, names and argument strings.
+(check-that "two streamed calls keep their own arguments, and a call with none stays empty"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"{\\\"command\\\":\\\"ls\\\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"c2\",\"type\":\"function\",\"function\":{\"name\":\"todo\"}}]}}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse))))
+         (calls (filter-map (module-ref llm 'block-tool-call)
+                            ((module-ref llm 'message-content) msg))))
+    (equal? (map (lambda (c) (list (assq-ref c 'id) (assq-ref c 'name) (assq-ref c 'arguments)))
+                 calls)
+            '(("c1" terminal ((command . "ls"))) ("c2" todo ())))))
+
+;; model.md §One vocabulary: a tool call's arguments are "an association list of argument
+;; names to values" (agent-loop's `call-arguments-of`), and every tool reads one with `assq`
+;; on a symbol — `(assq 'command arguments)` in the terminal tool. guile-json answers **string**
+;; keys, so a reader that hands the parsed object straight through leaves the executor with a
+;; call whose every field lookup misses: the terminal tool gets `command` = #f and the run
+;; fails with nothing to say. The keys are symbols by the time the loop sees them, on the
+;; streaming path and the non-streaming reader alike, and a nested object or array keeps its
+;; shape (object → alist, array → list).
+(check-that "a tool call's argument keys are symbols on both readers, nested values kept"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-reply (module-ref fmt 'chat-completion-reply))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (streamed (string-append
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"files\",\"arguments\":\"{\\\"path\\\":\\\"/tmp/x\\\",\\\"replacements\\\":[{\\\"old\\\":\\\"a\\\",\\\"new\\\":\\\"b\\\"}]}\"}}]}}]}\n\n"
+                    "data: [DONE]\n\n"))
+         (non-streamed '((choices . (((message . ((tool_calls . (((id . "c1")
+                                                             (function . ((name . "files")
+                                                                          (arguments . "{\"path\":\"/tmp/x\",\"replacements\":[{\"old\":\"a\",\"new\":\"b\"}]}")))))))))))))
+         (calls-of (lambda (msg)
+                     (filter-map (module-ref llm 'block-tool-call)
+                                 ((module-ref llm 'message-content) msg))))
+         (args-of (lambda (calls) (assq-ref (car calls) 'arguments)))
+         (streamed-args (args-of (calls-of (assemble-deltas (read-stream (open-input-string streamed))))))
+         (non-streamed-args (args-of (calls-of (read-reply non-streamed)))))
+    (and (equal? streamed-args non-streamed-args)
+         (equal? (assq 'path streamed-args) (cons 'path "/tmp/x"))
+         ;; A nested object's keys are symbols too, and an array is a list of alists.
+         (let ((reps (assq 'replacements streamed-args)))
+           (and (pair? reps)
+                (list? (cdr reps))
+                (equal? (assq 'old (car (cdr reps))) (cons 'old "a"))
+                (equal? (assq 'new (car (cdr reps))) (cons 'new "b")))))))
+
+;; model.md §Usage: the counts a provider reports are reported, never inferred. The usage chunk
+;; is the only place an OpenAI-compatible stream carries them, and it has no choice at all
+;; (`"choices": []`). The event carries the counts the wire reported — prompt and completion
+;; always, `cache-read` only when a cache count was in the chunk — and a chunk with no usage
+;; field says nothing rather than zero.
+(check-that "a usage chunk's counts become a usage event, cache-read only when reported"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (read-stream (module-ref fmt 'read-stream))
+         (delta-event (module-ref fmt 'delta-event))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\n"
+               "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2,\"prompt_tokens_details\":{\"cached_tokens\":7}}}\n\n"
+               "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1}}\n\n"
+               "data: [DONE]\n\n"))
+         (events (filter-map delta-event (read-stream (open-input-string sse)))))
+    (equal? events
+            '((text "hi")
+              ((event . usage) (prompt . 11) (completion . 2) (cache-read . 7))
+              ((event . usage) (prompt . 5) (completion . 1))))))
+
+;; The other three shapes carry the same class of field: a text part that is `null` must read
+;; as empty rather than reach `string-append` as a symbol.
+(check-that "a responses reply whose text part is null reads as empty"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-reply (module-ref fmt 'responses-reply))
+         (msg (read-reply '((output . (((type . "message")
+                                        (content . (((type . "output_text") (text . null)))))))))))
+    (null? (filter-map (module-ref llm 'block-text) ((module-ref llm 'message-content) msg)))))
+
 
 ;;; ---------------------------------------------------------------------------
 ;;; ---------------------------------------------------------------------------
@@ -1555,7 +1700,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'llm)
@@ -1568,7 +1713,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'llm)
@@ -1581,7 +1726,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'llm)
@@ -1595,7 +1740,7 @@
   (let ((outcome (catch #t
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component
                                               (list 'id 'nope)
@@ -1639,7 +1784,7 @@
   (catch #t
     (lambda ()
       ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-       (list (list 'instance (list 'name "probe") (list 'role 'executor))
+       (list (list 'name "probe") (list 'role 'executor)
              (cons 'components
                    (list (list 'component (list 'id 'llm)
                                (list 'name 'eutopia-llm) pin))))))
@@ -1669,7 +1814,7 @@
   (let ((payload (catch 'composition-missing
                    (lambda ()
                      ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-                      (list (list 'instance (list 'name "probe") (list 'role 'executor))
+                      (list (list 'name "probe") (list 'role 'executor)
                             (cons 'components
                                   (list (list 'component (list 'id 'nope)
                                               (list 'name 'eutopia-nothing)
@@ -1689,7 +1834,7 @@
 ;;; module name does not follow the rule resolves through the distribution's statement.
 (check-that "a component whose module is named differently resolves through the distribution"
   (let ((rows ((module-ref (resolve-module '(eutopia composition)) 'composition-compose)
-               (list (list 'instance (list 'name "probe") (list 'role 'executor))
+               (list (list 'name "probe") (list 'role 'executor)
                      (cons 'components
                            (list (list 'component (list 'id 'sandbox)
                                        (list 'name 'eutopia-sandbox)
@@ -2058,6 +2203,54 @@
              (not (update 4 compact))
              (not (update 5 owned))))
       #f))
+
+;; instance.md §Top-level structure: every example in the reference is a document the
+;; loader reads. The document and the implementation disagreed once — the example nested
+;; the deployment's fields under `instance` while the tables put them at the top level —
+;; and no assertion caught it, because the suite built its documents in code rather than
+;; running the example. This one runs the document.
+(define (doc-ipsitas-blocks path)
+  "The ```scheme blocks in PATH, each as a list of lines."
+  (let ((lines (call-with-input-file path
+                 (lambda (port)
+                   (let loop ((acc '()))
+                     (let ((line (read-line port)))
+                       (if (eof-object? line) (reverse acc) (loop (cons line acc)))))))))
+    (let loop ((rest lines) (in-block #f) (current '()) (blocks '()))
+      (cond
+       ((null? rest)
+        (reverse (if (pair? current) (cons (reverse current) blocks) blocks)))
+       ((and (not in-block) (string-prefix? "```scheme" (string-trim (car rest))))
+        (loop (cdr rest) #t '() blocks))
+       ((and in-block (string-prefix? "```" (string-trim (car rest))))
+        (loop (cdr rest) #f '() (cons (reverse current) blocks)))
+       (in-block
+        (loop (cdr rest) #t (cons (car rest) current) blocks))
+       (else (loop (cdr rest) #f current blocks))))))
+
+(define (read-form-from-lines lines)
+  "The first datum in LINES, read with the ordinary reader."
+  (call-with-input-string (string-join lines "\n") read))
+
+(check-that "every ipsitas example in instance.md is a document the loader reads"
+  (let* ((blocks (doc-ipsitas-blocks "docs/reference/instance.md"))
+         (documents (filter (lambda (form)
+                              (and (pair? form) (eq? (car form) 'ipsitas)))
+                            (map (lambda (block)
+                                   (catch #t
+                                     (lambda () (read-form-from-lines block))
+                                     (lambda (key . args) #f)))
+                                 blocks)))
+         (normalise (module-ref (resolve-module '(eutopia loader)) 'loader-normalise)))
+    (and (pair? documents)
+         ;; each example reads as an ipsitas and keeps its own name at the top level
+         (every (lambda (doc)
+                  (let ((fields (normalise doc)))
+                    (and (pair? fields)
+                         (pair? (assq 'name fields))
+                         (pair? (assq 'role fields)))))
+                documents)
+         #t)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

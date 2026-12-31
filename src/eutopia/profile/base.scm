@@ -18,7 +18,7 @@
                (inject session))
     (component (id llm)
                (name eutopia-llm)
-               (version "0.3.0"))
+               (version "0.3.3"))
     (component (id agent)
                (name eutopia-agent)
                (version "0.1.0")

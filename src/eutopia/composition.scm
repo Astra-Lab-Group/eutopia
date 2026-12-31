@@ -146,12 +146,11 @@
   "The rows the document's profile or components produce, in order."
   (let ((profile (document-value doc 'profile))
         (direct (document-rows doc)))
-    ;; instance.md §Top-level structure: "A missing `instance` or `components` is a
-    ;; construction error." A document that names no ipsitas describes no deployment, and
-    ;; composing it would assemble an instance nobody asked for.
-    (unless (document-field doc 'instance)
+    ;; instance.md §Top-level structure: a document that names no `name` describes no
+    ;; deployment, and composing it would assemble an instance nobody asked for.
+    (unless (document-field doc 'name)
       (throw 'composition-no-instance
-             "a document names no `instance`"))
+             "a document names no `name'"))
     ;; assembly.md §Composition: "components and profile are alternatives", and writing both
     ;; describes the same thing twice.
     (when (and profile (pair? direct))
@@ -477,7 +476,7 @@
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-composition))
-(define (component-version) "0.2.1")
+(define (component-version) "0.2.2")
 
 (define (composition-service)
   "What a consumer of this component may call. Composition is a function, so the service is

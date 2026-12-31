@@ -13,14 +13,14 @@
   en: d7efbad9266f0f09
   zh: 05888221b84d8556
 /4/4:  # Instance › Three things a deployment decides
-  en: b5755c680c90b61c
-  zh: f8c5243e06477573
+  en: ce4db2597444dc20
+  zh: 1d94c7aba3708e04
 /5/5:  # Instance › Top-level structure
-  en: 375b65b45a88d662
-  zh: e280f5595cbd3da5
-/6/6:  # Instance › `instance`
-  en: 90536a0718780fd4
-  zh: 5ff0ff26051e4444
+  en: 060348d2643ad47e
+  zh: 9777b5d1b09ac883
+/6/6:  # Instance › `name`, `role` and `persona`
+  en: 5c26b6c80eb6329c
+  zh: 7426cfccc1a34b81
 /7/7:  # Instance › `components`
   en: 98eaad71b73088e1
   zh: 7e1fe019fb7467bd

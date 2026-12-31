@@ -62,6 +62,18 @@
                        alist))))
     (and p (cdr p))))
 
+;; guile-json reads JSON `null` into the symbol `null`, not #f — and a symbol is truthy in
+;; Scheme, so `(or (field delta 'content) "")` keeps it and the next `string-append` dies with
+;; `(string null)`. Every OpenAI-compatible stream carries `"content": null` (the first chunk
+;; and the keepalives), so this is the common case, not an edge. A field that is meant to be a
+;; string is read through here.
+(define (json-string value)
+  "VALUE as a string: a JSON null (the symbol `null') and #f are empty."
+  (cond ((string? value) value)
+        ((eq? value 'null) "")
+        ((eq? value #f) "")
+        (else (format #f "~a" value))))
+
 ;; model.md §Providers: `chat-completion` fixes the path `/chat/completions`, sends messages
 ;; with roles, and carries the credential in an `Authorization` header. Which path to send to is
 ;; part of what the format fixes, so the entry's endpoint travels here rather than being
@@ -136,11 +148,16 @@
                  (cons 'tool_calls (array (map tool-call->wire calls))))))))
 
 (define (tool->wire tool)
-  (list (cons 'type "function")
-        (cons 'function
-              (list (cons 'name (symbol->string (car tool)))
-                    (cons 'description (field (cdr tool) 'description))
-                    (cons 'parameters (field (cdr tool) 'parameters))))))
+  ;; A declaration is an alist — what a surface's `schemas` publishes: name, description and
+  ;; parameters. The wire carries exactly those three; the rest of a declaration (result,
+  ;; when, timeout-ms, execute) is the registry's own and is not a wire field. The name is
+  ;; read through `field`, not `(car tool)`: a declaration is keyed, not a pair.
+  (let ((name (field tool 'name)))
+    (list (cons 'type "function")
+          (cons 'function
+                (list (cons 'name (if (symbol? name) (symbol->string name) name))
+                      (cons 'description (or (field tool 'description) ""))
+                      (cons 'parameters (or (field tool 'parameters) '())))))))
 
 ;; guile-json reads an object from an alist and an array from a vector, and it infers neither.
 ;; The request is written as a readable alist, so where an array is meant it is wrapped and this
@@ -181,6 +198,38 @@
         ((list? value) value)
         (else '())))
 
+;; The accumulated argument string as the association list the model produced.
+;;
+;; `json-string->scm` answers **string** keys (`(("command" . "ls"))`), and every tool reads its
+;; arguments with `assq` on a symbol (`(assq 'command arguments)`), so a call whose keys stayed
+;; strings reaches the executor with every field it looks up absent — the terminal tool reads
+;; `command` and gets `#f`. The keys are symbols here, the shape registry.md writes:
+;; `(arguments ((command . "echo hi")))`. A nested object is converted the same way, and an
+;; array (a vector from the reader) becomes a list, because a tool reading `replacements` or
+;; `choices` expects the list shape the rest of the harness uses.
+;;
+;; A call whose arguments never arrived parses to the empty list, which is what a tool with no
+;; required arguments takes; a string that is not JSON is passed as it came, which is what the
+;; non-streaming reader does with `json-string->scm` too.
+(define (arguments-of text)
+  (if (or (not (string? text)) (string-null? text))
+      '()
+      (catch #t
+        (lambda () (arguments-keys->symbols (json-string->scm text)))
+        (lambda (key . args) text))))
+
+(define (arguments-keys->symbols value)
+  "VALUE as the harness reads it: object keys are symbols, arrays are lists."
+  (cond ((vector? value) (map arguments-keys->symbols (vector->list value)))
+        ((and (pair? value) (list? value)
+              (every (lambda (e) (and (pair? e) (string? (car e)))) value))
+         (map (lambda (p) (cons (string->symbol (car p))
+                                (arguments-keys->symbols (cdr p))))
+              value))
+        ((pair? value) (cons (arguments-keys->symbols (car value))
+                             (arguments-keys->symbols (cdr value))))
+        (else value)))
+
 ;; ---------------------------------------------------------------------------
 ;; The reply
 ;; ---------------------------------------------------------------------------
@@ -205,7 +254,7 @@
                      (tool-call-block
                       (list 'id (field call 'id))
                       (list 'name (string->symbol (field fn 'name)))
-                      (list 'arguments (json-string->scm (field fn 'arguments))))))
+                      (list 'arguments (arguments-of (field fn 'arguments))))))
                  (as-list calls)))))))
 
 ;; ---------------------------------------------------------------------------
@@ -232,11 +281,35 @@
 ;; A parsed delta carries a piece of one choice: part of a text, or part of a tool call. This
 ;; module is what knows the wire, so it is what turns a delta into an event of the harness's
 ;; own vocabulary; the caller that renders tokens as they arrive sees these, not the wire.
+;;
+;; A provider ends the stream with a chunk that carries the counts it made for the call and no
+;; choice at all (`"choices": []`, `"usage": {...}`). The counts are reported, never inferred
+;; (model.md §Usage): a chunk with no usage field says nothing, and says it as no event rather
+;; than as a zero. `prompt` and `completion` are the wire's `prompt_tokens` and
+;; `completion_tokens`; `cache-read` is only present when the provider reported a cache count —
+;; `cached_tokens` inside `prompt_tokens_details` (the OpenAI-compatible shape), or
+;; `prompt_cache_hit_tokens` (the DeepSeek-shaped one).
+(define (usage-event delta)
+  "The usage event DELTA carries, or #f when it carries no count."
+  (let ((usage (field delta 'usage)))
+    (and (pair? usage)
+         (let* ((in (field usage 'prompt_tokens))
+                (out (field usage 'completion_tokens))
+                (details (field usage 'prompt_tokens_details))
+                (cached (or (and (pair? details) (field details 'cached_tokens))
+                            (field usage 'prompt_cache_hit_tokens))))
+           (and (number? in) (number? out)
+                (llm-usage (list 'prompt in) (list 'completion out)
+                           (if (number? cached) (list 'cache-read cached) '())))))))
+
 (define (delta-event delta)
   "The harness event DELTA carries, or #f when it carries nothing to show."
   (let* ((choices (as-list (field delta 'choices)))
-         (piece (and (pair? choices) (field (field (car choices) 'delta) 'content))))
-    (and (string? piece) (not (string-null? piece)) (list 'text piece))))
+         (piece (and (pair? choices) (field (field (car choices) 'delta) 'content)))
+         (usage (and (not (pair? choices)) (usage-event delta))))
+    (cond ((string? piece) (and (not (string-null? piece)) (list 'text piece)))
+          (usage usage)
+          (else #f))))
 
 (define* (read-stream port #:optional (emit #f))
   "The deltas the endpoint sent, in order, as parsed values. EMIT, when given, is called with
@@ -255,6 +328,14 @@ show text while the model is still producing it."
 ;; A delta carries a piece of one choice: part of a text, or part of a tool call named by its
 ;; index. Assembling them is this module's work so the loop is given one message rather than a
 ;; sequence it would have to understand.
+;;
+;; A streamed tool call arrives in pieces: the first delta carries the call's `index`, its
+;; `id` and the function's `name`; the arguments are a JSON *string* that is split across
+;; deltas and must be concatenated by index before it is parsed. A delta that only carries
+;; more arguments has no `id` and no `name` — dropping it (or hard-coding the arguments to
+;; `'()`) leaves the loop with a call whose arguments are empty, and a tool that reads its
+;; arguments then fails with nothing to say. The argument string is parsed once, at the end,
+;; the way the non-streaming reader does (`json-string->scm`), so both paths agree.
 (define (assemble-deltas deltas)
   (let loop ((rest deltas) (text "") (calls '()))
     (cond
@@ -265,26 +346,53 @@ show text while the model is still producing it."
              (append
               (if (string-null? text) '() (list (text-block text)))
               (map (lambda (c)
-                     (tool-call-block
-                      (list 'id (car c))
-                      (list 'name (string->symbol (cdr c)))
-                      (list 'arguments '())))
+                     ;; The accumulator's tuple is `(index id name args)`.
+                     (let ((id (cadr c))
+                           (name (caddr c))
+                           (args (cadddr c)))
+                       (tool-call-block
+                        (list 'id id)
+                        (list 'name (string->symbol name))
+                        (list 'arguments (arguments-of args)))))
                    (reverse calls))))))
      (else
-      (let* ((choices (as-list (field (car rest) 'choices)))
-             (delta (field (car choices) 'delta))
-             (piece (or (field delta 'content) ""))
-             (call-deltas (as-list (field delta 'tool_calls))))
-        (loop (cdr rest)
-              (string-append text piece)
-              (fold (lambda (tc acc)
-                      (let* ((fn (field tc 'function))
-                             (name (field fn 'name))
-                             (id (field tc 'id)))
-                        (cond ((and id name) (cons (cons id name) acc))
-                              (else acc))))
-                    calls
-                    call-deltas)))))))
+      (let ((choices (as-list (field (car rest) 'choices))))
+        ;; A provider may end the stream with a usage chunk whose `choices` is empty — the
+        ;; token counts ride on that chunk, and `(car choices)` there is `(car '())`. Skip a
+        ;; chunk that carries no choice; the same guard delta-event already makes.
+        (if (null? choices)
+            (loop (cdr rest) text calls)
+            (let* ((delta (field (car choices) 'delta))
+                   (piece (json-string (field delta 'content)))
+                   (call-deltas (as-list (field delta 'tool_calls))))
+              (loop (cdr rest)
+                    (string-append text piece)
+                    (fold (lambda (tc acc)
+                            ;; One call accumulates under its index: `(index id name args)`.
+                            ;; A delta may carry only some of the fields — a later one may
+                            ;; bring more of `arguments` and nothing else.
+                            (let* ((index (field tc 'index))
+                                   (fn (field tc 'function))
+                                   (name (field fn 'name))
+                                   (id (field tc 'id))
+                                   (args (field fn 'arguments))
+                                   (at (or (and (number? index) index) 0))
+                                   (found (assoc at acc))
+                                   (prev-id (and found (cadr found)))
+                                   (prev-name (and found (caddr found)))
+                                   (prev-args (and found (cadddr found))))
+                              (if (or id name (string? args))
+                                  (cons (list at
+                                              (or id prev-id)
+                                              (or name prev-name)
+                                              (string-append (or prev-args "")
+                                                             (json-string args)))
+                                        (filter (lambda (e) (not (and (number? (car e))
+                                                                      (= (car e) at))))
+                                                acc))
+                                  acc)))
+                          calls
+                          call-deltas)))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; The format, and the HTTP call around it
@@ -424,8 +532,9 @@ show text while the model is still producing it."
   (let* ((output (as-list (field wire 'output)))
          (texts (apply append
                        (map (lambda (item)
-                              (map (lambda (part) (or (field part 'text) ""))
-                                   (as-list (field item 'content))))
+                              (filter (lambda (s) (not (string-null? s)))
+                                      (map (lambda (part) (json-string (field part 'text)))
+                                           (as-list (field item 'content)))))
                             (filter (lambda (i) (equal? (field i 'type) "message")) output)))))
     (llm-message (list 'role 'assistant)
                  (list 'content (if (null? texts) '()
@@ -497,14 +606,15 @@ show text while the model is still producing it."
 (define (anthropic-reply wire)
   (let* ((blocks (as-list (field wire 'content)))
          (texts (filter-map (lambda (b) (and (equal? (field b 'type) "text")
-                                             (field b 'text)))
+                                             (let ((s (json-string (field b 'text))))
+                                               (and (not (string-null? s)) s))))
                             blocks))
          (calls (filter-map (lambda (b)
                               (and (equal? (field b 'type) "tool_use")
                                    (tool-call-block
                                     (list 'id (field b 'id))
                                     (list 'name (string->symbol (field b 'name)))
-                                    (list 'arguments (field b 'input)))))
+                                    (list 'arguments (arguments-keys->symbols (field b 'input))))))
                             blocks)))
     (llm-message (list 'role 'assistant)
                  (list 'content (append
@@ -576,14 +686,16 @@ show text while the model is still producing it."
   (let* ((candidates (as-list (field wire 'candidates)))
          (content (and (pair? candidates) (field (car candidates) 'content)))
          (parts (as-list (and content (field content 'parts))))
-         (texts (filter-map (lambda (p) (field p 'text)) parts))
+         (texts (filter-map (lambda (p) (let ((s (json-string (field p 'text))))
+                                          (and (not (string-null? s)) s)))
+                            parts))
          (calls (filter-map (lambda (p)
                               (let ((fc (field p 'functionCall)))
                                 (and fc
                                      (tool-call-block
                                       (list 'id (or (field fc 'name) "call"))
                                       (list 'name (string->symbol (field fc 'name)))
-                                      (list 'arguments (field fc 'args))))))
+                                      (list 'arguments (arguments-keys->symbols (field fc 'args)))))))
                             parts)))
     (llm-message (list 'role 'assistant)
                  (list 'content (append

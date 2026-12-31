@@ -61,13 +61,13 @@
 (define (write-document!)
   (call-with-output-file document-path
     (lambda (port)
-      (display "(eutopia\n" port)
-      (display "  (instance (name \"boot\") (role executor))\n" port)
+      (display "(ipsitas\n" port)
+      (display "  (name \"boot\") (role executor)\n" port)
       (display "  (components\n" port)
       (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
       (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
       (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-      (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
+      (display "    (component (id llm) (name eutopia-llm) (version \"0.3.3\")\n" port)
       (display "               (config ((format scripted)\n" port)
       (display "                        (model \"scripted-model\")\n" port)
       (display "                        (endpoint \"memory://\")\n" port)
@@ -151,8 +151,8 @@
   (lambda ()
    (call-with-output-file no-module-path
     (lambda (port)
-      (display "(eutopia\n" port)
-      (display "  (instance (name \"broken\") (role executor))\n" port)
+      (display "(ipsitas\n" port)
+      (display "  (name \"broken\") (role executor)\n" port)
       (display "  (components\n" port)
       (display "    (component (id x) (name eutopia-nobody-provides-this) (version \"0.1.0\"))))\n" port)))
   (catch 'composition-missing
@@ -167,8 +167,8 @@
   (lambda ()
     (call-with-output-file no-llm-path
       (lambda (port)
-        (display "(eutopia\n" port)
-        (display "  (instance (name \"no-llm\") (role executor))\n" port)
+        (display "(ipsitas\n" port)
+        (display "  (name \"no-llm\") (role executor)\n" port)
         (display "  (components\n" port)
         (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
@@ -243,13 +243,13 @@
     (setenv "EUTOPIA_TEST_KEY" "resolved-secret")
     (call-with-output-file env-document-path
       (lambda (port)
-        (display "(eutopia\n" port)
-        (display "  (instance (name \"env\") (role executor))\n" port)
+        (display "(ipsitas\n" port)
+        (display "  (name \"env\") (role executor)\n" port)
         (display "  (components\n" port)
         (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
         (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
         (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-        (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
+        (display "    (component (id llm) (name eutopia-llm) (version \"0.3.3\")\n" port)
         (display "               (config ((format scripted)\n" port)
         (display "                        (model \"scripted-model\")\n" port)
         (display "                        (endpoint \"memory://\")\n" port)
@@ -263,17 +263,17 @@
 ;; could only be given a surface the program built by hand.
 (define *with-tools*
   (string-append
-   "(eutopia\n"
-   "  (instance (name \"tool\") (role executor))\n"
+   "(ipsitas\n"
+   "  (name \"tool\") (role executor)\n"
    "  (components\n"
    "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n"
    "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n"
-   "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n"
+   "    (component (id llm) (name eutopia-llm) (version \"0.3.3\")\n"
    "      (config ((format tool-scripted)\n"
    "               (provider ((service . fake) (model . \"test\")\n"
    "                          (window 8000))))))\n"
-   "    (component (id tools) (name eutopia-tools) (version \"0.1.1\"))\n"
+   "    (component (id tools) (name eutopia-tools) (version \"0.1.2\"))\n"
    "    (component (id sandbox) (name eutopia-sandbox) (version \"0.2.0\"))\n"
    "    (component (id terminal) (name eutopia-tool-terminal) (version \"0.3.0\")\n"
    "      (inject tools sandbox))) \n"
@@ -350,6 +350,50 @@
              (memq 'terminal (map (lambda (spec) (assq-ref spec 'name)) admitted))
              #t)))))
 
+;; registry.md §Which tools this step admits: "What the model is shown is what it may call."
+;; A schema the surface publishes is what `tool->wire` turns into the request, so the two
+;; shapes have to be the same one. The mismatch this guards against: the surface emitted a
+;; registry entry `(id name . spec)` shape (name = `(name . terminal)`) while `tool->wire`
+;; read `(car tool)` as a symbol — neither the declaration nor the wire. A real request built
+;; from a real surface is the only check that catches it, because a scripted provider never
+;; goes through `tool->wire`.
+(check-that "a real tools surface's schemas serialise into a chat-completion request"
+  (lambda ()
+    (let* ((temp (string-append "/tmp/eutopia-tools-wire-"
+                                (number->string (getpid))
+                                "-" (number->string (random 1000000))))
+           (path (string-append temp "/with-tools.scm")))
+      (mkdir temp)
+      (call-with-output-file path (lambda (port) (display *with-tools* port)))
+      (let* ((instance (assembly-load (list 'path path)))
+             (root (assembly-instance-root instance))
+             (tools (ctx-ref root 'eutopia-tools))
+             (surface ((service-ref tools 'surface) 'all))
+             (admitted ((cdr (assq 'admit surface)) #f #f))
+             (schemas ((cdr (assq 'schemas surface)) admitted))
+             (formats (resolve-module '(eutopia llm formats)))
+             (build (module-ref formats 'chat-completion-request))
+             (request (build (list (cons 'endpoint "https://e.invalid/v1")
+                                   (cons 'model "m")
+                                   (cons 'credential "k")
+                                   (cons 'messages '())
+                                   (cons 'tools schemas))))
+             (body (cdr (assq 'body request)))
+             (wire (module-ref formats 'to-json))
+             (wire-body (wire body))
+             (tools-out (cdr (assoc "tools" wire-body)))
+             (first (and (vector? tools-out) (> (vector-length tools-out) 0)
+                         (vector-ref tools-out 0)))
+             (fn (and first (cdr (assoc "function" first)))))
+        ;; Every schema's name is a symbol the surface publishes, and the wire carries it as
+        ;; a string — not a pair, which is what the mismatch produced.
+        (and (pair? schemas)
+             (every (lambda (s) (symbol? (cdr (assq 'name s)))) schemas)
+             (equal? (cdr (assoc "type" first)) "function")
+             (string? (cdr (assoc "name" fn)))
+             (string? (cdr (assoc "description" fn)))
+             #t)))))
+
 ;; telemetry.md §Composition: "`telemetry` is named in the composition alongside what it
 ;; observes". A deployment that carries it records a turn; a record nobody emits is not a
 ;; component that was delivered. This drives the product's own session source and reads what
@@ -363,13 +407,13 @@
       (mkdir temp)
       (call-with-output-file path
         (lambda (port)
-          (display "(eutopia\n" port)
-          (display "  (instance (name \"tel\") (role executor))\n" port)
+          (display "(ipsitas\n" port)
+          (display "  (name \"tel\") (role executor)\n" port)
           (display "  (components\n" port)
           (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
           (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
           (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.3\")\n" port)
           (display "               (config ((format scripted) (model \"scripted-model\")\n" port)
           (display "                        (endpoint \"memory://\") (window 200000))))\n" port)
           ;; The component the record goes to: named in the composition alongside what it
@@ -405,13 +449,13 @@
       (mkdir temp)
       (call-with-output-file path
         (lambda (port)
-          (display "(eutopia\n" port)
-          (display "  (instance (name \"fork\") (role executor))\n" port)
+          (display "(ipsitas\n" port)
+          (display "  (name \"fork\") (role executor)\n" port)
           (display "  (components\n" port)
           (display "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n" port)
           (display "    (component (id agent) (name eutopia-agent) (version \"0.1.0\"))\n" port)
           (display "    (component (id loop) (name eutopia-agent-loop) (version \"0.2.0\"))\n" port)
-          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.0\")\n" port)
+          (display "    (component (id llm) (name eutopia-llm) (version \"0.3.3\")\n" port)
           (display "               (config ((format scripted) (model \"m\")\n" port)
           (display "                        (endpoint \"memory://\") (window 200000))))))\n" port)))
       (llm-register-format! 'scripted

@@ -509,7 +509,7 @@ as `(key value)`, so the value is `cadr` of the pair."
 ;; ---------------------------------------------------------------------------
 
 (define (component-provides) '(eutopia-llm))
-(define (component-version) "0.3.0")
+(define (component-version) "0.3.3")
 
 ;; What this component's configuration fields are, for a settings surface to draw
 ;; (configuration.md §What a field accepts): a field's kind, and the values a choice admits.
