@@ -101,7 +101,7 @@
 (check-that "a composed row's effect body runs, and what it provides is reachable"
   (let* ((rows (composition-compose
                 (a-document (cons 'components
-                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.3.2")))))))
+                                  (list (a-row 'llm 'eutopia-llm (list 'version "0.3.3")))))))
          (instance (assembly-start rows))
          (root (assembly-instance-root instance)))
     (let ((service (ctx-ref root 'eutopia-llm)))
@@ -139,7 +139,7 @@
                   (component (id session) (name eutopia-session) (version "0.2.0"))
                   (component (id agent) (name eutopia-agent) (version "0.1.0"))
                   (component (id loop) (name eutopia-agent-loop) (version "0.2.0"))
-                  (component (id llm) (name eutopia-llm) (version "0.3.2")
+                  (component (id llm) (name eutopia-llm) (version "0.3.3")
                              (config ((format scripted) (model "scripted-model")
                                       (endpoint "memory://") (window 200000)))))) port)))
     (dynamic-wind
