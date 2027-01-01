@@ -102,6 +102,16 @@
           (cons 'body (append
                        (list (cons 'model model)
                              (cons 'messages (array (map message->wire messages))))
+                       ;; model.md §Streaming: the format reads the reply as a stream unless the
+                       ;; entry says `no`, so the request asks for one. The two have to agree:
+                       ;; an endpoint that was not asked to stream still answers
+                       ;; `text/event-stream` here, but without a `charset` parameter, and
+                       ;; Guile's HTTP client then decodes `text/*` as ISO-8859-1 — every
+                       ;; UTF-8 byte of a non-ASCII reply becomes one Latin-1 character before
+                       ;; any reader below can disagree. Asking also gets `charset=utf-8`.
+                       (if (eq? (field request 'stream) 'no)
+                           '()
+                           (list (cons 'stream #t)))
                        ;; An endpoint that receives `tools` at all expects an array; a request
                        ;; with no tools omits the field rather than sending a value that is not
                        ;; one. Sending `false` is a refusal, not a request without tools.
@@ -398,6 +408,18 @@ show text while the model is still producing it."
 ;; The format, and the HTTP call around it
 ;; ---------------------------------------------------------------------------
 
+;; model.md §Streaming: the wire is UTF-8, and SSE is specified to be UTF-8 whatever the
+;; response's `Content-Type` says. Guile's HTTP client decodes a `text/*` body whose header
+;; carries no `charset` as ISO-8859-1 — the HTTP default — so the bytes are already wrong by
+;; the time `read-line` returns, and no reader below could tell. The encoding is set here
+;; rather than trusted to a header an endpoint may omit; an endpoint that does send
+;; `charset=utf-8` is told the same thing it was told before.
+(define (utf8-port port)
+  "PORT decoded as UTF-8, or #f when PORT is #f."
+  (and port
+       (catch #t (lambda () (set-port-encoding! port "utf-8")) (lambda _ #f))
+       port))
+
 (define (chat-completion-format request)
   ;; The whole exchange happens here so the loop sees one reply or one failure, exactly as it
   ;; does for a format that answers from memory.
@@ -426,7 +448,7 @@ show text while the model is still producing it."
             (make-failure (chat-completion-status (response-code response))
                           (format #f "the endpoint answered ~a: ~a"
                                   (response-code response)
-                                  (let ((p (response-body-port response)))
+                                  (let ((p (utf8-port (response-body-port response))))
                                     (if p
                                         (catch #t (lambda () (read-string p))
                                                (lambda (k . a) "(no readable body)"))
@@ -434,13 +456,14 @@ show text while the model is still producing it."
            (streaming?
             ;; model.md §Streaming: a call returns two values, the reply and the events the
             ;; format produced. The loop binds only the reply; a surface asks for both.
-            (let* ((deltas (read-stream (response-body-port response)
+            (let* ((deltas (read-stream (utf8-port (response-body-port response))
                                         (field request 'on-event)))
                    (reply (assemble-deltas deltas)))
               (values reply (map delta-event deltas))))
            (else
             (values (chat-completion-reply
-                     (json-string->scm (read-string (response-body-port response))))
+                     (json-string->scm
+                      (read-string (utf8-port (response-body-port response)))))
                     '())))))
       (lambda (key . args)
         (make-failure 'transport (format #f "~a: ~a" key args))))))
@@ -711,7 +734,7 @@ show text while the model is still producing it."
 ;; reading `#f`, which is what an auto-probe reported as a wrong-type argument rather than as a
 ;; format that answered.
 (define (body-text body)
-  (cond ((port? body) (read-string body))
+  (cond ((port? body) (read-string (utf8-port body)))
         ((string? body) body)
         ;; A response the client does not decode as text arrives as bytes; the wire is UTF-8.
         (else (catch #t
