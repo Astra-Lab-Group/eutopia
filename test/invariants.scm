@@ -1483,7 +1483,7 @@
                     (cons 'components
                           (list (list 'component (list 'id 'llm)
                                       (list 'name 'eutopia-llm)
-                                      (list 'version "0.3.3"))))))
+                                      (list 'version "0.3.4"))))))
          (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
          (rows (compose doc)))
