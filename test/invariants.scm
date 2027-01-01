@@ -820,6 +820,52 @@
           (and (not (assq 'tools body))
                #t)))))
 
+;; model.md §Streaming: the format reads the reply as a stream unless the entry says `no`, so
+;; the request asks for one. An endpoint that is not asked to stream still answers
+;; `text/event-stream`, but without a `charset`, and the client then decodes `text/*` as
+;; ISO-8859-1 — the bytes are wrong before any reader sees them.
+(check-that "a request that will read a stream asks for one"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'chat-completion-request))
+        #f
+        (let* ((build (module-ref mod 'chat-completion-request))
+               (base (list (cons 'endpoint "https://example.invalid/v1")
+                           (cons 'model "m")
+                           (cons 'credential "k")
+                           (cons 'messages '())
+                           (cons 'tools '())))
+               (streaming (cdr (assq 'body (build base))))
+               (quiet (cdr (assq 'body
+                                 (build (append base (list (cons 'stream 'no))))))))
+          (and (equal? (assq 'stream streaming) (cons 'stream #t))
+               (not (assq 'stream quiet)))))))
+
+;; model.md §Streaming: "SSE is UTF-8 whatever the response says". The client's own default for
+;; a `text/*` body with no `charset` is ISO-8859-1, which turns every UTF-8 byte of a non-ASCII
+;; reply into one Latin-1 character. The reader sets the encoding instead of trusting the header.
+(check-that "a body port is read as UTF-8, whatever the header said"
+  (let ((mod (resolve-module '(eutopia llm formats))))
+    (if (not (module-defined? mod 'utf8-port))
+        #f
+        (let* ((fix (module-ref mod 'utf8-port))
+               (path (string-append (or (getenv "TMPDIR") "/tmp")
+                                    "/eutopia-utf8-port")))
+          (catch #t
+            (lambda ()
+              (call-with-output-file path
+                (lambda (out)
+                  (set-port-encoding! out "utf-8")
+                  (display "中文测试 café" out)))
+              (let ((in (open-file path "r")))
+                ;; What the client did before this module touched it.
+                (set-port-encoding! in "iso-8859-1")
+                (let* ((port (fix in))
+                       (text (read-string port)))
+                  (close-port in)
+                  (delete-file path)
+                  (and (eq? port in) (string=? text "中文测试 café")))))
+            (lambda _ #f))))))
+
 ;; model.md: "A message is a sequence of content blocks." A reply is read into that, so
 ;; nothing above this layer sees the provider's shape.
 (check-that "a reply becomes the harness's message vocabulary"
