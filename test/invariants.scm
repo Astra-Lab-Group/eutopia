@@ -1014,6 +1014,36 @@
          (equal? (cdr (assoc "name" fn)) "terminal")
          (equal? (cdr (assoc "arguments" fn)) "{\"command\":\"echo hi\"}"))))
 
+;; model.md §Providers: the arguments of a call are a JSON *string* the provider parses, and
+;; a tool's arguments may nest — patch carries a list of `{old,new}` objects.  The request
+;; body goes through to-json as a whole, but a call's arguments string is written by
+;; tool-call->wire alone: scm->json-string on the raw alist choked on the nested list
+;; (string->list on (new . "bbb")) and the next model call in the tool loop failed.
+(check-that "nested tool arguments reach the wire as a JSON string the provider can parse"
+  (let* ((formats (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (wire (module-ref formats 'message->wire))
+         (to-json (module-ref formats 'to-json))
+         (message (module-ref llm 'llm-message))
+         (call-block (module-ref llm 'tool-call-block))
+         (m (message (list 'role 'assistant)
+                     (list 'content
+                           (list (call-block
+                                  (list 'id "call-2")
+                                  (list 'name 'patch)
+                                  (list 'arguments '((path . "a.txt")
+                                                     (replacements ((old . "a") (new . "b"))))))))))
+         (out (to-json (wire m)))
+         (calls (cdr (assoc "tool_calls" out)))
+         (call (vector-ref calls 0))
+         (fn (cdr (assoc "function" call)))
+         (args (cdr (assoc "arguments" fn))))
+    (and (string? args)
+         (string-contains args "\"path\":\"a.txt\"")
+         (string-contains args "\"replacements\":[{\"old\":\"a\",\"new\":\"b\"}]")
+         #t)))
+
+
 ;; model.md §Providers: the format table. Each of these fixes a path and a shape; the builder
 ;; and the reader are functions of data, which is what lets them be checked without an endpoint.
 (check-that "responses builds its request"
