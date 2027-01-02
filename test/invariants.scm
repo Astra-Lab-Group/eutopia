@@ -986,6 +986,34 @@
                   (cons "tool_call_id" "call-1")
                   (cons "content" "done")))))
 
+;; model.md §What this layer does not know: the layer returns a tool-call block and does not
+;; execute it; what a provider needs back is the assistant turn that asked — a message with
+;; `tool_calls` — and a tool message with no call to attach it to is refused. The call
+;; crosses as an entry of `tool_calls`: `function.name` a string, and the arguments a JSON
+;; *string* the provider reads. A block handed to `tool-call->wire` in place of the call's
+;; fields, or `content: false` where the wire wants null, fails here.
+(check-that "a message carrying a tool call reaches the wire as tool_calls"
+  (let* ((formats (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (wire (module-ref formats 'message->wire))
+         (to-json (module-ref formats 'to-json))
+         (message (module-ref llm 'llm-message))
+         (call-block (module-ref llm 'tool-call-block))
+         (m (message (list 'role 'assistant)
+                     (list 'content (list (call-block (list 'id "call-1")
+                                                      (list 'name 'terminal)
+                                                      (list 'arguments '((command . "echo hi"))))))))
+         (out (to-json (wire m)))
+         (content (assoc "content" out))
+         (calls (cdr (assoc "tool_calls" out)))
+         (call (vector-ref calls 0))
+         (fn (cdr (assoc "function" call))))
+    (and (equal? (cdr content) 'null)
+         (equal? (cdr (assoc "id" call)) "call-1")
+         (equal? (cdr (assoc "type" call)) "function")
+         (equal? (cdr (assoc "name" fn)) "terminal")
+         (equal? (cdr (assoc "arguments" fn)) "{\"command\":\"echo hi\"}"))))
+
 ;; model.md §Providers: the format table. Each of these fixes a path and a shape; the builder
 ;; and the reader are functions of data, which is what lets them be checked without an endpoint.
 (check-that "responses builds its request"
