@@ -1725,6 +1725,27 @@
     (equal? (map (lambda (c) (list (assq-ref c 'id) (assq-ref c 'name) (assq-ref c 'arguments)))
                  calls)
             '(("c1" terminal ((command . "ls"))) ("c2" todo ())))))
+;; An OpenAI-compatible gateway that re-serialises a stream (aigate does) restarts `index`
+;; at 0 for the next tool call and can follow it with an argument delta under an index no
+;; call ever opened.  Keying only by index merged the two calls into one, and the trailing
+;; delta became a nameless call that string->symbol refused — the whole turn went "failed".
+(check-that "a stream whose indices reset still assembles two calls"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (llm (resolve-module '(eutopia llm)))
+         (read-stream (module-ref fmt 'read-stream))
+         (assemble-deltas (module-ref fmt 'assemble-deltas))
+         (sse (string-append
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"terminal\",\"arguments\":\"{\\\"command\\\":\\\"ls\\\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c2\",\"type\":\"function\",\"function\":{\"name\":\"todo\",\"arguments\":\"\"}}]}}]}\n\n"
+               "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"{}\"}}]}}]}\n\n"
+               "data: [DONE]\n\n"))
+         (msg (assemble-deltas (read-stream (open-input-string sse))))
+         (calls (filter-map (module-ref llm 'block-tool-call)
+                            ((module-ref llm 'message-content) msg))))
+    (equal? (map (lambda (c) (list (assq-ref c 'id) (assq-ref c 'name) (assq-ref c 'arguments)))
+                 calls)
+            '(("c1" terminal ((command . "ls"))) ("c2" todo ())))))
 
 ;; model.md §One vocabulary: a tool call's arguments are "an association list of argument
 ;; names to values" (agent-loop's `call-arguments-of`), and every tool reads one with `assq`
