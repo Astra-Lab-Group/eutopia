@@ -130,11 +130,15 @@
           (cons "content" (if (string? body) body (format #f "~a" body))))))
 
 (define (tool-call->wire call)
+  ;; The arguments travel as a JSON *string* the provider parses.  to-json is what turns
+  ;; our alists and lists into objects and arrays guile-json can write: a nested argument
+  ;; — patch's `replacements`, a list of objects — is not something scm->json-string reads
+  ;; on its own (it expects the shapes to-json produces).
   (list (cons 'id (field call 'id))
         (cons 'type "function")
         (cons 'function
               (list (cons 'name (symbol->string (field call 'name)))
-                    (cons 'arguments (scm->json-string (field call 'arguments)))))))
+                    (cons 'arguments (scm->json-string (to-json (field call 'arguments))))))))
 
 (define (message->wire message)
   "MESSAGE as the wire's message object.
