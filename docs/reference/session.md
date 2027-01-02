@@ -267,6 +267,12 @@ project(records, options) → messages
 **Projection is pure.** The same records and the same options yield the same messages.
 This is what lets compaction, recovery and rewind share one implementation.
 
+**A reply carries the tool calls it requested.** A reply's content holds its text and its
+calls, and the projection sends that as one assistant message with each call attached to
+it. A `tool-call` entry is the record of a single call, not a message of its own: a
+provider that received the call as a separate message would have no assistant turn to
+attach it to.
+
 **The projection applies each `compact` entry in the order the entries were written.**
 A compact entry's positions refer to the surface as it stood when the entry was written,
 so a later compaction sees what an earlier one left. The positions it names are dropped
