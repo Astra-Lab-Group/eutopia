@@ -1483,7 +1483,7 @@
                     (cons 'components
                           (list (list 'component (list 'id 'llm)
                                       (list 'name 'eutopia-llm)
-                                      (list 'version "0.3.4"))))))
+                                      (list 'version "0.3.5"))))))
          (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
          (rows (compose doc)))
@@ -1722,6 +1722,32 @@
             '((text "hi")
               ((event . usage) (prompt . 11) (completion . 2) (cache-read . 7))
               ((event . usage) (prompt . 5) (completion . 1))))))
+
+;; model.md §Streaming: a stream says why it stopped (a chunk names a `finish_reason`, the
+;; wire ends with `[DONE]`). A stream that ends without either was cut mid-generation — an
+;; upstream gateway timeout closes the connection — and assembling what arrived so far turns
+;; that into an empty or partial reply the loop records as a normal conclusion ("concluded").
+;; `stream-finished?` is what tells the two apart: a stream with a finish reason finished,
+;; one that stopped at end of input without it did not.
+(check-that "a stream that stops without a finish_reason did not finish"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (read-stream (module-ref fmt 'read-stream))
+         (stream-finished? (module-ref fmt 'stream-finished?))
+         (cut (string-append
+               "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"par\"},\"finish_reason\":null}]}\n\n"))
+         (finished (string-append
+                    "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":null}]}\n\n"
+                    "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+                    "data: [DONE]\n\n"))
+         (cut-done? (call-with-values
+                        (lambda () (read-stream (open-input-string cut)))
+                      (lambda (deltas done?) (cons (length deltas) (stream-finished? deltas done?)))))
+         (full-done? (call-with-values
+                         (lambda () (read-stream (open-input-string finished)))
+                       (lambda (deltas done?) (stream-finished? deltas done?)))))
+    ;; the cut stream carried a delta and never said it was done; the finished one did
+    (and (equal? cut-done? '(1 . #f))
+         (eq? full-done? #t))))
 
 ;; The other three shapes carry the same class of field: a text part that is `null` must read
 ;; as empty rather than reach `string-append` as a symbol.
