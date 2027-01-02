@@ -1483,7 +1483,7 @@
                     (cons 'components
                           (list (list 'component (list 'id 'llm)
                                       (list 'name 'eutopia-llm)
-                                      (list 'version "0.3.5"))))))
+                                      (list 'version "0.3.6"))))))
          (compose (module-ref (resolve-module '(eutopia composition)) 'composition-compose))
          (row-id (module-ref (resolve-module '(eutopia composition)) 'composition-row-id))
          (rows (compose doc)))
@@ -1748,6 +1748,58 @@
     ;; the cut stream carried a delta and never said it was done; the finished one did
     (and (equal? cut-done? '(1 . #f))
          (eq? full-done? #t))))
+
+;; model.md §The call: the model is shown tool schemas. The harness declares them in its own
+;; schema language — `(object (command string))` — and the wire carries JSON Schema. A
+;; parameter list sent unchanged is `["object", [["command", ["string"]]]]`, which no model
+;; can read: it invents placeholder arguments and every call is refused. Every format's tool
+;; builder goes through `parameter-schema`, so all four are checked here against the shape.
+(check-that "a tool declaration's parameters reach every wire as JSON Schema"
+  (let* ((fmt (resolve-module '(eutopia llm formats)))
+         (build (module-ref fmt 'chat-completion-request))
+         (to-json (module-ref fmt 'to-json))
+         (schema-of (module-ref fmt 'parameter-schema))
+         (to-anthropic (module-ref fmt 'tool->anthropic))
+         (to-responses (module-ref fmt 'tool->responses))
+         (to-google (module-ref fmt 'tool->google))
+         (decl (list (cons 'name 'terminal)
+                     (cons 'description "Run a shell command.")
+                     (cons 'parameters '(object ((command string) (sandbox-mode symbol))))))
+         (alist-decl (list (cons 'name 'ask)
+                           (cons 'description "Ask.")
+                           (cons 'parameters '((question . string) (choices . list)))))
+         (request (build (list (cons 'endpoint "https://e.invalid/v1")
+                               (cons 'model "m")
+                               (cons 'credential "k")
+                               (cons 'messages '())
+                               (cons 'tools (list decl alist-decl)))))
+         (body (cdr (assq 'body request)))
+         (wire (to-json body))
+         (out (cdr (assoc "tools" wire)))
+         (first (vector-ref out 0))
+         (fn (cdr (assoc "function" first)))
+         (params (cdr (assoc "parameters" fn)))
+         (props (cdr (assoc "properties" params)))
+         (command (assoc "command" props)))
+    (and (equal? (cdr (assoc "type" params)) "object")
+         ;; the field's type is a JSON Schema type name, never a list
+         (equal? (cdr (assoc "type" (cdr command))) "string")
+         (equal? (cdr (assoc "type" (cdr (assoc "sandbox-mode" props)))) "string")
+         ;; the alist shape converts the same way; `list` is an array
+         (let* ((second (vector-ref out 1))
+                (p2 (cdr (assoc "parameters" (cdr (assoc "function" second)))))
+                (props2 (cdr (assoc "properties" p2))))
+           (and (equal? (cdr (assoc "type" p2)) "object")
+                (equal? (cdr (assoc "type" (cdr (assoc "question" props2)))) "string")
+                (equal? (cdr (assoc "type" (cdr (assoc "choices" props2)))) "array")))
+         ;; the three other formats' builders carry the schema too, not the declaration list.
+         ;; `responses` keys its tool by wire name (strings); the other two use symbols.
+         (equal? (cdr (assoc "parameters" (to-responses decl)))
+                 (schema-of (cdr (assq 'parameters decl))))
+         (equal? (cdr (assq 'input_schema (to-anthropic decl)))
+                 (schema-of (cdr (assq 'parameters decl))))
+         (equal? (cdr (assq 'parameters (to-google decl)))
+                 (schema-of (cdr (assq 'parameters decl)))))))
 
 ;; The other three shapes carry the same class of field: a text part that is `null` must read
 ;; as empty rather than reach `string-append` as a symbol.

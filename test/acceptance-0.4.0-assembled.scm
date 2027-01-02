@@ -52,7 +52,7 @@
    "  (name \"acceptance-0.4.0\") (role executor)\n"
    "  (components\n"
    "    (component (id session) (name eutopia-session) (version \"0.2.0\"))\n"
-   "    (component (id llm) (name eutopia-llm) (version \"0.3.5\")\n"
+   "    (component (id llm) (name eutopia-llm) (version \"0.3.6\")\n"
    "      (config ((format scripted) (model \"scripted-model\")\n"
    "               (endpoint \"memory://\") (window 200000))))\n"
    "    (component (id agent) (name eutopia-agent) (version \"0.1.0\")\n"
