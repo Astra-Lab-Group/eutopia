@@ -28,15 +28,18 @@
 (define (on-surface? e)
   ;; `input` is a message a writer put into the conversation (steer, inject): it is a user
   ;; message the model reads, not a bookkeeping marker (input-modes.md).
-  (memq (entry-kind-of e) '(task reply tool-call tool-result summary conclusion input)))
+  ;; A `tool-call` entry is not a message of its own: the reply that requested it carries
+  ;; the calls (`calls`), and a projected message for the entry would send each call twice.
+  (memq (entry-kind-of e) '(task reply tool-result summary conclusion input)))
 
 ;; session.md §Projection: what the model is sent. A tool call belongs to the assistant turn
 ;; that made it, and only its result is a message of its own; a provider that received a
-;; tool call as a `tool` message would have no assistant turn to attach it to.
+;; tool call as a `tool` message would have no assistant turn to attach it to. The reply
+;; carries the calls, so the reply is that assistant message.
 (define (entry->message e)
   (list (cons 'role (case (entry-kind-of e)
                       ((task input) 'user)
-                      ((reply tool-call conclusion summary) 'assistant)
+                      ((reply conclusion summary) 'assistant)
                       ((tool-result) 'tool)
                       (else 'system)))
         (cons 'content (entry-content-of e))
