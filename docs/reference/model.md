@@ -122,6 +122,15 @@ different facts and only one of them is a number the caller may use.
 **Streaming is the interface, not an option.** A caller may consume only the final message;
 the layer still streams.
 
+**A tool's parameters cross the wire as JSON Schema.** The harness declares a tool's
+`parameters` in its own schema language — `(object (command string))`, what the `object`
+form builds — and the wire carries JSON Schema. The declaration is converted at the boundary
+(`parameter-schema`): an `object` becomes `{"type": "object", "properties": {...}}`, a field's
+declared type becomes its JSON Schema type name (`string`, `integer`, `number`, `boolean`,
+`list` → `array`), and every one of the four formats' tool builders passes through it. Sending
+the declaration's list unchanged puts `["object", [["command", ["string"]]]]` on the wire,
+which no model can read: it invents placeholder arguments and every call is refused.
+
 **A failed call is one of a closed set of kinds** — refused, rate-limited, context too long,
 transport failure — not a provider's error text.
 
