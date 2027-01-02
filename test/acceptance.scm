@@ -392,6 +392,41 @@
       (and (= (length tool-msgs) 1)
            (string-contains (message-text (car tool-msgs)) "the-probe-value")))))
 
+;; 3b. The assistant turn that asked for the tool is in the conversation too.
+;;
+;; A provider refuses a `tool` message whose `tool_call_id` no earlier assistant message
+;; declared. The reply carries its calls (agent.md §What the record holds), so the assistant
+;; message must carry them as tool-call blocks, and the separate `tool-call` record entries
+;; must not become messages of their own: one message per entry would send the call twice.
+(check-that "the assistant turn carries the call the next model call answers"
+  (let* ((record (open-record "task-3b"))
+         (box (make-recorder))
+         (provider (make-provider box
+                    (list (call-reply "c1" 'probe '())
+                          (text-reply "seen"))))
+         (surface (make-surface
+                   (list (cons 'probe (list (cons 'description "Probe.")
+                                            (cons 'parameters '(object))
+                                            (cons 'execute (lambda (a) "x")))))))
+         (agent-entry (make-agent 'a3b record)))
+    (agent-loop-configure! (list 'provider provider) (list 'tools surface))
+    (agent-loop-start agent-entry (task "probe"))
+    (agent-loop-step agent-entry)
+    (agent-loop-step agent-entry)
+    (let* ((second (cadr (recorded box)))
+           (messages (requests-messages second))
+           (roles (map message-role messages))
+           (calls (filter-map block-tool-call (message-content (cadr messages))))
+           (payload (and (pair? calls) (car calls)))
+           (id (and payload (assq 'id payload)))
+           (name (and payload (assq 'name payload))))
+      ;; the conversation is the task, the assistant turn that asked, and the result — the
+      ;; tool-call record entry is not a message of its own
+      (and (equal? roles '(user assistant tool))
+           (pair? calls)
+           (equal? (cdr id) "c1")
+           (equal? (cdr name) 'probe)))))
+
 ;; 4. Every turn is on the record: the task, what the model said, what the tool returned.
 ;;
 ;; This is what a resumed session reads back. A record that kept only the conclusion would

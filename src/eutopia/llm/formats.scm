@@ -154,9 +154,13 @@
            (list (cons 'role (symbol->string role))
                  (cons 'content text)))
           (else
+           ;; The wire carries text as a string and a tool call as an entry of its own, so a
+           ;; message with a tool call carries `content: null` and the calls beside it.
+           ;; `'null` is guile-json's JSON null; #f would reach the wire as `false`.
            (list (cons 'role (symbol->string role))
-                 (cons 'content #f)
-                 (cons 'tool_calls (array (map tool-call->wire calls))))))))
+                 (cons 'content 'null)
+                 (cons 'tool_calls (array (map (lambda (b) (tool-call->wire (block-tool-call b)))
+                                               calls))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; A declaration's parameters, as the schema the wire reads
@@ -266,10 +270,13 @@
   (cond ((json-array? value)
          (list->vector (map to-json (json-array-items value))))
         ((and (pair? value) (list? value)
-              (every (lambda (e) (and (pair? e) (symbol? (car e)))) value))
-         ;; An alist whose keys are symbols is an object. guile-json takes an object from an
-         ;; alist with string keys, so the keys are written out here — the one place a name
-         ;; crosses from our vocabulary into the wire's.
+              (every (lambda (e) (and (pair? e)
+                                      (or (symbol? (car e)) (string? (car e)))))
+                     value))
+         ;; An alist whose keys are names — a symbol from our vocabulary, a string from a
+         ;; builder that wrote the wire's names directly — is an object. guile-json takes an
+         ;; object from an alist with string keys, so the keys are written out here — the one
+         ;; place a name crosses from our vocabulary into the wire's.
          (map (lambda (p) (cons (key->string (car p)) (to-json (cdr p)))) value))
         ((pair? value) (list->vector (map to-json value)))
         (else value)))

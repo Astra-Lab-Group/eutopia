@@ -572,11 +572,28 @@
                  (list 'content (blocks-of-text body)))))
 
 (define (blocks-of-text content)
-  "CONTENT as a list of blocks. Already blocks stay as they are; anything else is text."
+  "CONTENT as a list of blocks. Already blocks stay as they are; anything else is text.
+
+   A reply's content is its text and the calls it requested (agent.md §What the record
+   holds): the blocks are a text block, when it said anything, and a tool-call block per
+   call. A provider that receives a tool result must find the assistant turn that asked for
+   it, and the call lives in that turn."
   (cond ((not content) (list (text-block "")))
         ((and (list? content) (every block? content) (pair? content)) content)
         ((and (list? content) (assq 'text content))
-         (list (text-block (cdr (assq 'text content)))))
+         (append
+          (let ((text (cdr (assq 'text content))))
+            (if (and (string? text) (not (string-null? text)))
+                (list (text-block text))
+                '()))
+          (let ((calls (let ((p (assq 'calls content))) (and p (cdr p)))))
+            (if (list? calls)
+                (map (lambda (c)
+                       (tool-call-block (list 'id (call-field c 'id))
+                                        (list 'name (call-field c 'name))
+                                        (list 'arguments (call-field c 'arguments))))
+                     calls)
+                '()))))
         ((string? content) (list (text-block content)))
         (else (list (text-block (format #f "~a" content))))))
 
