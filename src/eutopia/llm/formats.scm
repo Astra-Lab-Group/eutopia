@@ -483,29 +483,36 @@ without that sentinel was cut, not finished, and the caller can tell the two apa
               (loop (cdr rest)
                     (string-append text piece)
                     (fold (lambda (tc acc)
-                            ;; One call accumulates under its index: `(index id name args)`.
-                            ;; A delta may carry only some of the fields — a later one may
-                            ;; bring more of `arguments` and nothing else.
+                            ;; One call accumulates as `(index id name args)`, and a delta
+                            ;; may carry only some of the fields — a later one brings more
+                            ;; of `arguments` and nothing else.  A delta that carries an
+                            ;; `id` opens a call of its own even when its index repeats one
+                            ;; already seen: an OpenAI-compatible gateway that re-serialises
+                            ;; a stream restarts `index` at 0 for the next call.  Keying by
+                            ;; index alone merged two calls into one, and a trailing
+                            ;; argument delta under an index no call opened then became a
+                            ;; nameless call that `string->symbol` refused.
                             (let* ((index (field tc 'index))
                                    (fn (field tc 'function))
                                    (name (field fn 'name))
                                    (id (field tc 'id))
                                    (args (field fn 'arguments))
                                    (at (or (and (number? index) index) 0))
-                                   (found (assoc at acc))
-                                   (prev-id (and found (cadr found)))
-                                   (prev-name (and found (caddr found)))
-                                   (prev-args (and found (cadddr found))))
-                              (if (or id name (string? args))
-                                  (cons (list at
-                                              (or id prev-id)
-                                              (or name prev-name)
-                                              (string-append (or prev-args "")
-                                                             (json-string args)))
-                                        (filter (lambda (e) (not (and (number? (car e))
-                                                                      (= (car e) at))))
-                                                acc))
-                                  acc)))
+                                   (found (cond (id (find (lambda (e) (equal? (cadr e) id)) acc))
+                                                (else (find (lambda (e) (equal? (car e) at)) acc)))))
+                              (cond
+                               ;; a stray argument delta for an index no call opened: skip
+                               ;; it rather than make it a nameless call
+                               ((and (not found) (not id) (not name)) acc)
+                               (else
+                                (cons (list at
+                                            (or id (and found (cadr found)))
+                                            (or name (and found (caddr found)))
+                                            (string-append (if found (cadddr found) "")
+                                                           (json-string args)))
+                                      (if found
+                                          (filter (lambda (e) (not (eq? e found))) acc)
+                                          acc))))))
                           calls
                           call-deltas)))))))))
 
