@@ -160,6 +160,11 @@ A session is the record of one conversation; a task is one turn within it.
 **One connection may carry several sessions.** Sessions share no state; cancelling one
 does not affect another.
 
+**A close sets the session aside: the closed session is the archived one.** `session-close`
+keeps the record on disk and marks the session `archived` in the list — the state is read off
+the session's mapping row, not off whether the record still loads, because a record that is
+still on disk is still loadable and a session is not un-archived by being readable.
+
 **A session identifier is allocated at open and never reused.** Reopening after a close
 yields a new identifier even for the same task.
 

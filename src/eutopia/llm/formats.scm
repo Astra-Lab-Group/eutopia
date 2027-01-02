@@ -26,6 +26,7 @@
             chat-completion-status
             chat-completion-format
             read-stream
+            stream-finished?
             responses-request responses-reply
             anthropic-request anthropic-reply
             google-request google-reply
@@ -324,16 +325,37 @@
 (define* (read-stream port #:optional (emit #f))
   "The deltas the endpoint sent, in order, as parsed values. EMIT, when given, is called with
 each event as that delta arrives — during the read, not after it, which is what lets a surface
-show text while the model is still producing it."
+show text while the model is still producing it.
+
+Two values are answered: the deltas, and whether the stream said it was done — the `[DONE]`
+sentinel an OpenAI-compatible endpoint writes last. A stream that stops at end of input
+without that sentinel was cut, not finished, and the caller can tell the two apart."
   (let loop ((out '()))
     (let ((payload (stream-line port)))
-      (cond ((not payload) (reverse out))
-            ((string=? payload "[DONE]") (reverse out))
+      (cond ((not payload) (values (reverse out) #f))
+            ((string=? payload "[DONE]") (values (reverse out) #t))
             (else
              (let ((delta (json-string->scm payload)))
                (let ((event (and emit (delta-event delta))))
                  (when event (emit event)))
                (loop (cons delta out))))))))
+
+;; model.md §Streaming: a stream says why it stopped — the last chunk carries a
+;; `finish_reason` (`stop`, `length`, `tool_calls`, …). A stream that ends without one, and
+;; without the `[DONE]` sentinel, was cut: an upstream timeout closed the connection mid
+;; generation. Assembling what arrived so far would turn that into an empty — or partial —
+;; reply that the loop records as a normal conclusion ("concluded"), which is a lie about
+;; what happened. It is a transport failure, the kind the closed set names for exactly this.
+(define (stream-finished? deltas done?)
+  "Whether the stream finished: the [DONE] sentinel, or a chunk naming a finish_reason."
+  (or done?
+      (any (lambda (delta)
+             (let ((choices (as-list (field delta 'choices))))
+               (any (lambda (choice)
+                      (let ((reason (field choice 'finish_reason)))
+                        (and reason (not (eq? reason 'null)) #t)))
+                    choices)))
+           deltas)))
 
 ;; A delta carries a piece of one choice: part of a text, or part of a tool call named by its
 ;; index. Assembling them is this module's work so the loop is given one message rather than a
@@ -456,10 +478,21 @@ show text while the model is still producing it."
            (streaming?
             ;; model.md §Streaming: a call returns two values, the reply and the events the
             ;; format produced. The loop binds only the reply; a surface asks for both.
-            (let* ((deltas (read-stream (utf8-port (response-body-port response))
-                                        (field request 'on-event)))
-                   (reply (assemble-deltas deltas)))
-              (values reply (map delta-event deltas))))
+            (call-with-values
+                (lambda ()
+                  (read-stream (utf8-port (response-body-port response))
+                               (field request 'on-event)))
+              (lambda (deltas done?)
+                ;; model.md §Streaming: the stream says why it stopped — a chunk names a
+                ;; finish_reason and the wire ends with [DONE]. A stream that stops without
+                ;; either was cut mid-generation (an upstream timeout closes the connection);
+                ;; assembling what arrived would record a normal conclusion for a turn that
+                ;; never finished. It is a transport failure.
+                (if (stream-finished? deltas done?)
+                    (let ((reply (assemble-deltas deltas)))
+                      (values reply (map delta-event deltas)))
+                    (make-failure 'transport
+                                  "the stream ended without a finish_reason: the connection was cut mid-generation")))))
            (else
             (values (chat-completion-reply
                      (json-string->scm
