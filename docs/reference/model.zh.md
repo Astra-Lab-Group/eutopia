@@ -110,6 +110,14 @@
 
 **流式是接口，不是选项。** 调用者可以只消费最终消息；这一层仍然流式。
 
+**工具的 `parameters` 以 JSON Schema 的形式过线。** harness 用它自己的 schema 语言声明工具的
+`parameters`——`(object (command string))`，即 `object` 形式构建出的东西——而线上承载的是
+JSON Schema。声明在边界处被转换（`parameter-schema`）：`object` 变成
+`{"type": "object", "properties": {...}}`，字段声明的类型变成它的 JSON Schema 类型名
+（`string`、`integer`、`number`、`boolean`、`list` → `array`），四种格式的工具构建函数都经过
+它。把声明的列表原样送上线上，就是 `["object", [["command", ["string"]]]]`，没有模型能读懂它：
+它会编造占位参数，每一次调用都被拒绝。
+
 **失败的调用属于一个封闭的种类集合**——被拒绝、被限流、上下文过长、传输失败——而不是某个
 提供者的错误文本。一个必须解析错误消息的调用者，会被耦合到它本想与之独立的那个提供者。
 
