@@ -158,17 +158,89 @@
                  (cons 'content #f)
                  (cons 'tool_calls (array (map tool-call->wire calls))))))))
 
+;; ---------------------------------------------------------------------------
+;; A declaration's parameters, as the schema the wire reads
+;; ---------------------------------------------------------------------------
+
+;; registry.md §A tool is a declaration: a tool's `parameters` are written in the harness's
+;; own schema language — `(object (path string) (limit integer))`, what the `object` form
+;; builds, or an alist `'((name . string))`. The wire carries JSON Schema, and sending the
+;; declaration's list unchanged puts `["object", [["command", ["string"]]]]` on it: not a
+;; schema any model can read, so the model invents placeholder arguments and every call is
+;; refused as an invalid argument. Every format's tool builder goes through here.
+
+(define (schema-type type)
+  "TYPE as the JSON Schema type name a model reads, or #f when it is not one we know."
+  (cond ((eq? type 'string) "string")
+        ((eq? type 'integer) "integer")
+        ((eq? type 'number) "number")
+        ((eq? type 'boolean) "boolean")
+        ((eq? type 'list) "array")
+        ;; A symbol crosses the wire as its name, so the model is asked for a string.
+        ((eq? type 'symbol) "string")
+        (else #f)))
+
+(define (fields-list? x)
+  "Whether X is a list of declared fields: every element a pair named by a symbol."
+  (and (list? x) (pair? x)
+       (every (lambda (f) (and (pair? f) (symbol? (car f)))) x)))
+
+(define (parameter-fields params)
+  "The fields of a declaration's parameters: `((path string) ...)`."
+  (cond
+   ((and (pair? params) (eq? (car params) 'object))
+    ;; `(object (path string))` built by the `object` form is
+    ;; `(object ((path string)))`: the fields sit in a one-element list. A hand-written
+    ;; `(object (path string))` has the field directly, and `(object)` has none, so the
+    ;; shape is decided by what the list holds rather than by its length.
+    (let ((body (cdr params)))
+      (cond ((fields-list? body) body)
+            ((and (pair? body) (fields-list? (car body))) (car body))
+            (else '()))))
+   ((fields-list? params) params)
+   (else '())))
+
+(define (parameter-properties params)
+  "PARAMS as a JSON Schema `properties` alist: one entry per declared field."
+  (filter-map
+   (lambda (f)
+     (and (pair? f)
+          (let* ((name (car f))
+                 (declared (cond ((not (pair? (cdr f))) (cdr f))
+                                 ((null? (cddr f)) (cadr f))
+                                 (else (cdr f))))
+                 (type (schema-type (cond ((pair? declared) (car declared))
+                                          (else declared)))))
+            (and (symbol? name)
+                 (cons name (if type (list (cons 'type type)) '()))))))
+   (parameter-fields params)))
+
+(define (parameter-schema params)
+  "PARAMS as the JSON Schema object the wire reads."
+  (list (cons 'type "object")
+        (cons 'properties (parameter-properties params))))
+
+(define (tool-name-string tool)
+  "A declaration's name as a string: a declaration is keyed, not a pair."
+  (let ((name (field tool 'name)))
+    (cond ((symbol? name) (symbol->string name))
+          ((string? name) name)
+          (else ""))))
+
+(define (tool-description tool)
+  "A declaration's description, never #f: the wire's field is a string."
+  (or (field tool 'description) ""))
+
 (define (tool->wire tool)
   ;; A declaration is an alist — what a surface's `schemas` publishes: name, description and
   ;; parameters. The wire carries exactly those three; the rest of a declaration (result,
   ;; when, timeout-ms, execute) is the registry's own and is not a wire field. The name is
   ;; read through `field`, not `(car tool)`: a declaration is keyed, not a pair.
-  (let ((name (field tool 'name)))
-    (list (cons 'type "function")
-          (cons 'function
-                (list (cons 'name (if (symbol? name) (symbol->string name) name))
-                      (cons 'description (or (field tool 'description) ""))
-                      (cons 'parameters (or (field tool 'parameters) '())))))))
+  (list (cons 'type "function")
+        (cons 'function
+              (list (cons 'name (tool-name-string tool))
+                    (cons 'description (tool-description tool))
+                    (cons 'parameters (parameter-schema (field tool 'parameters)))))))
 
 ;; guile-json reads an object from an alist and an array from a vector, and it infers neither.
 ;; The request is written as a readable alist, so where an array is meant it is wrapped and this
@@ -580,9 +652,9 @@ without that sentinel was cut, not finished, and the caller can tell the two apa
 
 (define (tool->responses tool)
   (list (cons "type" "function")
-        (cons "name" (symbol->string (car tool)))
-        (cons "description" (field (cdr tool) 'description))
-        (cons "parameters" (field (cdr tool) 'parameters))))
+        (cons "name" (tool-name-string tool))
+        (cons "description" (tool-description tool))
+        (cons "parameters" (parameter-schema (field tool 'parameters)))))
 
 (define (responses-reply wire)
   (let* ((output (as-list (field wire 'output)))
@@ -655,9 +727,9 @@ without that sentinel was cut, not finished, and the caller can tell the two apa
                                               (cons "text" text))))))))))
 
 (define (tool->anthropic tool)
-  (list (cons 'name (symbol->string (car tool)))
-        (cons 'description (field (cdr tool) 'description))
-        (cons 'input_schema (field (cdr tool) 'parameters))))
+  (list (cons 'name (tool-name-string tool))
+        (cons 'description (tool-description tool))
+        (cons 'input_schema (parameter-schema (field tool 'parameters)))))
 
 (define (anthropic-reply wire)
   (let* ((blocks (as-list (field wire 'content)))
@@ -734,9 +806,9 @@ without that sentinel was cut, not finished, and the caller can tell the two apa
                            calls))))))))
 
 (define (tool->google tool)
-  (list (cons 'name (symbol->string (car tool)))
-        (cons 'description (field (cdr tool) 'description))
-        (cons 'parameters (field (cdr tool) 'parameters))))
+  (list (cons 'name (tool-name-string tool))
+        (cons 'description (tool-description tool))
+        (cons 'parameters (parameter-schema (field tool 'parameters)))))
 
 (define (google-reply wire)
   (let* ((candidates (as-list (field wire 'candidates)))
